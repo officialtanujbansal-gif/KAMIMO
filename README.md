@@ -1,11 +1,26 @@
-<div align="center">
+# Atheneum Study Hub
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Build the Atheneum study-management web app from the source details already provided in this conversation. Do not merely describe it—create the working app. Use Lovable's default full-stack TypeScript stack with Tailwind and shadcn/ui. Functionality: register/login/logout; dashboard with subjects, descriptions, colors and progress; subject detail pages; add YouTube videos and playlists plus Google Drive documents; embedded YouTube playback; save/resume video progress; automatically mark videos watched when completed; manually mark watched/unwatched; personal notes with edit/save; delete materials; responsive light/dark academic UI. Preserve the Atheneum terminology and intended design: sophisticated academic feel, serif headings, clean body typography, progress tracking, tabs for Videos/Documents/All, plus/add dialogs and contextual menus. Fix the concrete bugs identified in the supplied implementation: MongoDB ObjectId/string mismatches, missing GET /api/subjects/{subject_id}, incorrect frontend API URL fallback, YouTube player initialization issue, and EmailStr dependency issue. Use Lovable's supported backend/auth/database approach instead of requiring a local MongoDB server. Keep secrets server-side. Build the complete app and verify the main routes and interactions work in the preview.
 
-  <h1>Built with AI Studio</h2>
+This project was built with [Lovable](https://lovable.dev).
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+**Live app**: https://atheneum-study-buddy.lovable.app
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Build with Lovable
 
-</div>
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/3bea13ed-de59-43ac-8150-4ef3cfae853a).
+
+- **Ship faster**: describe what you want to build and Lovable handles the code.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+
+## Development
+
+Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+
+```sh
+git clone <this-repository-url>
+cd <repository-name>
+npm i
+npm run dev
+```

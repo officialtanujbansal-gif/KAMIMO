@@ -1,0 +1,641 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Atheneum Gridscape System — Precision Architectural Layout & Lossless Kinetic Motion.
+ * Features:
+ * - Mathematical grid matrix backdrops & coordinate crosshairs
+ * - Hardware-accelerated 60/120fps frictionless transitions (cubic-bezier(0.16, 1, 0.3, 1))
+ * - High-clarity geometric display typography paired with JetBrains telemetry monospace
+ * - Frosted precision glass cards with subtle illuminated borders and corner brackets
+ */
+
+@theme inline {
+  --font-serif: "Spectral", "Plus Jakarta Sans", ui-serif, Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Karla", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Plus Jakarta Sans", sans-serif;
+
+  --radius-xs: 0.25rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+
+  --color-gridline: var(--gridline);
+  --color-gridcross: var(--gridcross);
+  --color-laser: var(--laser);
+  --color-parchment: var(--parchment);
+  --color-ink: var(--ink);
+  --color-gilt: var(--gilt);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --shadow-scholar:
+    0 1px 3px oklch(0.15 0.04 260 / 0.06), 0 12px 28px -12px oklch(0.15 0.04 260 / 0.12);
+  --shadow-gridscape: 0 0 0 1px var(--border), 0 4px 20px -2px oklch(0.1 0.03 260 / 0.08);
+  --shadow-laser: 0 0 16px -2px var(--laser);
+  --shadow-gilt: 0 0 0 1px var(--gilt);
+  --shadow-omni: 0 0 0 1px var(--primary), 0 8px 30px -4px oklch(0.38 0.16 260 / 0.22);
+  --shadow-omni-glow: 0 0 35px -5px oklch(0.48 0.2 255 / 0.25);
+}
+
+:root {
+  --radius: 0.625rem;
+
+  /* Gridscape Light Architectural Palette */
+  --background: oklch(0.985 0.005 240);
+  --foreground: oklch(0.18 0.025 260);
+
+  --card: oklch(0.998 0.002 240 / 0.92);
+  --card-foreground: oklch(0.18 0.025 260);
+
+  --popover: oklch(0.998 0.002 240 / 0.98);
+  --popover-foreground: oklch(0.18 0.025 260);
+
+  /* Laser Cobalt / Deep Blue Core */
+  --primary: oklch(0.38 0.16 260);
+  --primary-foreground: oklch(0.99 0.002 240);
+
+  --secondary: oklch(0.945 0.015 240);
+  --secondary-foreground: oklch(0.24 0.03 260);
+
+  --muted: oklch(0.94 0.012 240);
+  --muted-foreground: oklch(0.46 0.03 250);
+
+  --accent: oklch(0.925 0.025 245);
+  --accent-foreground: oklch(0.22 0.04 260);
+
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(0.99 0.002 240);
+
+  --border: oklch(0.885 0.015 240);
+  --input: oklch(0.885 0.015 240);
+  --ring: oklch(0.48 0.18 255);
+
+  --gridline: oklch(0.18 0.025 260 / 0.045);
+  --gridcross: oklch(0.38 0.16 260 / 0.35);
+  --laser: oklch(0.52 0.2 255 / 0.4);
+
+  --parchment: oklch(0.965 0.01 240);
+  --ink: oklch(0.18 0.025 260);
+  --gilt: oklch(0.72 0.12 75);
+
+  --sidebar: oklch(0.975 0.008 240);
+  --sidebar-foreground: oklch(0.18 0.025 260);
+  --sidebar-primary: oklch(0.38 0.16 260);
+  --sidebar-primary-foreground: oklch(0.99 0.002 240);
+  --sidebar-accent: oklch(0.93 0.02 245);
+  --sidebar-accent-foreground: oklch(0.22 0.04 260);
+  --sidebar-border: oklch(0.885 0.015 240);
+  --sidebar-ring: oklch(0.48 0.18 255);
+}
+
+.dark {
+  /* Gridscape Dark Obsidian / Cyber Architecture */
+  --background: oklch(0.14 0.02 260);
+  --foreground: oklch(0.94 0.01 240);
+
+  --card: oklch(0.18 0.025 260 / 0.88);
+  --card-foreground: oklch(0.94 0.01 240);
+
+  --popover: oklch(0.18 0.025 260 / 0.96);
+  --popover-foreground: oklch(0.94 0.01 240);
+
+  --primary: oklch(0.68 0.19 250);
+  --primary-foreground: oklch(0.12 0.02 260);
+
+  --secondary: oklch(0.22 0.025 260);
+  --secondary-foreground: oklch(0.92 0.01 240);
+
+  --muted: oklch(0.22 0.025 260);
+  --muted-foreground: oklch(0.66 0.025 240);
+
+  --accent: oklch(0.26 0.035 255);
+  --accent-foreground: oklch(0.96 0.01 240);
+
+  --destructive: oklch(0.62 0.18 25);
+  --destructive-foreground: oklch(0.98 0.005 240);
+
+  --border: oklch(0.28 0.03 260);
+  --input: oklch(0.28 0.03 260);
+  --ring: oklch(0.68 0.19 250);
+
+  --gridline: oklch(0.94 0.01 240 / 0.065);
+  --gridcross: oklch(0.68 0.19 250 / 0.45);
+  --laser: oklch(0.68 0.19 250 / 0.5);
+
+  --parchment: oklch(0.18 0.025 260);
+  --ink: oklch(0.94 0.01 240);
+  --gilt: oklch(0.72 0.12 75);
+
+  --sidebar: oklch(0.16 0.022 260);
+  --sidebar-foreground: oklch(0.94 0.01 240);
+  --sidebar-primary: oklch(0.68 0.19 250);
+  --sidebar-primary-foreground: oklch(0.12 0.02 260);
+  --sidebar-accent: oklch(0.25 0.035 255);
+  --sidebar-accent-foreground: oklch(0.96 0.01 240);
+  --sidebar-border: oklch(0.28 0.03 260);
+  --sidebar-ring: oklch(0.68 0.19 250);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
+  }
+}
+
+/* =========================================================================
+   GRIDSCAPE MATHEMATICAL GRID & ARCHITECTURAL PATTERNS
+   ========================================================================= */
+
+/* High-density vector coordinate grid */
+.gridscape-bg {
+  background-image:
+    linear-gradient(to right, var(--gridline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gridline) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: center top;
+}
+
+.gridscape-bg-dense {
+  background-image:
+    linear-gradient(to right, var(--gridline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gridline) 1px, transparent 1px);
+  background-size: 16px 16px;
+  background-position: center top;
+}
+
+/* Radial Vignette Fade Mask for Grids */
+.gridscape-mask {
+  mask-image: radial-gradient(circle at 50% 25%, black 40%, transparent 85%);
+  -webkit-mask-image: radial-gradient(circle at 50% 25%, black 40%, transparent 85%);
+}
+
+.gridscape-mask-subtle {
+  mask-image: radial-gradient(circle at 50% 50%, black 55%, transparent 95%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, black 55%, transparent 95%);
+}
+
+/* Blueprint dot matrix */
+.gridscape-dots {
+  background-image: radial-gradient(var(--gridline) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Precision Corner Brackets for Gridscape Cards */
+.gridscape-bracket {
+  position: relative;
+}
+
+.gridscape-bracket::before,
+.gridscape-bracket::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 10;
+}
+
+.gridscape-bracket::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--primary);
+  border-left: 2px solid var(--primary);
+}
+
+.gridscape-bracket::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--primary);
+  border-right: 2px solid var(--primary);
+}
+
+/* Monospace Coordinate / Status Badge */
+.gridscape-coord {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  font-feature-settings: "tnum" 1;
+}
+
+/* =========================================================================
+   LOSSLESS KINETIC MOTION & 60/120FPS GPU ACCELERATION
+   ========================================================================= */
+
+/* Default lossless spring curve: zero jitter, ultra-responsive settling */
+:root {
+  --ease-lossless: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.9, 0.1, 1);
+}
+
+/* Hardware-accelerated layer promotion */
+.lossless-transform {
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* Lossless interactive Card Hover Effect */
+.lossless-card {
+  will-change: transform, box-shadow, border-color;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 0.28s var(--ease-lossless),
+    box-shadow 0.28s var(--ease-lossless),
+    border-color 0.28s var(--ease-lossless),
+    background-color 0.28s var(--ease-lossless);
+  backface-visibility: hidden;
+}
+
+.lossless-card:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow:
+    0 1px 2px oklch(0.15 0.04 260 / 0.04),
+    0 12px 28px -8px oklch(0.38 0.16 260 / 0.16);
+  border-color: color-mix(in oklch, var(--primary) 40%, var(--border));
+}
+
+.lossless-card:active {
+  transform: translate3d(0, -1px, 0) scale(0.995);
+  transition: transform 0.1s var(--ease-snappy);
+}
+
+/* Lossless Button Press & Focus */
+.lossless-press {
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 0.18s var(--ease-lossless),
+    box-shadow 0.18s var(--ease-lossless),
+    background-color 0.18s var(--ease-lossless);
+}
+
+.lossless-press:hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+.lossless-press:active {
+  transform: translate3d(0, 0, 0) scale(0.975);
+}
+
+/* Glassmorphism Frosted Panel */
+.gridscape-glass {
+  background: var(--card);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--border);
+}
+
+/* Subtle Kinetic Scanline Sweep */
+@keyframes gridscape-scanline {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(1000%);
+    opacity: 0;
+  }
+}
+
+.animate-scanline {
+  animation: gridscape-scanline 8s linear infinite;
+}
+
+/* Luminous Ambient Pulse */
+@keyframes lossless-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+.animate-glow-pulse {
+  animation: lossless-glow-pulse 6s ease-in-out infinite;
+  will-change: opacity;
+}
+
+/* Smooth Entrance Reveal */
+@keyframes lossless-reveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-lossless-reveal {
+  animation: lossless-reveal 0.45s var(--ease-lossless) both;
+}
+
+@utility rule-heading {
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.5rem;
+}
+
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}
+
+/* Rendered DOCX content */
+.docx-prose {
+  font-family: var(--font-sans);
+  line-height: 1.7;
+  color: var(--color-foreground);
+}
+.docx-prose h1,
+.docx-prose h2,
+.docx-prose h3 {
+  font-family: var(--font-serif);
+  margin: 1.4em 0 0.5em;
+  line-height: 1.25;
+}
+.docx-prose h1 {
+  font-size: 1.875rem;
+}
+.docx-prose h2 {
+  font-size: 1.5rem;
+}
+.docx-prose h3 {
+  font-size: 1.25rem;
+}
+.docx-prose p {
+  margin: 0.85em 0;
+}
+.docx-prose ul,
+.docx-prose ol {
+  margin: 0.85em 0 0.85em 1.5rem;
+  list-style: revert;
+}
+.docx-prose a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.docx-prose img {
+  max-width: 100%;
+  height: auto;
+}
+.docx-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+}
+.docx-prose td,
+.docx-prose th {
+  border: 1px solid var(--color-border);
+  padding: 0.5rem 0.65rem;
+}
+
+/* =========================================================================
+   OMNI STUDIO EFFECTS & ARCHITECTURAL MATRIX STYLES
+   ========================================================================= */
+
+/* Omni Studio Segmented Pill Navigation Bar */
+.omni-segmented-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border-radius: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 20px -2px oklch(0.1 0.03 260 / 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.omni-nav-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1.25rem;
+  border-radius: 0.95rem;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--muted-foreground);
+  transition: all 0.25s var(--ease-lossless);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.omni-nav-pill:hover {
+  color: var(--foreground);
+  background: color-mix(in oklch, var(--muted) 40%, transparent);
+}
+
+.omni-nav-pill.active {
+  color: var(--primary);
+  background: var(--background);
+  box-shadow:
+    0 1px 3px oklch(0.15 0.04 260 / 0.08),
+    0 4px 12px -2px oklch(0.38 0.16 260 / 0.12);
+  border: 1px solid color-mix(in oklch, var(--primary) 25%, var(--border));
+}
+
+/* Omni Card Architecture */
+.omni-card {
+  position: relative;
+  border-radius: 1.15rem;
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  padding: 1.35rem 1.4rem;
+  transition: all 0.28s var(--ease-lossless);
+  will-change: transform, box-shadow, border-color;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.omni-card:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: color-mix(in oklch, var(--primary) 50%, var(--border));
+  box-shadow:
+    0 2px 4px oklch(0.15 0.04 260 / 0.04),
+    0 12px 28px -6px oklch(0.38 0.16 260 / 0.14);
+}
+
+.omni-card.is-active {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 1px var(--primary),
+    0 8px 24px -4px oklch(0.38 0.16 260 / 0.18);
+  background: color-mix(in oklch, var(--card) 96%, var(--primary));
+}
+
+/* Omni Radar Telemetry Dot */
+.omni-telemetry-dot {
+  position: relative;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #10b981;
+}
+
+.omni-telemetry-dot::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  border: 1.5px solid #10b981;
+  opacity: 0.75;
+  animation: omni-radar-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes omni-radar-ping {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  75%,
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+/* Omni Interactive Matrix Terminal Backdrop */
+.omni-matrix-panel {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid var(--border);
+  background: color-mix(in oklch, var(--card) 92%, var(--background));
+  overflow: hidden;
+  box-shadow: var(--shadow-gridscape);
+}
+
+.omni-matrix-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklch, var(--muted) 30%, transparent);
+}
+
+/* Omni Studio Ambient Laser Beams */
+.omni-laser-glow {
+  background: radial-gradient(
+    circle at 50% 0%,
+    oklch(0.48 0.18 255 / 0.18) 0%,
+    oklch(0.38 0.16 260 / 0.05) 50%,
+    transparent 80%
+  );
+}
+
+.dark .omni-laser-glow {
+  background: radial-gradient(
+    circle at 50% 0%,
+    oklch(0.68 0.19 250 / 0.22) 0%,
+    oklch(0.58 0.16 250 / 0.08) 50%,
+    transparent 80%
+  );
+}
+
+/* Omni Kinetic Scan Beam */
+.omni-scan-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(0.68 0.19 250 / 0.8) 50%,
+    transparent 100%
+  );
+  animation: omni-scan-movement 4s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes omni-scan-movement {
+  0% {
+    top: 0%;
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    top: 98%;
+    opacity: 0.3;
+  }
+}

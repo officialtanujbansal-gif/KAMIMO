@@ -1,0 +1,2 @@
+ALTER TABLE public.materials ADD COLUMN IF NOT EXISTS position integer NOT NULL DEFAULT 0;
+UPDATE public.materials m SET position = s.rn FROM (SELECT id, row_number() OVER (PARTITION BY subject_id ORDER BY created_at) AS rn FROM public.materials) s WHERE m.id = s.id AND m.position = 0;

@@ -1,0 +1,6 @@
+{
+  "name": "Atheneum Study Buddy",
+  "description": "An academic study buddy application for managing subjects, study materials, playlists, and documents with AI-assisted learning.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

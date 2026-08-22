@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <linearGradient id="athenai-delta-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="30%" stop-color="#0EA5E9" />
+      <stop offset="70%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E1B4B" />
+    </linearGradient>
+
+    <linearGradient id="athenai-sparkle-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="50%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+
+    <linearGradient id="athenai-page-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98" />
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0.8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Delta 'A' Frame with Transparent Triangle Cutout -->
+  <path
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M 120 28
+       C 125 28, 131 32, 134 38
+       L 182 128
+       C 186 135, 182 142, 174 142
+       L 148 142
+       C 146 142, 144 140, 144 138
+       L 144 126
+       C 144 100, 134 82, 120 82
+       C 106 82, 96 100, 96 126
+       L 96 138
+       C 96 140, 94 142, 92 142
+       L 66 142
+       C 58 142, 54 135, 58 128
+       L 106 38
+       C 109 32, 115 28, 120 28 Z
+       M 120 60
+       L 134 90
+       L 106 90 Z"
+    fill="url(#athenai-delta-gradient)"
+  />
+
+  <!-- Vault Door Monolith with Transparent Keyhole Cutout -->
+  <path
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M 104 106
+       C 104 96, 111 88, 120 88
+       C 129 88, 136 96, 136 106
+       L 136 148
+       L 104 148 Z
+       M 120 110
+       A 4 4 0 1 0 120 118
+       A 4 4 0 1 0 120 110 Z
+       M 118.5 116
+       L 121.5 116
+       L 123 126
+       L 117 126 Z"
+    fill="#090D16"
+  />
+
+  <!-- Open Book Foundation -->
+  <path
+    d="M 64 145
+       C 64 145, 96 156, 120 156
+       C 144 156, 176 145, 176 145
+       C 178 145, 180 147, 180 150
+       L 180 162
+       C 180 165, 176 168, 168 171
+       C 148 176, 128 177, 120 177
+       C 112 177, 92 176, 72 171
+       C 64 168, 60 165, 60 162
+       L 60 150
+       C 60 147, 62 145, 64 145 Z"
+    fill="#090D16"
+  />
+
+  <!-- Book Layered Pages with Cyan Hue -->
+  <path
+    d="M 66 148
+       C 66 148, 96 158, 120 158
+       C 144 158, 174 148, 174 148
+       L 174 159
+       C 174 159, 144 169, 120 169
+       C 96 169, 66 159, 66 159 Z"
+    fill="url(#athenai-page-gradient)"
+  />
+
+  <!-- Page Contour Separator Line -->
+  <path
+    d="M 67 154
+       C 88 162, 108 164, 120 164
+       C 132 164, 152 162, 173 154"
+    stroke="#7DD3FC"
+    stroke-width="1"
+    stroke-opacity="0.8"
+    fill="none"
+  />
+
+  <!-- Book Spine Curvature Accent -->
+  <path
+    d="M 60 150
+       C 58 153, 58 164, 66 169
+       C 72 172, 85 174, 95 175"
+    stroke="#090D16"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    fill="none"
+  />
+
+  <!-- Bookmark Ribbon in Vivid Cyan -->
+  <path
+    d="M 148 156
+       L 160 156
+       L 160 182
+       L 154 175
+       L 148 182 Z"
+    fill="url(#athenai-delta-gradient)"
+  />
+
+  <!-- AthenAI Signature Sparkle Stars -->
+  <path
+    d="M 194 36
+       C 194 43, 198 47, 205 47
+       C 198 47, 194 51, 194 58
+       C 194 51, 190 47, 183 47
+       C 190 47, 194 43, 194 36 Z"
+    fill="url(#athenai-sparkle-grad)"
+  />
+
+  <path
+    d="M 52 54
+       C 52 59, 55 62, 60 62
+       C 55 62, 52 65, 52 70
+       C 52 65, 49 62, 44 62
+       C 49 62, 52 59, 52 54 Z"
+    fill="#38BDF8"
+    opacity="0.9"
+  />
+</svg>
