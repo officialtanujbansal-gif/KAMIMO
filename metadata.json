@@ -1,6 +1,8 @@
 {
-  "name": "Atheneum Study Buddy",
-  "description": "An academic study buddy application for managing subjects, study materials, playlists, and documents with AI-assisted learning.",
+  "name": "Remix atheneum-study-buddy",
+  "description": "Atheneum is an educational platform designed to help students learn, organize study resources, watch educational content, and manage their learning activities in one place.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
