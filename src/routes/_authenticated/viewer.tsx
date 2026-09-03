@@ -91,7 +91,8 @@ function ViewerPage() {
 
   const extractedStoragePath = !isDirectWebUrl ? storagePathFromUrl(url) : null;
   const effectivePath = path || extractedStoragePath || undefined;
-  const fallbackUrl = url || (effectivePath && effectivePath.startsWith("http") ? effectivePath : undefined);
+  const fallbackUrl =
+    url || (effectivePath && effectivePath.startsWith("http") ? effectivePath : undefined);
 
   const handleBack = () => {
     if (subjectId) {
@@ -367,14 +368,17 @@ function StoredFileViewer({
                 </div>
                 <h3 className="font-serif text-lg font-medium text-foreground">{name}</h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Topic reference: <code className="text-[11px] bg-muted px-1 py-0.5 rounded">{path}</code>
+                  Topic reference:{" "}
+                  <code className="text-[11px] bg-muted px-1 py-0.5 rounded">{path}</code>
                 </p>
                 <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-3 text-xs text-muted-foreground">
                   <div>
-                    <span className="font-medium text-foreground">Status:</span> Vault Reference Active
+                    <span className="font-medium text-foreground">Status:</span> Vault Reference
+                    Active
                   </div>
                   <div>
-                    <span className="font-medium text-foreground">Type:</span> {docKind(path || name).toUpperCase()}
+                    <span className="font-medium text-foreground">Type:</span>{" "}
+                    {docKind(path || name).toUpperCase()}
                   </div>
                 </div>
               </div>
@@ -384,9 +388,17 @@ function StoredFileViewer({
                   Quick Study Questions & Focus Areas
                 </h4>
                 <ul className="text-xs text-muted-foreground space-y-1.5 list-disc list-inside">
-                  <li>What are the core theses, theorems, or foundational arguments in this text?</li>
-                  <li>How does this material connect with your current course syllabus and lecture themes?</li>
-                  <li>Draft marginalia notes or flashcard review prompts below or in the study notebook.</li>
+                  <li>
+                    What are the core theses, theorems, or foundational arguments in this text?
+                  </li>
+                  <li>
+                    How does this material connect with your current course syllabus and lecture
+                    themes?
+                  </li>
+                  <li>
+                    Draft marginalia notes or flashcard review prompts below or in the study
+                    notebook.
+                  </li>
                 </ul>
               </div>
 
@@ -396,11 +408,7 @@ function StoredFileViewer({
                     <ExternalLinkIcon className="mr-1.5 h-3.5 w-3.5" /> Search Related Web Papers
                   </a>
                 </Button>
-                <Button
-                  size="sm"
-                  className="text-xs"
-                  onClick={() => fileInputRef.current?.click()}
-                >
+                <Button size="sm" className="text-xs" onClick={() => fileInputRef.current?.click()}>
                   <FileUp className="mr-1.5 h-3.5 w-3.5" /> Attach File Now
                 </Button>
               </div>

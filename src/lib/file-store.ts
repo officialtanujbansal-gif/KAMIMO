@@ -15,7 +15,10 @@ const STORE_NAME = "files";
 const DB_VERSION = 1;
 
 // Tier-1: High-speed In-Memory cache (immune to iframe sandbox or IndexedDB storage blocks)
-const memoryBlobCache = new Map<string, { blob: Blob; name: string; type: string; timestamp: number }>();
+const memoryBlobCache = new Map<
+  string,
+  { blob: Blob; name: string; type: string; timestamp: number }
+>();
 
 function normalizeStoreKey(raw: string): string {
   return (raw || "")

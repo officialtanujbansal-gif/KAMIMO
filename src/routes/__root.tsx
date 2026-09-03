@@ -28,7 +28,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+export function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   const msg = error?.message || String(error || "");
@@ -89,16 +89,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Atheneum — Study Management" },
+      { title: "Remix atheneum-study-buddy" },
       {
         name: "description",
         content:
-          "Atheneum keeps your subjects, lectures, documents, progress and notes in one scholarly workspace.",
+          "Atheneum is an educational platform designed to help students learn, organize study resources, watch educational content, and manage their learning activities in one place.",
       },
-      { property: "og:title", content: "Atheneum — Study Management" },
+      { property: "og:title", content: "Remix atheneum-study-buddy" },
       {
         property: "og:description",
-        content: "Subjects, lectures, documents, progress and notes in one scholarly workspace.",
+        content:
+          "Atheneum is an educational platform designed to help students learn, organize study resources, watch educational content, and manage their learning activities in one place.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

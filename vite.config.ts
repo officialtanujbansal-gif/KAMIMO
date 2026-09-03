@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import path from "node:path";
 import fs from "node:fs";
 
@@ -10,15 +10,23 @@ function vercelStaticHtmlPlugin() {
     name: "vercel-static-html-plugin",
     closeBundle() {
       try {
+        const distDir = path.resolve(process.cwd(), "dist");
         const clientDir = path.resolve(process.cwd(), "dist/client");
-        const assetsDir = path.join(clientDir, "assets");
+        const assetsDir = path.join(distDir, "assets");
         const rootIndexHtmlPath = path.resolve(process.cwd(), "index.html");
 
         if (!fs.existsSync(rootIndexHtmlPath) || !fs.existsSync(assetsDir)) {
           return;
         }
 
+        // Ensure dist/client and dist/client/assets exist for Vercel outputDirectory: dist/client
+        fs.mkdirSync(path.join(clientDir, "assets"), { recursive: true });
+
         const assets = fs.readdirSync(assetsDir);
+        for (const file of assets) {
+          fs.copyFileSync(path.join(assetsDir, file), path.join(clientDir, "assets", file));
+        }
+
         const cssFile = assets.find((f) => f.startsWith("styles-") && f.endsWith(".css"));
         const jsEntry = assets.find((f) => f.startsWith("index-") && f.endsWith(".js"));
 
@@ -39,7 +47,7 @@ function vercelStaticHtmlPlugin() {
         }
 
         fs.writeFileSync(path.join(clientDir, "index.html"), html, "utf-8");
-        fs.writeFileSync(path.resolve(process.cwd(), "dist/index.html"), html, "utf-8");
+        fs.writeFileSync(path.join(distDir, "index.html"), html, "utf-8");
       } catch (err) {
         console.warn("[vercelStaticHtmlPlugin] Warning:", err);
       }
@@ -48,7 +56,17 @@ function vercelStaticHtmlPlugin() {
 }
 
 export default defineConfig({
-  plugins: [tanstackStart(), react(), tailwindcss(), vercelStaticHtmlPlugin()],
+  plugins: [
+    tanstackRouter({
+      target: "react",
+      autoCodeSplitting: true,
+      routesDirectory: "src/routes",
+      generatedRouteTree: "src/routeTree.gen.ts",
+    }),
+    react(),
+    tailwindcss(),
+    vercelStaticHtmlPlugin(),
+  ],
   resolve: {
     tsconfigPaths: true,
     alias: {
