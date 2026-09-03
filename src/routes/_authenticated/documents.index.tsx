@@ -9,13 +9,14 @@ import {
   useDocuments,
   type DocumentRow,
 } from "@/lib/documents";
-import { docKind } from "@/lib/viewer";
+import { docKind, googleViewerTabUrl } from "@/lib/viewer";
 
 import { toast } from "sonner";
 import {
   ArrowLeft,
   BookOpen,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
   Loader2,
@@ -63,9 +64,12 @@ function DocumentCollection() {
         toast.success("Download started");
       } else if (res.downloadUrl) {
         window.open(res.downloadUrl, "_blank", "noopener");
+      } else {
+        window.open(googleViewerTabUrl(doc.storage_path, doc.name), "_blank", "noopener");
       }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not open the file");
+    } catch {
+      window.open(googleViewerTabUrl(doc.storage_path, doc.name), "_blank", "noopener");
+      toast.info("Opening document tab");
     }
   }
 
@@ -174,11 +178,25 @@ function DocumentCollection() {
                         <BookOpen className="h-3.5 w-3.5" /> Read
                       </Link>
                     </Button>
+                    <Button asChild size="sm" variant="outline" title="Open in new tab">
+                      <a
+                        href={
+                          doc.storage_path.startsWith("http://") ||
+                          doc.storage_path.startsWith("https://")
+                            ? doc.storage_path
+                            : googleViewerTabUrl(doc.storage_path, doc.name)
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => void openExternal(doc)}
-                      title="Download / Open external"
+                      title="Download document"
                     >
                       <Download className="h-3.5 w-3.5" />
                     </Button>

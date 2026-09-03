@@ -305,6 +305,13 @@ export function SecureDocumentViewer({
   const [fitMode, setFitMode] = useState<"width" | "page" | "custom">("width");
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [pdfErrorType, setPdfErrorType] = useState<
+    "cors" | "empty" | "corrupt" | "missing" | "generic"
+  >("generic");
+  const [isPasswordProtected, setIsPasswordProtected] = useState(false);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [isUnlocking, setIsUnlocking] = useState(false);
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [isFrameLoading, setIsFrameLoading] = useState(true);
   const [frameLoadFailed, setFrameLoadFailed] = useState(false);
@@ -362,50 +369,61 @@ export function SecureDocumentViewer({
     }
   }, []);
 
-  /* ------------------------------------------------------------------ *
-   * Core PDF Loader: In-Memory Cache + Fast Worker Parsing
-   * ------------------------------------------------------------------ */
+  // Iframe watchdog timer: catch silent X-Frame-Options blocking or hanging previews
   useEffect(() => {
-    if (!isDirectPdf && viewEngine !== "canvas") return;
-    let isMounted = true;
-    setPdfLoading(true);
-    setPdfError(null);
-    setThumbnails([]);
+    if (viewEngine !== "embed") return;
+    setIsFrameLoading(true);
+    setFrameLoadFailed(false);
 
-    // Check fast in-memory cache first
-    if (globalPdfDocCache.has(originalTarget)) {
-      const cached = globalPdfDocCache.get(originalTarget)!;
-      setPdfDoc(cached);
-      setNumPages(cached.numPages);
-      setCurrentPage(1);
-      setPageInput("1");
-      setPdfLoading(false);
-      return;
-    }
+    const timer = setTimeout(() => {
+      setIsFrameLoading(false);
+    }, 7500);
 
-    (async () => {
+    return () => clearTimeout(timer);
+  }, [viewEngine, embedUrl, reloadKey]);
+
+  /* ------------------------------------------------------------------ *
+   * Core PDF Loader: In-Memory Cache + Fast Worker Parsing + Password
+   * ------------------------------------------------------------------ */
+  const loadPdf = useCallback(
+    async (providedPassword?: string) => {
+      if (!isDirectPdf && viewEngine !== "canvas") return;
+      setPdfLoading(true);
+      setPdfError(null);
+      setPasswordError(null);
+      setThumbnails([]);
+
+      // Helper to test for PDF.js password exception
+      const isPassException = (err: unknown) => {
+        if (!err) return false;
+        if (typeof err === "object") {
+          const e = err as { name?: string; code?: number; message?: string };
+          if (e.name === "PasswordException") return true;
+          if (e.code === 1 || e.code === 2) return true;
+          if (typeof e.message === "string" && e.message.toLowerCase().includes("password"))
+            return true;
+        }
+        return false;
+      };
+
+      // Check fast in-memory cache first (only if no password provided)
+      if (!providedPassword && globalPdfDocCache.has(originalTarget)) {
+        const cached = globalPdfDocCache.get(originalTarget)!;
+        setPdfDoc(cached);
+        setNumPages(cached.numPages);
+        setCurrentPage(1);
+        setPageInput("1");
+        setIsPasswordProtected(false);
+        setPdfLoading(false);
+        return;
+      }
+
       try {
         let loaded: PdfDocumentProxy | null = null;
 
-        // Step 1: If blob URL or direct URL, attempt fast direct Worker loading
+        // Step 1: For blob / data URLs, immediately read into an in-memory Uint8Array
+        // (bypasses cross-origin / cross-thread iframe Web Worker blob URL restrictions)
         if (originalTarget.startsWith("blob:") || originalTarget.startsWith("data:")) {
-          try {
-            const loadingTask = pdfjsLib.getDocument({
-              url: originalTarget,
-              cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/cmaps/`,
-              cMapPacked: true,
-              standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/standard_fonts/`,
-              isEvalSupported: false,
-              verbosity: 0,
-            });
-            loaded = (await loadingTask.promise) as unknown as PdfDocumentProxy;
-          } catch (directErr) {
-            console.warn("Direct blob worker load fallback:", directErr);
-          }
-        }
-
-        // Step 2: In-memory ArrayBuffer fetch fallback
-        if (!loaded) {
           try {
             const resp = await fetch(originalTarget);
             if (resp.ok) {
@@ -413,6 +431,7 @@ export function SecureDocumentViewer({
               if (buffer.byteLength > 0) {
                 const loadingTask = pdfjsLib.getDocument({
                   data: new Uint8Array(buffer),
+                  password: providedPassword,
                   cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/cmaps/`,
                   cMapPacked: true,
                   standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/standard_fonts/`,
@@ -422,48 +441,142 @@ export function SecureDocumentViewer({
                 loaded = (await loadingTask.promise) as unknown as PdfDocumentProxy;
               }
             }
-          } catch (fetchErr) {
-            console.warn("In-memory ArrayBuffer fetch bypass fallback:", fetchErr);
+          } catch (blobBufferErr) {
+            if (isPassException(blobBufferErr)) throw blobBufferErr;
+            console.warn("ArrayBuffer direct load fallback:", blobBufferErr);
           }
         }
 
-        // Step 3: Standard URL loader fallback
+        // Step 2: Direct Worker loading
         if (!loaded) {
-          const loadingTask = pdfjsLib.getDocument({
-            url: originalTarget,
-            withCredentials: false,
-            cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/cmaps/`,
-            cMapPacked: true,
-            standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/standard_fonts/`,
-            isEvalSupported: false,
-            verbosity: 0,
-          });
-          loaded = (await loadingTask.promise) as unknown as PdfDocumentProxy;
+          try {
+            const loadingTask = pdfjsLib.getDocument({
+              url: originalTarget,
+              password: providedPassword,
+              withCredentials: false,
+              cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/cmaps/`,
+              cMapPacked: true,
+              standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/standard_fonts/`,
+              isEvalSupported: false,
+              verbosity: 0,
+            });
+            loaded = (await loadingTask.promise) as unknown as PdfDocumentProxy;
+          } catch (directErr) {
+            if (isPassException(directErr)) throw directErr;
+            console.warn("Direct worker URL load notice:", directErr);
+          }
         }
 
-        if (isMounted && loaded) {
-          globalPdfDocCache.set(originalTarget, loaded);
+        // Step 3: Remote ArrayBuffer fetch fallback for regular URLs
+        if (!loaded && !originalTarget.startsWith("blob:") && !originalTarget.startsWith("data:")) {
+          try {
+            const resp = await fetch(originalTarget);
+            if (resp.ok) {
+              const buffer = await resp.arrayBuffer();
+              if (buffer.byteLength > 0) {
+                const loadingTask = pdfjsLib.getDocument({
+                  data: new Uint8Array(buffer),
+                  password: providedPassword,
+                  cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/cmaps/`,
+                  cMapPacked: true,
+                  standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/standard_fonts/`,
+                  isEvalSupported: false,
+                  verbosity: 0,
+                });
+                loaded = (await loadingTask.promise) as unknown as PdfDocumentProxy;
+              } else {
+                throw new Error("EMPTY_FILE_BUFFER");
+              }
+            }
+          } catch (fetchErr) {
+            if (isPassException(fetchErr)) throw fetchErr;
+            if (fetchErr instanceof Error && fetchErr.message === "EMPTY_FILE_BUFFER")
+              throw fetchErr;
+            console.warn("Remote ArrayBuffer fetch fallback:", fetchErr);
+          }
+        }
+
+        if (loaded) {
+          if (!providedPassword) {
+            globalPdfDocCache.set(originalTarget, loaded);
+          }
           setPdfDoc(loaded);
           setNumPages(loaded.numPages);
           setCurrentPage(1);
           setPageInput("1");
+          setIsPasswordProtected(false);
+          setPasswordError(null);
           setPdfLoading(false);
+          setIsUnlocking(false);
         }
       } catch (err: unknown) {
         console.warn("PDF.js Canvas Engine parsing notice:", err);
-        if (isMounted) {
+        setPdfLoading(false);
+        setIsUnlocking(false);
+
+        if (isPassException(err)) {
+          setIsPasswordProtected(true);
+          setPdfError(null);
+          if (providedPassword) {
+            setPasswordError("Incorrect document password. Please try again.");
+          }
+          return;
+        }
+
+        setIsPasswordProtected(false);
+        const errStr = String((err as Error)?.message || err || "").toLowerCase();
+        const errName = (err as { name?: string })?.name || "";
+
+        if (errStr.includes("empty_file_buffer") || errStr.includes("0 bytes")) {
+          setPdfErrorType("empty");
+          setPdfError("This PDF document is empty (0 bytes) or could not be read.");
+        } else if (
+          errName === "InvalidPDFException" ||
+          errStr.includes("invalid pdf") ||
+          errStr.includes("bad xref")
+        ) {
+          setPdfErrorType("corrupt");
+          setPdfError("This file does not appear to be a valid or intact PDF document.");
+        } else if (
+          errName === "MissingPDFException" ||
+          errStr.includes("missing pdf") ||
+          errStr.includes("404")
+        ) {
+          setPdfErrorType("missing");
           setPdfError(
-            "This remote PDF host enforces CORS restrictions or is not reachable directly in memory.",
+            "The requested PDF document could not be located or retrieved (404 Not Found).",
           );
-          setPdfLoading(false);
+        } else if (
+          errStr.includes("cors") ||
+          errStr.includes("failed to fetch") ||
+          errStr.includes("network")
+        ) {
+          setPdfErrorType("cors");
+          setPdfError(
+            "This remote host enforces CORS restrictions or is not reachable directly in memory.",
+          );
+        } else {
+          setPdfErrorType("generic");
+          setPdfError((err as Error)?.message || "Unable to parse this PDF manuscript in memory.");
         }
       }
-    })();
+    },
+    [originalTarget, isDirectPdf, viewEngine],
+  );
 
-    return () => {
-      isMounted = false;
-    };
-  }, [originalTarget, isDirectPdf, viewEngine, reloadKey]);
+  useEffect(() => {
+    void loadPdf();
+  }, [loadPdf, reloadKey]);
+
+  const handlePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordInput.trim()) {
+      setPasswordError("Please enter the document password.");
+      return;
+    }
+    setIsUnlocking(true);
+    void loadPdf(passwordInput.trim());
+  };
 
   /* ------------------------------------------------------------------ *
    * Background Page Thumbnail Generator
@@ -1200,37 +1313,133 @@ export function SecureDocumentViewer({
                     showThumbnails={showThumbnails}
                     pageCount={layoutMode === "continuous" ? 2 : 1}
                   />
+                ) : isPasswordProtected ? (
+                  <div className="flex flex-col items-center justify-center p-8 text-center max-w-md my-auto rounded-xl border bg-card/90 shadow-scholar">
+                    <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-3">
+                      <Lock className="h-6 w-6" />
+                    </div>
+                    <h3 className="font-serif text-lg font-semibold mb-1 text-foreground">
+                      Protected Document
+                    </h3>
+                    <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
+                      This manuscript is encrypted with a password. Enter the password below to
+                      decrypt and read natively.
+                    </p>
+                    <form onSubmit={handlePasswordSubmit} className="w-full space-y-3">
+                      <div className="space-y-1 text-left">
+                        <Input
+                          type="password"
+                          placeholder="Enter document password…"
+                          value={passwordInput}
+                          onChange={(e) => {
+                            setPasswordInput(e.target.value);
+                            setPasswordError(null);
+                          }}
+                          autoFocus
+                          className="h-9 text-xs"
+                        />
+                        {passwordError && (
+                          <p className="text-[11px] text-destructive font-medium">
+                            {passwordError}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={isUnlocking}
+                          className="flex-1 bg-primary text-primary-foreground shadow-xs text-xs"
+                        >
+                          {isUnlocking ? (
+                            <>
+                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Decrypting…
+                            </>
+                          ) : (
+                            <>
+                              <Key className="mr-1.5 h-3.5 w-3.5" /> Unlock Document
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="text-xs"
+                          onClick={() => {
+                            if (effectiveFallbackUrl) {
+                              window.open(effectiveFallbackUrl, "_blank");
+                            } else {
+                              window.open(effectiveGoogleTabUrl, "_blank");
+                            }
+                          }}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </form>
+                  </div>
                 ) : pdfError ? (
-                  <div className="flex flex-col items-center justify-center p-8 text-center max-w-md my-auto rounded-xl border bg-card/80 shadow-scholar">
+                  <div className="flex flex-col items-center justify-center p-8 text-center max-w-lg my-auto rounded-xl border bg-card/90 shadow-scholar">
                     <div className="h-12 w-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
                       <BookOpen className="h-6 w-6" />
                     </div>
-                    <h3 className="font-serif text-base font-semibold mb-1">
-                      Remote Document Notice
+                    <h3 className="font-serif text-lg font-semibold mb-1 text-foreground">
+                      {pdfErrorType === "corrupt"
+                        ? "Corrupted Manuscript"
+                        : pdfErrorType === "empty"
+                          ? "Empty Document File"
+                          : pdfErrorType === "missing"
+                            ? "Document Not Found"
+                            : "In-App Rendering Notice"}
                     </h3>
-                    <p className="text-xs text-muted-foreground mb-4 leading-relaxed">{pdfError}</p>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
+                    <p className="text-xs text-muted-foreground mb-5 leading-relaxed max-w-sm">
+                      {pdfError}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      {effectiveFallbackUrl && (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs text-xs"
+                        >
+                          <a href={effectiveFallbackUrl} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open Source in New Tab
+                          </a>
+                        </Button>
+                      )}
                       <Button
                         asChild
                         size="sm"
-                        className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
+                        variant={effectiveFallbackUrl ? "outline" : "default"}
+                        className={
+                          effectiveFallbackUrl
+                            ? "text-xs"
+                            : "bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs text-xs"
+                        }
                       >
                         <a href={effectiveGoogleTabUrl} target="_blank" rel="noopener noreferrer">
                           <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open in Google Tab
                         </a>
                       </Button>
                       {isPublicUrl(originalTarget) && (
-                        <Button size="sm" variant="outline" onClick={() => setViewEngine("embed")}>
-                          <Globe className="mr-1.5 h-3.5 w-3.5" /> Try Embed Viewer
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs"
+                          onClick={() => setViewEngine("embed")}
+                        >
+                          <Globe className="mr-1.5 h-3.5 w-3.5" /> Try Embed Gateway
                         </Button>
                       )}
-                      {effectiveFallbackUrl && effectiveFallbackUrl !== effectiveGoogleTabUrl && (
-                        <Button asChild size="sm" variant="secondary">
-                          <a href={effectiveFallbackUrl} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open Source URL
-                          </a>
-                        </Button>
-                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs"
+                        onClick={() => void loadPdf()}
+                      >
+                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry Fetch
+                      </Button>
                     </div>
                   </div>
                 ) : pdfDoc ? (
@@ -1314,10 +1523,30 @@ export function SecureDocumentViewer({
                         document directly in a dedicated tab.
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                        {effectiveFallbackUrl && (
+                          <Button
+                            asChild
+                            size="sm"
+                            className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs"
+                          >
+                            <a
+                              href={effectiveFallbackUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open Source in New Tab
+                            </a>
+                          </Button>
+                        )}
                         <Button
                           asChild
                           size="sm"
-                          className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                          variant={effectiveFallbackUrl ? "outline" : "default"}
+                          className={
+                            effectiveFallbackUrl
+                              ? "text-xs"
+                              : "bg-primary hover:bg-primary/90 text-primary-foreground text-xs"
+                          }
                         >
                           <a href={effectiveGoogleTabUrl} target="_blank" rel="noopener noreferrer">
                             <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open in Google Tab
@@ -1326,6 +1555,7 @@ export function SecureDocumentViewer({
                         <Button
                           variant="outline"
                           size="sm"
+                          className="text-xs"
                           onClick={() => {
                             setFrameLoadFailed(false);
                             setIsFrameLoading(true);
@@ -1435,6 +1665,8 @@ function PdfPageCanvas({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const renderTaskRef = useRef<{ cancel?: () => void; promise?: Promise<unknown> } | null>(null);
   const [rendered, setRendered] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [isNearViewport, setIsNearViewport] = useState(pageNumber <= 3); // Pre-render initial 3 pages immediately
 
   // IntersectionObserver for windowed virtualized rendering
@@ -1519,6 +1751,7 @@ function PdfPageCanvas({
 
         if (!cancelled) {
           setRendered(true);
+          setPageError(null);
         }
       } catch (err: unknown) {
         if (
@@ -1535,6 +1768,9 @@ function PdfPageCanvas({
           return;
         }
         console.error(`Page ${pageNumber} rendering error:`, err);
+        if (!cancelled) {
+          setPageError(`Page ${pageNumber} could not be rendered.`);
+        }
       }
     })();
 
@@ -1548,7 +1784,17 @@ function PdfPageCanvas({
         }
       }
     };
-  }, [pdfDoc, pageNumber, zoom, rotation, fitMode, containerRef, showThumbnails, isNearViewport]);
+  }, [
+    pdfDoc,
+    pageNumber,
+    zoom,
+    rotation,
+    fitMode,
+    containerRef,
+    showThumbnails,
+    isNearViewport,
+    retryKey,
+  ]);
 
   return (
     <div
@@ -1556,34 +1802,56 @@ function PdfPageCanvas({
       ref={wrapperRef}
       className="relative flex flex-col items-center bg-white dark:bg-card shadow-md rounded-xs border border-border/40 p-0 my-1 max-w-full overflow-hidden"
     >
-      {!rendered && (
-        <div className="absolute inset-0 flex flex-col justify-between p-6 bg-parchment/40 dark:bg-card/40 animate-pulse pointer-events-none min-h-[300px]">
-          <div className="flex justify-between items-center opacity-40">
-            <div className="h-2 w-16 bg-muted-foreground/30 rounded-full" />
-            <div className="h-2 w-8 bg-muted-foreground/30 rounded-full" />
-          </div>
-          <div className="space-y-2 opacity-30 my-auto">
-            <div className="h-2.5 w-3/4 bg-muted-foreground/30 rounded-full" />
-            <div className="h-2 w-full bg-muted-foreground/30 rounded-full" />
-            <div className="h-2 w-5/6 bg-muted-foreground/30 rounded-full" />
-            <div className="h-2 w-4/5 bg-muted-foreground/30 rounded-full" />
-          </div>
-          <div className="flex justify-between items-center opacity-30 text-[9px] font-serif text-muted-foreground">
-            <span>Atheneum Manuscript</span>
-            <span>Folio {pageNumber}</span>
-          </div>
+      {pageError ? (
+        <div className="flex flex-col items-center justify-center p-6 text-center bg-muted/30 min-h-[260px] w-full">
+          <BookOpen className="h-8 w-8 text-muted-foreground/60 mb-2" />
+          <p className="text-xs font-serif font-medium text-foreground mb-1">Folio {pageNumber}</p>
+          <p className="text-[11px] text-muted-foreground mb-3">{pageError}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => {
+              setPageError(null);
+              setRendered(false);
+              setRetryKey((k) => k + 1);
+            }}
+          >
+            <RefreshCw className="mr-1 h-3 w-3" /> Retry Page
+          </Button>
         </div>
+      ) : (
+        <>
+          {!rendered && (
+            <div className="absolute inset-0 flex flex-col justify-between p-6 bg-parchment/40 dark:bg-card/40 animate-pulse pointer-events-none min-h-[300px]">
+              <div className="flex justify-between items-center opacity-40">
+                <div className="h-2 w-16 bg-muted-foreground/30 rounded-full" />
+                <div className="h-2 w-8 bg-muted-foreground/30 rounded-full" />
+              </div>
+              <div className="space-y-2 opacity-30 my-auto">
+                <div className="h-2.5 w-3/4 bg-muted-foreground/30 rounded-full" />
+                <div className="h-2 w-full bg-muted-foreground/30 rounded-full" />
+                <div className="h-2 w-5/6 bg-muted-foreground/30 rounded-full" />
+                <div className="h-2 w-4/5 bg-muted-foreground/30 rounded-full" />
+              </div>
+              <div className="flex justify-between items-center opacity-30 text-[9px] font-serif text-muted-foreground">
+                <span>Atheneum Manuscript</span>
+                <span>Folio {pageNumber}</span>
+              </div>
+            </div>
+          )}
+          <canvas
+            ref={canvasRef}
+            className={cn(
+              "block rounded-xs max-w-full transition-opacity duration-200",
+              rendered ? "opacity-100" : "opacity-0",
+            )}
+          />
+          <div className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-mono text-white pointer-events-none opacity-0 hover:opacity-100 transition-opacity">
+            Page {pageNumber}
+          </div>
+        </>
       )}
-      <canvas
-        ref={canvasRef}
-        className={cn(
-          "block rounded-xs max-w-full transition-opacity duration-200",
-          rendered ? "opacity-100" : "opacity-0",
-        )}
-      />
-      <div className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-mono text-white pointer-events-none opacity-0 hover:opacity-100 transition-opacity">
-        Page {pageNumber}
-      </div>
     </div>
   );
 }

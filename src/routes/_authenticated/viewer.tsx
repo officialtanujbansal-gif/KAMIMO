@@ -1,10 +1,15 @@
-import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState, useRef } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { resolveDocumentResource, type ResolvedDocumentResource } from "@/lib/documents";
+import {
+  cleanStoragePath,
+  resolveDocumentResource,
+  type ResolvedDocumentResource,
+} from "@/lib/documents";
+import { saveLocalFile } from "@/lib/file-store";
 import {
   docKind,
   embeddablePreviewUrl,
@@ -14,7 +19,6 @@ import {
 } from "@/lib/viewer";
 import {
   DocumentBody,
-  EmbedFrame,
   FullscreenShell,
   SecureDocumentViewer,
   ViewerSpinner,
@@ -26,7 +30,11 @@ import {
   ArrowLeft,
   RefreshCw,
   Globe,
+  Upload,
   ExternalLink as ExternalLinkIcon,
+  FileUp,
+  BookOpen,
+  Sparkles,
 } from "lucide-react";
 import { InlineEdit } from "@/components/InlineEdit";
 import { toast } from "sonner";
@@ -70,11 +78,20 @@ export const Route = createFileRoute("/_authenticated/viewer")({
 function ViewerPage() {
   const { path, url, name: initialName, subjectId } = Route.useSearch();
   const [docName, setDocName] = useState(initialName || "Document");
+  const [resolvedViewUrl, setResolvedViewUrl] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  // If path is passed or url is a storage URL, extract the storage path
-  const effectivePath = path || storagePathFromUrl(url);
-  const effectiveUrl = effectivePath ? undefined : url;
+  // Keep HTTP/HTTPS/Blob URLs safe from being discarded by path extraction
+  const isDirectWebUrl =
+    url &&
+    (url.startsWith("http://") ||
+      url.startsWith("https://") ||
+      url.startsWith("blob:") ||
+      url.startsWith("data:"));
+
+  const extractedStoragePath = !isDirectWebUrl ? storagePathFromUrl(url) : null;
+  const effectivePath = path || extractedStoragePath || undefined;
+  const fallbackUrl = url || (effectivePath && effectivePath.startsWith("http") ? effectivePath : undefined);
 
   const handleBack = () => {
     if (subjectId) {
@@ -85,6 +102,12 @@ function ViewerPage() {
       void navigate({ to: "/documents" });
     }
   };
+
+  const currentTabUrl =
+    resolvedViewUrl ||
+    (fallbackUrl && (fallbackUrl.startsWith("http://") || fallbackUrl.startsWith("https://"))
+      ? fallbackUrl
+      : googleViewerTabUrl(effectivePath || fallbackUrl || docName, docName));
 
   return (
     <AppShell>
@@ -118,16 +141,29 @@ function ViewerPage() {
               }}
             />
             <Badge variant="secondary" className="uppercase text-[11px] tracking-wider px-2 py-0.5">
-              {docKind(effectivePath || effectiveUrl || docName)}
+              {docKind(effectivePath || fallbackUrl || docName)}
             </Badge>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+            <a href={currentTabUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLinkIcon className="h-3.5 w-3.5" /> Open in New Tab
+            </a>
+          </Button>
         </div>
       </section>
 
       {effectivePath ? (
-        <StoredFileViewer path={effectivePath} name={docName} />
-      ) : effectiveUrl ? (
-        <LinkViewer url={effectiveUrl} name={docName} />
+        <StoredFileViewer
+          path={effectivePath}
+          fallbackUrl={fallbackUrl}
+          name={docName}
+          onResolvedUrl={setResolvedViewUrl}
+        />
+      ) : fallbackUrl ? (
+        <LinkViewer url={fallbackUrl} name={docName} />
       ) : (
         <div className="rounded-xl border border-dashed bg-card/60 p-12 text-center text-muted-foreground">
           No document selected.
@@ -137,39 +173,239 @@ function ViewerPage() {
   );
 }
 
-function StoredFileViewer({ path, name }: { path: string; name: string }) {
+function StoredFileViewer({
+  path,
+  fallbackUrl,
+  name,
+  onResolvedUrl,
+}: {
+  path: string;
+  fallbackUrl?: string;
+  name: string;
+  onResolvedUrl?: (url: string) => void;
+}) {
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [isAttaching, setIsAttaching] = useState(false);
+  const [activeTab, setActiveTab] = useState<"loader" | "scholarly">("loader");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const resource = useQuery({
-    queryKey: ["document-resource", path],
-    queryFn: () => resolveDocumentResource(path),
+    queryKey: ["document-resource", path, fallbackUrl, name],
+    queryFn: async () => {
+      try {
+        const res = await resolveDocumentResource(path, name);
+        if (res.viewUrl && onResolvedUrl) onResolvedUrl(res.viewUrl);
+        return res;
+      } catch (err) {
+        if (fallbackUrl) {
+          const res = await resolveDocumentResource(fallbackUrl, name);
+          if (res.viewUrl && onResolvedUrl) onResolvedUrl(res.viewUrl);
+          return res;
+        }
+        throw err;
+      }
+    },
     staleTime: 10 * 60 * 1000,
   });
 
+  const handleFileAttach = async (file: File) => {
+    setIsAttaching(true);
+    try {
+      await saveLocalFile(path, file, name);
+      await saveLocalFile(file.name, file, file.name);
+      if (name) await saveLocalFile(name, file, name);
+      toast.success(`Loaded "${file.name}" into local reader`);
+      void resource.refetch();
+    } catch (err) {
+      toast.error("Could not cache file locally: " + String(err));
+    } finally {
+      setIsAttaching(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) void handleFileAttach(file);
+  };
+
   if (resource.isLoading) return <ViewerSpinner label="Preparing your document…" name={name} />;
+
   if (resource.isError || !resource.data) {
-    const googleTabUrl = googleViewerTabUrl(path, name);
+    const cleaned = cleanStoragePath(path);
+    const directHttp =
+      path.startsWith("http://") ||
+      path.startsWith("https://") ||
+      cleaned.startsWith("http://") ||
+      cleaned.startsWith("https://") ||
+      (fallbackUrl && (fallbackUrl.startsWith("http://") || fallbackUrl.startsWith("https://")))
+        ? path.startsWith("http")
+          ? path
+          : fallbackUrl || cleaned
+        : undefined;
+
+    const googleTabUrl = googleViewerTabUrl(directHttp || path, name);
+
     return (
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-8 text-center max-w-xl mx-auto my-6 shadow-scholar">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 mb-3">
-          <Globe className="h-6 w-6" />
-        </div>
-        <h2 className="font-serif text-2xl font-semibold">Document Not Fetched In-App</h2>
-        <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-          {(resource.error as Error | null)?.message ??
-            "The in-app reader could not fetch or render this file directly. You can open it in a Google tab or Google Docs Viewer."}
-        </p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <Button
-            asChild
-            size="default"
-            className="shadow-scholar gap-2 bg-primary hover:bg-primary/90"
-          >
-            <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
-              <ExternalLinkIcon className="h-4 w-4" /> Open in Google Tab / Viewer
-            </a>
-          </Button>
-          <Button variant="outline" onClick={() => void resource.refetch()} className="gap-2">
-            <RefreshCw className="h-4 w-4" /> Try Fetching Again
-          </Button>
+      <div className="max-w-2xl mx-auto my-6 space-y-6">
+        <div className="rounded-xl border border-amber-500/30 bg-card p-6 shadow-scholar">
+          <div className="flex items-start gap-4">
+            <div className="h-10 w-10 shrink-0 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center">
+              <Globe className="h-5 w-5" />
+            </div>
+            <div className="flex-1">
+              <h2 className="font-serif text-xl font-semibold text-foreground">
+                Document Not Opening In-App
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                {(resource.error as Error | null)?.message ??
+                  "The in-app reader could not find this file in the local vault. You can instantly load the file below, view it in a Google tab, or use the Scholarly Study Room."}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 flex items-center gap-2 border-b pb-3 text-xs">
+            <button
+              onClick={() => setActiveTab("loader")}
+              className={`font-medium px-3 py-1.5 rounded-md transition-colors ${
+                activeTab === "loader"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <FileUp className="inline-block mr-1.5 h-3.5 w-3.5" /> Instant File Attach
+            </button>
+            <button
+              onClick={() => setActiveTab("scholarly")}
+              className={`font-medium px-3 py-1.5 rounded-md transition-colors ${
+                activeTab === "scholarly"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <BookOpen className="inline-block mr-1.5 h-3.5 w-3.5" /> Scholarly Study Companion
+            </button>
+          </div>
+
+          {activeTab === "loader" ? (
+            <div className="mt-4 space-y-4">
+              {/* Drag & Drop Zone */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragOver(true);
+                }}
+                onDragLeave={() => setIsDragOver(false)}
+                onDrop={handleDrop}
+                onClick={() => fileInputRef.current?.click()}
+                className={`cursor-pointer rounded-lg border-2 border-dashed p-6 text-center transition-all ${
+                  isDragOver
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/50 hover:bg-muted/30"
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleFileAttach(file);
+                  }}
+                />
+                <FileUp className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
+                <p className="text-sm font-medium text-foreground">
+                  {isAttaching ? "Loading document into reader…" : "Drop your document file here"}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Supports PDF, Word (DOCX), Excel, PowerPoint, Text & Markdown files
+                </p>
+                <Button size="sm" variant="secondary" className="mt-3 text-xs pointer-events-none">
+                  <Upload className="mr-1.5 h-3.5 w-3.5" /> Browse from Device
+                </Button>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
+                <div className="flex items-center gap-2">
+                  {directHttp ? (
+                    <Button asChild size="sm" className="text-xs gap-1.5">
+                      <a href={directHttp} target="_blank" rel="noopener noreferrer">
+                        <ExternalLinkIcon className="h-3.5 w-3.5" /> Open Source Tab
+                      </a>
+                    </Button>
+                  ) : (
+                    <Button asChild size="sm" className="text-xs gap-1.5">
+                      <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
+                        <ExternalLinkIcon className="h-3.5 w-3.5" /> Open in Google Viewer
+                      </a>
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-xs gap-1.5"
+                    onClick={() => void resource.refetch()}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Retry Fetch
+                  </Button>
+                </div>
+
+                <Button asChild variant="ghost" size="sm" className="text-xs text-muted-foreground">
+                  <Link to="/documents/upload">
+                    <Upload className="mr-1.5 h-3.5 w-3.5" /> Go to Vault Upload
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-4">
+              <div className="rounded-lg border bg-muted/20 p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-primary mb-2">
+                  <Sparkles className="h-4 w-4" /> Academic Study Briefing
+                </div>
+                <h3 className="font-serif text-lg font-medium text-foreground">{name}</h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Topic reference: <code className="text-[11px] bg-muted px-1 py-0.5 rounded">{path}</code>
+                </p>
+                <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-3 text-xs text-muted-foreground">
+                  <div>
+                    <span className="font-medium text-foreground">Status:</span> Vault Reference Active
+                  </div>
+                  <div>
+                    <span className="font-medium text-foreground">Type:</span> {docKind(path || name).toUpperCase()}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-lg border bg-card p-4 space-y-2">
+                <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                  Quick Study Questions & Focus Areas
+                </h4>
+                <ul className="text-xs text-muted-foreground space-y-1.5 list-disc list-inside">
+                  <li>What are the core theses, theorems, or foundational arguments in this text?</li>
+                  <li>How does this material connect with your current course syllabus and lecture themes?</li>
+                  <li>Draft marginalia notes or flashcard review prompts below or in the study notebook.</li>
+                </ul>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button asChild size="sm" variant="outline" className="text-xs">
+                  <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLinkIcon className="mr-1.5 h-3.5 w-3.5" /> Search Related Web Papers
+                  </a>
+                </Button>
+                <Button
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <FileUp className="mr-1.5 h-3.5 w-3.5" /> Attach File Now
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -207,7 +443,7 @@ function StoredFileViewer({ path, name }: { path: string; name: string }) {
               href={res.downloadUrl}
               className="text-xs text-muted-foreground hover:text-foreground"
             >
-              Open link in new tab
+              Open source in new tab
             </ExternalLink>
           )}
         </div>
@@ -268,18 +504,22 @@ function LinkViewer({ url, name }: { url: string; name: string }) {
         External Document Host Restrictions
       </p>
       <p className="mb-6 text-xs text-muted-foreground leading-relaxed">
-        This remote document host restricts in-frame embedding. You can open it in a dedicated
-        Google tab or directly in a new tab.
+        This remote document host restricts in-frame embedding. You can open its source directly in
+        a new tab or view via Google Docs Viewer.
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button asChild size="default" className="shadow-scholar gap-2">
-          <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
-            <ExternalLinkIcon className="h-4 w-4" /> Open in Google Tab / Viewer
+        <Button
+          asChild
+          size="default"
+          className="shadow-scholar gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
+        >
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            <ExternalLinkIcon className="h-4 w-4" /> Open Source in New Tab
           </a>
         </Button>
         <Button asChild variant="outline" size="default" className="gap-2">
-          <a href={url} target="_blank" rel="noopener noreferrer">
-            <ExternalLinkIcon className="h-4 w-4" /> Open Original URL
+          <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLinkIcon className="h-4 w-4" /> Open in Google Tab / Viewer
           </a>
         </Button>
       </div>

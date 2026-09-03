@@ -20,7 +20,7 @@ import { InlineEdit } from "@/components/InlineEdit";
 import { EditSubjectDialog } from "@/components/EditSubjectDialog";
 import { type Material, useDeleteMaterial, useUpdateMaterial } from "@/lib/atheneum";
 import { formatDuration, youtubeThumbnail } from "@/lib/youtube";
-import { docKind, storagePathFromUrl } from "@/lib/viewer";
+import { docKind, googleViewerTabUrl, storagePathFromUrl } from "@/lib/viewer";
 import { inferSubjectCategory } from "@/lib/subjectCategories";
 import { SubjectShareDialog } from "@/components/SubjectShareDialog";
 import { getPublishedSubjectMeta, recordRecentAccess } from "@/lib/sharedLibrary";
@@ -98,9 +98,18 @@ export function MaterialCard({
       playlistPreview.data?.items?.[0]?.thumbnail ||
       `https://i.ytimg.com/vi_webp/${material.playlist_id}/hqdefault.webp`;
 
-  const viewerSearch = storedPath
-    ? { path: storedPath, url: undefined, name: material.title, subjectId: material.subject_id }
-    : { path: undefined, url: material.url, name: material.title, subjectId: material.subject_id };
+  const isDirectWeb =
+    material.url &&
+    (material.url.startsWith("http://") ||
+      material.url.startsWith("https://") ||
+      material.url.startsWith("blob:"));
+
+  const viewerSearch = {
+    path: storedPath || undefined,
+    url: isDirectWeb ? material.url : storedPath ? undefined : material.url,
+    name: material.title,
+    subjectId: material.subject_id,
+  };
 
   async function setWatched(watched: boolean) {
     await update.mutateAsync({
@@ -213,13 +222,23 @@ export function MaterialCard({
                 </Link>
               </DropdownMenuItem>
             )}
-            {!storedPath && (
-              <DropdownMenuItem asChild>
-                <a href={material.url} target="_blank" rel="noopener noreferrer">
-                  Open original link
-                </a>
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem asChild>
+              <a
+                href={
+                  material.url?.startsWith("http://") || material.url?.startsWith("https://")
+                    ? material.url
+                    : googleViewerTabUrl(
+                        storedPath || material.url || material.title,
+                        material.title,
+                      )
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink className="mr-2 h-4 w-4" />
+                Open in new tab
+              </a>
+            </DropdownMenuItem>
 
             {!readOnly && (
               <>

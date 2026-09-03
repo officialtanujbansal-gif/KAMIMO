@@ -201,40 +201,70 @@ export function useDeleteDocument() {
   });
 }
 
+/**
+ * Resolves a storage path or external URL to a viewable resource URL.
+ * Automatically checks local IndexedDB cache and external Google Drive / HTTPS links.
+ */
 export type ResolvedDocumentResource = {
   viewUrl: string;
   downloadUrl?: string;
   blob?: Blob;
   isBlob: boolean;
   filename?: string;
+  isMissingFile?: boolean;
+  missingReason?: string;
 };
 
 /**
  * Resolves a storage path or external URL to a viewable resource URL.
- * Automatically checks local IndexedDB cache and external Google Drive / HTTPS links.
+ * Checks:
+ * 1. Fast In-Memory & IndexedDB storage (with extensive alias & fuzzy matching)
+ * 2. Supabase Storage bucket download
+ * 3. External HTTP/HTTPS URLs (including Google Drive & Docs links)
+ * 4. Supabase documents & materials metadata lookup
  */
 export async function resolveDocumentResource(
   pathOrUrl: string,
+  docName?: string,
 ): Promise<ResolvedDocumentResource> {
   const raw = (pathOrUrl || "").trim();
-  const clean = cleanStoragePath(raw);
+  let clean = cleanStoragePath(raw);
+
+  // If prefixed with drive:http(s), unwrap it
+  if (clean.startsWith("drive:http://") || clean.startsWith("drive:https://")) {
+    clean = clean.slice("drive:".length);
+  }
 
   // If already a blob or data URL
   if (clean.startsWith("blob:") || clean.startsWith("data:")) {
-    return { viewUrl: clean, downloadUrl: clean, isBlob: true };
+    return { viewUrl: clean, downloadUrl: clean, isBlob: true, filename: docName || "document" };
   }
 
-  const filename = clean.split("/").pop() || raw.split("/").pop() || "document";
+  const rawFilename = clean.split("/").pop() || raw.split("/").pop() || docName || "document";
+  const filename = decodeURIComponent(rawFilename);
+  const strippedFilename = filename.replace(/^\d+[-_]/, "");
 
-  // 1. Check local IndexedDB cache first with multiple candidate keys
-  const candidateKeys = [
-    clean,
-    raw,
-    clean.replace(/^drive:/, ""),
-    clean.replace(/^vault\//, ""),
-    clean.replace(/^documents\//, ""),
-    filename,
-  ].filter(Boolean);
+  // 1. Check local in-memory & IndexedDB cache first with candidate keys
+  const candidateKeys = Array.from(
+    new Set(
+      [
+        clean,
+        raw,
+        docName,
+        docName?.trim(),
+        clean.replace(/^drive:/, ""),
+        clean.replace(/^vault\//, ""),
+        clean.replace(/^documents\//, ""),
+        clean.replace(/^storage:/, ""),
+        raw.replace(/^drive:/, ""),
+        raw.replace(/^vault\//, ""),
+        filename,
+        rawFilename,
+        strippedFilename,
+        docName ? decodeURIComponent(docName) : null,
+      ].filter((k): k is string => Boolean(k && k.trim())),
+    ),
+  );
 
   for (const candidate of candidateKeys) {
     try {
@@ -246,7 +276,7 @@ export async function resolveDocumentResource(
           downloadUrl: clean.startsWith("http") ? clean : blobUrl,
           blob: cachedBlob,
           isBlob: true,
-          filename,
+          filename: docName || filename,
         };
       }
     } catch (err) {
@@ -254,7 +284,40 @@ export async function resolveDocumentResource(
     }
   }
 
-  // 2. If full external URL
+  // 2. Scan all stored files for matching filename or title
+  try {
+    const allFiles = await getAllLocalFiles();
+    const targetA = (docName || filename).toLowerCase();
+    const targetB = strippedFilename.toLowerCase();
+
+    for (const record of allFiles) {
+      const rPath = (record.path || "").toLowerCase();
+      const rName = (record.name || "").toLowerCase();
+      if (
+        rName === targetA ||
+        rName === targetB ||
+        rPath.endsWith(targetA) ||
+        rPath.endsWith(targetB) ||
+        (targetA.length > 5 && (rName.includes(targetA) || rPath.includes(targetA))) ||
+        (targetB.length > 5 && (rName.includes(targetB) || rPath.includes(targetB)))
+      ) {
+        if (record.data && record.data.size > 0) {
+          const blobUrl = URL.createObjectURL(record.data);
+          return {
+            viewUrl: blobUrl,
+            downloadUrl: blobUrl,
+            blob: record.data,
+            isBlob: true,
+            filename: record.name || docName || filename,
+          };
+        }
+      }
+    }
+  } catch {
+    // continue
+  }
+
+  // 3. If full external URL
   if (
     clean.startsWith("http://") ||
     clean.startsWith("https://") ||
@@ -262,11 +325,84 @@ export async function resolveDocumentResource(
     raw.startsWith("https://")
   ) {
     const url = clean.startsWith("http") ? clean : raw;
-    return { viewUrl: url, downloadUrl: url, isBlob: false, filename };
+    return {
+      viewUrl: url,
+      downloadUrl: url,
+      isBlob: false,
+      filename: docName || filename,
+    };
+  }
+
+  // 4. If it looks like a Google Drive or Supabase public URL without protocol
+  if (
+    clean.includes("drive.google.com") ||
+    clean.includes("docs.google.com") ||
+    clean.includes(".supabase.co")
+  ) {
+    const url = `https://${clean.replace(/^https?:\/\//, "")}`;
+    return {
+      viewUrl: url,
+      downloadUrl: url,
+      isBlob: false,
+      filename: docName || filename,
+    };
+  }
+
+  // 5. Try downloading from Supabase Storage "documents" bucket
+  try {
+    const cleanStorageKey = clean
+      .replace(/^storage:/, "")
+      .replace(/^vault\//, "")
+      .replace(/^documents\//, "");
+
+    const { data: downloadedBlob, error: dlErr } = await supabase.storage
+      .from("documents")
+      .download(cleanStorageKey);
+
+    if (!dlErr && downloadedBlob && downloadedBlob.size > 0) {
+      await saveLocalFile(clean, downloadedBlob, docName || filename);
+      const blobUrl = URL.createObjectURL(downloadedBlob);
+      return {
+        viewUrl: blobUrl,
+        downloadUrl: blobUrl,
+        blob: downloadedBlob,
+        isBlob: true,
+        filename: docName || filename,
+      };
+    }
+  } catch (supabaseErr) {
+    console.warn("Supabase storage bucket download notice:", supabaseErr);
+  }
+
+  // 6. Check if metadata exists in Supabase documents table with another storage_path or URL
+  try {
+    const { data: matchedDoc } = await supabase
+      .from("documents")
+      .select("*")
+      .or(`storage_path.eq.${clean},storage_path.eq.${raw},name.eq.${docName || filename}`)
+      .limit(1)
+      .maybeSingle();
+
+    if (matchedDoc && matchedDoc.storage_path) {
+      const subPath = matchedDoc.storage_path;
+      if (subPath !== clean && subPath !== raw) {
+        // Recursive check once with the alternative path
+        if (subPath.startsWith("http://") || subPath.startsWith("https://")) {
+          return {
+            viewUrl: subPath,
+            downloadUrl: subPath,
+            isBlob: false,
+            filename: matchedDoc.name || docName || filename,
+          };
+        }
+      }
+    }
+  } catch {
+    // continue
   }
 
   throw new Error(
-    "Unable to locate or load this document. The file may need to be uploaded again.",
+    "Unable to locate or load this document in local vault. The file may need to be uploaded again, or you can open it in a Google tab.",
   );
 }
 

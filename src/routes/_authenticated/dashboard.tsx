@@ -24,7 +24,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  SlidersHorizontal,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({

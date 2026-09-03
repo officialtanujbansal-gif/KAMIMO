@@ -4,7 +4,14 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { docKind, gviewEmbedUrl, isPublicUrl, officeEmbedUrl, type DocKind } from "@/lib/viewer";
+import {
+  docKind,
+  gviewEmbedUrl,
+  isGoogleDriveUrl,
+  isPublicUrl,
+  officeEmbedUrl,
+  type DocKind,
+} from "@/lib/viewer";
 import { pdfjsLib } from "@/lib/pdfWorker";
 import { SecureDocumentViewer } from "@/components/SecureDocumentViewer";
 import { AcademicDocumentSkeleton } from "@/components/AcademicDocumentSkeleton";
@@ -73,6 +80,17 @@ export function EmbedFrame({
 }) {
   const [loaded, setLoaded] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [frameFailed, setFrameFailed] = useState(false);
+
+  // Watchdog timer for frame loading
+  useEffect(() => {
+    setLoaded(false);
+    setFrameFailed(false);
+    const timer = setTimeout(() => {
+      setLoaded(true);
+    }, 7000);
+    return () => clearTimeout(timer);
+  }, [src, reloadKey]);
 
   const titleKind = docKind(title);
   const srcKind = docKind(src);
@@ -129,6 +147,8 @@ export function EmbedFrame({
     return <SecureDocumentViewer src={effectiveSrc} name={title} fallbackUrl={fallbackUrl} />;
   }
 
+  const googleTabUrl = googleViewerTabUrl(fallbackUrl || effectiveSrc, title);
+
   return (
     <div className="relative flex flex-col h-[82vh] w-full overflow-hidden rounded-xl border bg-card shadow-scholar">
       <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
@@ -143,15 +163,21 @@ export function EmbedFrame({
             className="h-7 px-2 text-xs"
             onClick={() => {
               setLoaded(false);
+              setFrameFailed(false);
               setReloadKey((k) => k + 1);
             }}
           >
             <RefreshCw className="mr-1 h-3 w-3" /> Reload preview
           </Button>
+          <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+            <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="mr-1 h-3 w-3" /> Open in Google Tab
+            </a>
+          </Button>
           {fallbackUrl && isPublicUrl(fallbackUrl) && (
             <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
               <a href={fallbackUrl} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="mr-1 h-3 w-3" /> Open external
+                <ExternalLink className="mr-1 h-3 w-3" /> Open source in new tab
               </a>
             </Button>
           )}
@@ -164,15 +190,71 @@ export function EmbedFrame({
             <ViewerSpinner label="Loading preview frame…" name={title} />
           </div>
         )}
-        <iframe
-          key={reloadKey}
-          src={effectiveSrc}
-          title={title}
-          onLoad={() => setLoaded(true)}
-          className="h-full w-full border-0"
-          allow="autoplay; fullscreen; clipboard-read; clipboard-write"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-downloads"
-        />
+        {frameFailed ? (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-8 bg-card/95 text-center">
+            <div className="max-w-md space-y-3">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-600">
+                <Globe className="h-6 w-6" />
+              </div>
+              <h3 className="font-serif text-lg font-medium text-foreground">
+                Document Frame Blocked
+              </h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                The external document host restricts framing in-app. You can open its source
+                directly in a new tab or view via Google Docs Viewer.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                {fallbackUrl && isPublicUrl(fallbackUrl) && (
+                  <Button asChild size="sm" className="bg-primary hover:bg-primary/90 text-xs">
+                    <a href={fallbackUrl} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open Source in New Tab
+                    </a>
+                  </Button>
+                )}
+                <Button
+                  asChild
+                  size="sm"
+                  variant={fallbackUrl && isPublicUrl(fallbackUrl) ? "outline" : "default"}
+                  className={
+                    fallbackUrl && isPublicUrl(fallbackUrl)
+                      ? "text-xs"
+                      : "bg-primary hover:bg-primary/90 text-xs"
+                  }
+                >
+                  <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open in Google Tab
+                  </a>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => {
+                    setFrameFailed(false);
+                    setLoaded(false);
+                    setReloadKey((k) => k + 1);
+                  }}
+                >
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry Frame
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <iframe
+            key={reloadKey}
+            src={effectiveSrc}
+            title={title}
+            onLoad={() => setLoaded(true)}
+            onError={() => {
+              setLoaded(true);
+              setFrameFailed(true);
+            }}
+            className="h-full w-full border-0"
+            allow="autoplay; fullscreen; clipboard-read; clipboard-write"
+            sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-downloads"
+          />
+        )}
       </div>
     </div>
   );
@@ -1092,21 +1174,51 @@ export function DocxViewer({
   }
 
   if (error && !html) {
+    const googleTabUrl = googleViewerTabUrl(src, name);
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-center rounded-xl border bg-card shadow-scholar">
-        <FileText className="h-16 w-16 text-primary mb-4 animate-pulse" />
-        <h3 className="font-serif text-xl font-medium mb-2">{name}</h3>
-        <p className="text-muted-foreground text-sm max-w-md mb-2">
-          {error.includes("0 bytes")
-            ? "This document file appears to be empty."
-            : "This Word document is saved in your private library. You can download it directly to view in Microsoft Word, Google Docs, or LibreOffice."}
+      <div className="flex flex-col items-center justify-center p-8 sm:p-12 text-center rounded-xl border bg-card shadow-scholar max-w-lg mx-auto my-6">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary mb-4">
+          <FileText className="h-7 w-7" />
+        </div>
+        <h3 className="font-serif text-xl font-semibold mb-2 text-foreground">{name}</h3>
+        <p className="text-muted-foreground text-xs sm:text-sm max-w-md mb-2 leading-relaxed">
+          {error.includes("0 bytes") || error.includes("empty")
+            ? "This document file appears to be empty (0 bytes) or was not populated properly."
+            : "The in-memory Word manuscript converter could not parse this DOCX file directly. You can view it in a Google tab or download to open locally."}
         </p>
-        <p className="text-xs text-muted-foreground mb-6">Format: DOCX Document</p>
-        <Button asChild>
-          <a href={src} download={name}>
-            <Download className="mr-2 h-4 w-4" /> Download Document
-          </a>
-        </Button>
+        <p className="text-[11px] font-mono text-muted-foreground mb-6 uppercase tracking-wider">
+          Format: Word Document (.docx)
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {isPublicUrl(src) && (
+            <Button
+              asChild
+              size="default"
+              className="shadow-scholar gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
+            >
+              <a href={src} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-4 w-4" /> Open Source in New Tab
+              </a>
+            </Button>
+          )}
+          <Button
+            asChild
+            size="default"
+            variant={isPublicUrl(src) ? "secondary" : "default"}
+            className={
+              isPublicUrl(src) ? "gap-2" : "shadow-scholar gap-2 bg-primary hover:bg-primary/90"
+            }
+          >
+            <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-4 w-4" /> Open in Google Tab
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="default" className="gap-2">
+            <a href={src} download={name}>
+              <Download className="h-4 w-4" /> Download Document
+            </a>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -1587,9 +1699,32 @@ export function TextViewer({ src }: { src: string }) {
   }, [src]);
 
   if (error) {
+    const googleTabUrl = googleViewerTabUrl(src, "Document");
     return (
-      <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-8 text-center text-sm text-muted-foreground">
-        {error}
+      <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-center text-sm text-muted-foreground max-w-lg mx-auto my-6 shadow-scholar">
+        <p className="font-serif text-lg font-semibold text-foreground mb-2">
+          Unable to Read Plain Text
+        </p>
+        <p className="text-xs text-muted-foreground mb-6 leading-relaxed">{error}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {isPublicUrl(src) && (
+            <Button asChild size="sm" className="bg-primary text-primary-foreground shadow-xs">
+              <a href={src} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open Source in New Tab
+              </a>
+            </Button>
+          )}
+          <Button asChild variant={isPublicUrl(src) ? "outline" : "default"} size="sm">
+            <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open in Google Tab
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={src} download="document.txt">
+              <Download className="mr-1.5 h-3.5 w-3.5" /> Download File
+            </a>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -1676,6 +1811,35 @@ export function TextViewer({ src }: { src: string }) {
 export function ImageViewer({ src, name }: { src: string; name: string }) {
   const [zoom, setZoom] = useState(1);
   const [rot, setRot] = useState(0);
+  const [hasError, setHasError] = useState(false);
+
+  if (hasError) {
+    return (
+      <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-center text-sm text-muted-foreground max-w-lg mx-auto my-6 shadow-scholar">
+        <p className="font-serif text-lg font-semibold text-foreground mb-2">
+          Image Not Loading In-App
+        </p>
+        <p className="text-xs text-muted-foreground mb-6 leading-relaxed">
+          The image could not be loaded into the reader frame. You can open its direct source in a
+          new tab or download the file.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {isPublicUrl(src) && (
+            <Button asChild size="sm" className="bg-primary text-primary-foreground shadow-xs">
+              <a href={src} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open Source in New Tab
+              </a>
+            </Button>
+          )}
+          <Button asChild variant="outline" size="sm">
+            <a href={src} download={name || "image"}>
+              <Download className="mr-1.5 h-3.5 w-3.5" /> Download Image
+            </a>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -1718,6 +1882,7 @@ export function ImageViewer({ src, name }: { src: string; name: string }) {
         <img
           src={src}
           alt={name}
+          onError={() => setHasError(true)}
           className="max-h-full max-w-full object-contain transition-transform"
           style={{ transform: `scale(${zoom}) rotate(${rot}deg)` }}
         />
