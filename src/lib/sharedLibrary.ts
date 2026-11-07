@@ -490,7 +490,12 @@ export async function addOrInviteCollaborator(
 /** Record collaborator access when a peer views or retrieves a subject */
 export async function recordCollaboratorAccess(
   subjectId: string,
-  user: { userId?: string; userName: string; userEmail?: string; avatarUrl?: string },
+  user: {
+    userId?: string | undefined;
+    userName: string;
+    userEmail?: string | undefined;
+    avatarUrl?: string | undefined;
+  },
 ) {
   if (!user.userName || user.userName === "Scholar") return;
 
@@ -545,7 +550,11 @@ export async function recordCollaboratorAccess(
 /** Evaluate user access role and permissions for a subject */
 export function evaluateUserSubjectAccess(
   subject: SharedSubjectRecord | null,
-  currentUser?: { id?: string; email?: string; displayName?: string } | null,
+  currentUser?: {
+    id?: string | undefined;
+    email?: string | undefined;
+    displayName?: string | undefined;
+  } | null,
 ): {
   isOwner: boolean;
   hasAccess: boolean;
@@ -661,12 +670,14 @@ export function parseShareInput(input: string): string {
 
       const pathSegments = url.pathname.split("/").filter(Boolean);
       const subjectsIdx = pathSegments.indexOf("subjects");
-      if (subjectsIdx >= 0 && pathSegments[subjectsIdx + 1]) {
-        return pathSegments[subjectsIdx + 1].trim();
+      const nextSub = subjectsIdx >= 0 ? pathSegments[subjectsIdx + 1] : undefined;
+      if (nextSub) {
+        return nextSub.trim();
       }
       const sharedIdx = pathSegments.indexOf("shared");
-      if (sharedIdx >= 0 && pathSegments[sharedIdx + 1]) {
-        return pathSegments[sharedIdx + 1].trim();
+      const nextShared = sharedIdx >= 0 ? pathSegments[sharedIdx + 1] : undefined;
+      if (nextShared) {
+        return nextShared.trim();
       }
     }
   } catch {
@@ -683,11 +694,13 @@ export async function lookupSharedSubject(input: string): Promise<SharedSubjectR
 
   // 1. Check local registry first (fastest for local tests)
   const registry = getSharedRegistry();
-  if (registry[lookupKey]) {
-    return registry[lookupKey];
+  const directMatch = registry[lookupKey];
+  if (directMatch) {
+    return directMatch;
   }
-  if (registry[lookupKey.toUpperCase()]) {
-    return registry[lookupKey.toUpperCase()];
+  const upperMatch = registry[lookupKey.toUpperCase()];
+  if (upperMatch) {
+    return upperMatch;
   }
 
   // 2. Query TanStack Start Server Function (has memory registry and supabaseAdmin with service role key)
@@ -772,9 +785,10 @@ export function addRetrievedSubject(record: SharedSubjectRecord): boolean {
 
   if (existingIdx >= 0) {
     // Update existing record with latest metadata and collaborators
+    const existing = list[existingIdx];
     list[existingIdx] = {
       ...record,
-      collaborators: record.collaborators || list[existingIdx].collaborators || [],
+      collaborators: record.collaborators || existing?.collaborators || [],
     };
   } else {
     list.unshift(record);

@@ -68,7 +68,6 @@ export default defineConfig({
     vercelStaticHtmlPlugin(),
   ],
   resolve: {
-    tsconfigPaths: true,
     alias: {
       "@": path.resolve(process.cwd(), "./src"),
       "node:async_hooks": path.resolve(process.cwd(), "./src/lib/async-local-storage-polyfill.ts"),

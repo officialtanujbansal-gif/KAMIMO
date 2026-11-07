@@ -13,10 +13,11 @@ import { useSubjects, useAllMaterials } from "@/lib/atheneum";
 import { openAiAssistant } from "@/lib/aiAssistantEvents";
 import { openStudyScratchpad } from "@/lib/scratchpadEvents";
 import { openOmniStudioMatrix } from "@/lib/omniStudioEvents";
-import { openSupabaseDiagnostics } from "@/lib/supabaseDiagnosticsEvents";
+import { openVaultStash } from "@/lib/vaultStashEvents";
+import { openDeviceThemeSelector } from "@/lib/deviceTheme";
+import { openMusicPlayer } from "@/lib/musicPlayerEvents";
 import { inferSubjectCategory } from "@/lib/subjectCategories";
 import { AthenAiLogo } from "@/components/AtheneumLogo";
-import { useAdminAccess } from "@/lib/admin";
 import {
   BookOpen,
   FileText,
@@ -31,8 +32,10 @@ import {
   Search,
   FileEdit,
   Layers,
-  ShieldCheck,
-  Database,
+  Laptop,
+  HardDrive,
+  HelpCircle,
+  Headphones,
 } from "lucide-react";
 
 export function GlobalCommandPalette() {
@@ -40,7 +43,6 @@ export function GlobalCommandPalette() {
   const navigate = useNavigate();
   const subjects = useSubjects();
   const materials = useAllMaterials();
-  const { data: adminAccess } = useAdminAccess();
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -169,18 +171,95 @@ export function GlobalCommandPalette() {
             <CommandItem
               onSelect={() =>
                 handleSelect(() => {
-                  openSupabaseDiagnostics();
+                  openVaultStash();
                 })
               }
               className="cursor-pointer gap-2"
             >
               <div className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600">
-                <Database className="h-3.5 w-3.5" />
+                <HardDrive className="h-3.5 w-3.5" />
               </div>
               <div className="flex flex-col">
-                <span className="font-medium text-sm">Supabase Instance Diagnostics</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-medium text-sm">My Vault Stash & Data Locker</span>
+                  <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold">
+                    YOUR DATA
+                  </span>
+                </div>
                 <span className="text-[10px] text-muted-foreground">
-                  Check database reachability, latency ping, & table accessibility
+                  Export JSON stash, print lore receipt, or purge offline blobs
+                </span>
+              </div>
+            </CommandItem>
+
+            <CommandItem
+              onSelect={() =>
+                handleSelect(() => {
+                  openDeviceThemeSelector();
+                })
+              }
+              className="cursor-pointer gap-2"
+            >
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-500/10 text-sky-600">
+                <Laptop className="h-3.5 w-3.5" />
+              </div>
+              <div className="flex flex-col">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-medium text-sm">Device Specific Themes</span>
+                  <span className="text-[9px] px-1 py-0.2 rounded bg-sky-500/20 text-sky-700 dark:text-sky-300 font-bold">
+                    AESTHETICS
+                  </span>
+                </div>
+                <span className="text-[10px] text-muted-foreground">
+                  Creme Colour Family, Pitch Black OLED, Apple Glass, or Retro GameBoy
+                </span>
+              </div>
+            </CommandItem>
+
+            <CommandItem
+              onSelect={() =>
+                handleSelect(() => {
+                  navigate({ to: "/how-to-use" as unknown as "/" });
+                })
+              }
+              className="cursor-pointer gap-2"
+            >
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/10 text-amber-600">
+                <HelpCircle className="h-3.5 w-3.5" />
+              </div>
+              <div className="flex flex-col">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-medium text-sm">Core Work &amp; How To Use Guide</span>
+                  <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
+                    PLAYBOOK
+                  </span>
+                </div>
+                <span className="text-[10px] text-muted-foreground">
+                  Complete 7-step guide to playlists, documents, live timestamps &amp; AI
+                </span>
+              </div>
+            </CommandItem>
+
+            <CommandItem
+              onSelect={() =>
+                handleSelect(() => {
+                  openMusicPlayer();
+                })
+              }
+              className="cursor-pointer gap-2"
+            >
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-teal-500/10 text-teal-600">
+                <Headphones className="h-3.5 w-3.5" />
+              </div>
+              <div className="flex flex-col">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-medium text-sm">Study Beats &amp; Nature Sounds</span>
+                  <span className="text-[9px] px-1 py-0.2 rounded bg-teal-500/20 text-teal-700 dark:text-teal-300 font-bold">
+                    AUDIO
+                  </span>
+                </div>
+                <span className="text-[10px] text-muted-foreground">
+                  Procedural rain, waves, cafe &amp; streaming Spotify, YT Music, Apple, Amazon
                 </span>
               </div>
             </CommandItem>
@@ -197,9 +276,9 @@ export function GlobalCommandPalette() {
                 <Share2 className="h-3.5 w-3.5" />
               </div>
               <div className="flex flex-col">
-                <span className="font-medium text-sm">Shared Library</span>
+                <span className="font-medium text-sm">Shared Lore & Library</span>
                 <span className="text-[10px] text-muted-foreground">
-                  Explore collaborative & shared curricula
+                  Explore collaborative & community curricula
                 </span>
               </div>
             </CommandItem>
@@ -212,37 +291,16 @@ export function GlobalCommandPalette() {
               }
               className="cursor-pointer gap-2"
             >
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600">
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                 <Upload className="h-3.5 w-3.5" />
               </div>
               <div className="flex flex-col">
-                <span className="font-medium text-sm">Upload Study Document</span>
+                <span className="font-medium text-sm">Drop Study Files (Upload)</span>
                 <span className="text-[10px] text-muted-foreground">
-                  Add PDF, Word, PowerPoint, or text notes
+                  Add PDF, Word, PowerPoint, or text notes to your vault
                 </span>
               </div>
             </CommandItem>
-
-            {adminAccess?.isAdmin && (
-              <CommandItem
-                onSelect={() =>
-                  handleSelect(() => {
-                    navigate({ to: "/admin" as unknown as "/" });
-                  })
-                }
-                className="cursor-pointer gap-2 text-amber-600 dark:text-amber-400"
-              >
-                <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="font-medium text-sm">Open Admin Console</span>
-                  <span className="text-[10px] text-muted-foreground">
-                    Platform metrics, scholar counts, & permissions
-                  </span>
-                </div>
-              </CommandItem>
-            )}
           </CommandGroup>
 
           <CommandSeparator />

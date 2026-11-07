@@ -23,6 +23,7 @@ import {
   useUpdateNotificationSettings,
 } from "@/lib/atheneum";
 import { useGoogleDrive, ATHENEUM_VAULT_FOLDER, GOOGLE_DRIVE_SCOPE } from "@/lib/google-drive";
+import { BackButton } from "@/components/BackButton";
 import { toast } from "sonner";
 import {
   BellRing,
@@ -116,6 +117,7 @@ function NotificationSettingsPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-2xl space-y-8">
+        <BackButton label="Back to previous" fallback="/dashboard" />
         <header className="space-y-2">
           <p className="eyebrow flex items-center gap-2">
             <BellRing className="h-4 w-4" aria-hidden /> Correspondence

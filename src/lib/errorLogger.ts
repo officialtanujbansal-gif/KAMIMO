@@ -119,9 +119,10 @@ export async function updateErrorLogStatus(
 
   // Update local buffer
   const idx = localErrorLogBuffer.findIndex((e) => e.id === errorId);
-  if (idx >= 0) {
+  const existingItem = localErrorLogBuffer[idx];
+  if (idx >= 0 && existingItem) {
     localErrorLogBuffer[idx] = {
-      ...localErrorLogBuffer[idx],
+      ...existingItem,
       status,
       resolved_at,
       resolved_by: adminUserId,

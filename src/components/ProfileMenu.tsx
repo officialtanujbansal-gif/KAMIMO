@@ -5,7 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAuth } from "@/hooks/useAuth";
 import { useGoogleDrive, resetAllDriveRuntimeState } from "@/lib/google-drive";
-import { useAdminAccess } from "@/lib/admin";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -30,11 +29,9 @@ import {
   Cloud,
   ExternalLink,
   Loader2,
-  ShieldCheck,
-  Database,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { openSupabaseDiagnostics } from "@/lib/supabaseDiagnosticsEvents";
 
 export function ProfileMenu() {
   const {
@@ -48,7 +45,6 @@ export function ProfileMenu() {
     updateUsername,
   } = useUserProfile();
 
-  const { data: adminAccess } = useAdminAccess();
   const drive = useGoogleDrive();
   const { signOut } = useAuth();
   const [editOpen, setEditOpen] = useState(false);
@@ -284,26 +280,6 @@ export function ProfileMenu() {
                 <span>Notification Settings</span>
               </Link>
             </DropdownMenuItem>
-
-            <DropdownMenuItem
-              onClick={() => openSupabaseDiagnostics()}
-              className="cursor-pointer text-xs py-2 gap-2 font-medium"
-            >
-              <Database className="h-4 w-4 text-muted-foreground" />
-              <span>Supabase Diagnostics</span>
-            </DropdownMenuItem>
-
-            {adminAccess?.isAdmin && (
-              <DropdownMenuItem
-                asChild
-                className="cursor-pointer text-xs py-2 gap-2 font-medium text-amber-600 dark:text-amber-400 focus:text-amber-600 focus:bg-amber-500/10"
-              >
-                <Link to="/admin">
-                  <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                  <span>Admin Console</span>
-                </Link>
-              </DropdownMenuItem>
-            )}
 
             <DropdownMenuSeparator />
 

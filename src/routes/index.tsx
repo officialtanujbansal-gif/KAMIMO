@@ -159,7 +159,13 @@ function Landing() {
       <footer className="relative z-10 border-t border-border/80 py-10 bg-background/60 backdrop-blur-xs">
         <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted-foreground">
           <p>Atheneum — Architectural Study Management.</p>
-          <div className="flex items-center gap-4 text-xs">
+          <div className="flex items-center gap-4 text-xs flex-wrap">
+            <Link
+              to="/how-to-use"
+              className="font-semibold text-primary hover:underline transition-colors"
+            >
+              Core Work &amp; How To Use
+            </Link>
             <Link to="/privacy" className="hover:text-foreground transition-colors">
               Privacy Policy
             </Link>

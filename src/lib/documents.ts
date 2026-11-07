@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveUserId } from "./userPrivateState";
-import { getLocalFile, removeLocalFile, saveLocalFile } from "./file-store";
+import { getAllLocalFiles, getLocalFile, removeLocalFile, saveLocalFile } from "./file-store";
 import { uploadFileToGoogleDrive } from "./google-drive";
 
 export type DocumentRow = {

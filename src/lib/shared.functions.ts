@@ -4,13 +4,13 @@ import type { Material } from "@/lib/atheneum";
 export type AccessRole = "viewer" | "contributor" | "editor";
 
 export interface SubjectCollaborator {
-  userId?: string;
+  userId?: string | undefined;
   userName: string;
-  userEmail?: string;
-  avatarUrl?: string;
+  userEmail?: string | undefined;
+  avatarUrl?: string | undefined;
   role: AccessRole;
   addedAt: string;
-  lastActiveAt?: string;
+  lastActiveAt?: string | undefined;
   status: "active" | "revoked";
 }
 
@@ -251,10 +251,10 @@ export const registerSubjectCollaboratorServerFn = createServerFn({ method: "POS
   .inputValidator(
     (data: {
       subjectId: string;
-      userId?: string;
+      userId?: string | undefined;
       userName: string;
-      userEmail?: string;
-      avatarUrl?: string;
+      userEmail?: string | undefined;
+      avatarUrl?: string | undefined;
     }) => {
       if (!data?.subjectId || !data?.userName) {
         throw new Error("Subject ID and user name are required.");
@@ -280,12 +280,13 @@ export const registerSubjectCollaboratorServerFn = createServerFn({ method: "POS
       const now = new Date().toISOString();
       let collaborator: SubjectCollaborator;
 
-      if (existingIdx >= 0) {
+      if (existingIdx >= 0 && collaborators[existingIdx]) {
+        const existingCollab = collaborators[existingIdx]!;
         collaborator = {
-          ...collaborators[existingIdx],
-          userName: data.userName || collaborators[existingIdx].userName,
-          userEmail: data.userEmail || collaborators[existingIdx].userEmail,
-          userId: data.userId || collaborators[existingIdx].userId,
+          ...existingCollab,
+          userName: data.userName || existingCollab.userName,
+          userEmail: data.userEmail || existingCollab.userEmail,
+          userId: data.userId || existingCollab.userId,
           lastActiveAt: now,
         };
         collaborators[existingIdx] = collaborator;

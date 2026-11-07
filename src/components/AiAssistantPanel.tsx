@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { askStudyAssistant, type AiProvider } from "@/lib/ai.functions";
 import { openAiAssistant } from "@/lib/aiAssistantEvents";
 import { cn } from "@/lib/utils";
-import { Bot, ExternalLink, Loader2, MessageSquarePlus } from "lucide-react";
+import { Bot, ExternalLink, Loader2, MessageSquarePlus, Sparkles } from "lucide-react";
 import { AthenAiLogo } from "@/components/AtheneumLogo";
 
 const EXTERNAL_TOOLS = [

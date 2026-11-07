@@ -15,6 +15,7 @@ export function SupabaseDiagnosticDialog() {
         window.removeEventListener(OPEN_SUPABASE_DIAGNOSTICS_EVENT, handleOpen);
       };
     }
+    return undefined;
   }, []);
 
   return (

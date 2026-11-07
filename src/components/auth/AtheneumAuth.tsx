@@ -235,17 +235,10 @@ export function AtheneumAuth({ redirectPath = "/dashboard" }: AtheneumAuthProps)
           </Link>
 
           <div className="flex items-center gap-2">
-            {isLiveCloud ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                <ShieldCheck className="h-3 w-3" />
-                <span>Supabase Auth Cloud Secured</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                <HardDrive className="h-3 w-3" />
-                <span>Local Scholar Vault Ready</span>
-              </span>
-            )}
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+              <ShieldCheck className="h-3 w-3" />
+              <span>Atheneum Cloud & Vault Secured</span>
+            </span>
           </div>
         </div>
 
@@ -324,9 +317,7 @@ export function AtheneumAuth({ redirectPath = "/dashboard" }: AtheneumAuthProps)
             </div>
 
             <div className="mt-8 pt-4 border-t border-border/60 text-[11px] text-muted-foreground">
-              {isLiveCloud
-                ? "Encrypted session management powered by Supabase Auth."
-                : "Safe local persistence with instant offline access."}
+              Encrypted session management powered by Atheneum Identity Engine.
             </div>
           </div>
 

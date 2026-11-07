@@ -50,14 +50,14 @@ export function parseYouTubeUrl(raw: string): ParsedYouTube | null {
       // Handles /embed/ID, /shorts/ID, /live/ID, /v/ID
       const idx = parts.findIndex((p) => ["embed", "shorts", "live", "v"].includes(p));
       if (idx >= 0 && parts[idx + 1]) {
-        videoId = parts[idx + 1] === "videoseries" ? null : parts[idx + 1];
+        videoId = (parts[idx + 1] === "videoseries" ? null : parts[idx + 1]) ?? null;
       }
     }
   }
 
   // Clean up IDs
   if (videoId && videoId.includes("&")) {
-    videoId = videoId.split("&")[0];
+    videoId = videoId.split("&")[0] ?? videoId;
   }
 
   if (playlistId && !videoId) {
@@ -100,9 +100,9 @@ export type YouTubeMetadata = {
   kind: "video" | "playlist";
   id: string;
   title: string;
-  channelTitle?: string;
+  channelTitle?: string | undefined;
   thumbnail: string;
-  duration?: string;
+  duration?: string | undefined;
 };
 
 /**

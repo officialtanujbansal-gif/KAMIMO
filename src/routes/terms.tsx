@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { AtheneumLogo } from "@/components/AtheneumLogo";
+import { BackButton } from "@/components/BackButton";
 import { BookOpen, ShieldCheck, Scale, ArrowLeft, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/terms")({
@@ -63,7 +64,8 @@ function TermsOfServicePage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
+      <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+        <BackButton label="Back to previous" fallback="/" />
         <div className="space-y-4 border-b border-border/80 pb-8">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border/80 bg-card text-[11px] gridscape-coord text-muted-foreground shadow-2xs">
             <Scale className="h-3.5 w-3.5 text-primary" />

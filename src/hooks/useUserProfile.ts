@@ -116,6 +116,8 @@ export function useUserProfile() {
         console.warn("[Auth] user profile update note:", authError);
       }
 
+      if (!user?.id) return cleaned;
+
       // Update Supabase profiles table
       try {
         await supabase.from("profiles").upsert(

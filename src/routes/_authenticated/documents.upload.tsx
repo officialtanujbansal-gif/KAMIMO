@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { formatBytes, useDocuments, useUploadDocuments } from "@/lib/documents";
 import { useGoogleDrive, ATHENEUM_VAULT_FOLDER } from "@/lib/google-drive";
+import { BackButton } from "@/components/BackButton";
 import { toast } from "sonner";
 import { Loader2, Upload, Cloud, HardDrive, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -83,6 +84,7 @@ function UploadDashboard() {
 
   return (
     <AppShell>
+      <BackButton label="Back to previous" fallback="/documents" />
       <section className="mb-8 border-b pb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

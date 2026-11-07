@@ -7,6 +7,7 @@ import { SubjectPlaylistHero } from "@/components/SubjectPlaylistHero";
 import { MaterialCard } from "@/components/MaterialCard";
 import { IntegratedStudyWorkspace } from "@/components/IntegratedStudyWorkspace";
 import { SubjectShareDialog } from "@/components/SubjectShareDialog";
+import { BackButton } from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -352,14 +353,12 @@ function SubjectDetail() {
   return (
     <AppShell>
       {/* Top Breadcrumb & Status Badges */}
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <Link
-          to={isReceiver ? "/shared" : "/dashboard"}
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground lossless-press"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>{isReceiver ? "Shared Library" : "Personal Vault"}</span>
-        </Link>
+      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+        <BackButton
+          label={isReceiver ? "Back to Shared Library" : "Back to Studies"}
+          fallback={isReceiver ? "/shared" : "/dashboard"}
+          className="mb-0"
+        />
 
         {/* Access Status & Role Badge */}
         <div className="flex items-center gap-2">

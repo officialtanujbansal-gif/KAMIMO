@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import {
   useAdminAccess,
@@ -18,7 +18,7 @@ import {
   type ErrorLogItem,
 } from "@/lib/admin";
 import { logUserError } from "@/lib/errorLogger";
-import { openSupabaseDiagnostics } from "@/lib/supabaseDiagnosticsEvents";
+import { BackButton } from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -67,6 +67,9 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   ssr: false,
+  beforeLoad: () => {
+    throw redirect({ to: "/dashboard" });
+  },
   head: () => ({
     meta: [
       { title: "Admin Console — Atheneum Study Buddy" },
@@ -388,15 +391,6 @@ function AdminConsolePage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => openSupabaseDiagnostics()}
-              className="h-8 gap-1.5 text-xs border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
-            >
-              <Database className="h-3.5 w-3.5" />
-              <span>Supabase Diagnostics</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
               onClick={() => {
                 void refetchOverview();
                 void refetchData();
@@ -409,12 +403,7 @@ function AdminConsolePage() {
               <RefreshCw className={`h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
               Sync All
             </Button>
-            <Button asChild size="sm" variant="ghost" className="h-8 text-xs gap-1">
-              <Link to="/dashboard">
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Return to Studies
-              </Link>
-            </Button>
+            <BackButton label="Back to Studies" fallback="/dashboard" className="mb-0 h-8" />
           </div>
         </div>
 

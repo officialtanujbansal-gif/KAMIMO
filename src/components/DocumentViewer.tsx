@@ -15,6 +15,7 @@ import {
 import { pdfjsLib } from "@/lib/pdfWorker";
 import { SecureDocumentViewer } from "@/components/SecureDocumentViewer";
 import { AcademicDocumentSkeleton } from "@/components/AcademicDocumentSkeleton";
+import { BackButton } from "@/components/BackButton";
 import {
   ChevronLeft,
   ChevronRight,
@@ -1968,7 +1969,8 @@ export function FullscreenShell({ children, label }: { children: React.ReactNode
 
   return (
     <div ref={ref} className={cn(full && "fixed inset-0 z-50 overflow-auto bg-background p-6")}>
-      <div className="mb-3 flex items-center justify-end gap-2">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <BackButton label="Back to previous" className="mb-0" />
         <Button
           variant="outline"
           size="sm"

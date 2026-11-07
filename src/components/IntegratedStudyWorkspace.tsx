@@ -7,11 +7,11 @@ import { openStudyScratchpad } from "@/lib/scratchpadEvents";
 interface IntegratedStudyWorkspaceProps {
   subjectId: string;
   subjectName: string;
-  activeMediaTitle?: string;
-  getCurrentTimestamp?: () => number;
-  onSeekToTimestamp?: (seconds: number) => void;
+  activeMediaTitle?: string | undefined;
+  getCurrentTimestamp?: (() => number) | undefined;
+  onSeekToTimestamp?: ((seconds: number) => void) | undefined;
   children: React.ReactNode;
-  readOnly?: boolean;
+  readOnly?: boolean | undefined;
 }
 
 export function IntegratedStudyWorkspace({

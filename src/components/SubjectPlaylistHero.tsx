@@ -108,7 +108,12 @@ export function SubjectPlaylistHero({
 
   const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const videoWrapperRef = useRef<HTMLDivElement | null>(null);
-  const ytPlayerRef = useRef<YT.Player | null>(null);
+  const ytPlayerRef = useRef<{
+    destroy?: () => void;
+    seekTo?: (seconds: number, allowSeekAhead: boolean) => void;
+    playVideo?: () => void;
+    pauseVideo?: () => void;
+  } | null>(null);
   const pendingSeekRef = useRef<number | null>(null);
 
   const handleToggleFullscreen = useCallback(() => {

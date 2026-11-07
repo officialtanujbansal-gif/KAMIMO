@@ -16,21 +16,42 @@ import { SUBJECT_COLORS, useCreateSubject } from "@/lib/atheneum";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-export function AddSubjectDialog({ trigger }: { trigger: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+interface AddSubjectDialogProps {
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export function AddSubjectDialog({
+  trigger,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
+}: AddSubjectDialogProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = isControlled ? setControlledOpen || (() => {}) : setInternalOpen;
+
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [color, setColor] = useState(SUBJECT_COLORS[0]!);
+  const [color, setColor] = useState(SUBJECT_COLORS[0]);
+  const [examDate, setExamDate] = useState("");
   const create = useCreateSubject();
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!name.trim()) return;
     try {
-      await create.mutateAsync({ name: name.trim(), description: description.trim(), color });
-      toast.success("Subject added to your athenaeum");
+      await create.mutateAsync({
+        name: name.trim(),
+        description: description.trim() || null,
+        color,
+        exam_date: examDate || undefined,
+      });
+      toast.success(`Subject "${name.trim()}" added to your workspace`);
       setName("");
       setDescription("");
+      setExamDate("");
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not add subject");
@@ -39,56 +60,85 @@ export function AddSubjectDialog({ trigger }: { trigger: React.ReactNode }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif text-2xl">New subject</DialogTitle>
-          <DialogDescription>
-            Create a course of study to gather lectures, playlists and documents.
+          <DialogTitle className="font-sans text-xl font-bold">Add Academic Subject</DialogTitle>
+          <DialogDescription className="text-xs">
+            Create a course of study to gather video lectures, playlists, and reading documents.
           </DialogDescription>
         </DialogHeader>
+
         <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="subject-name">Name</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="subject-name" className="text-xs font-semibold">
+              Subject Title
+            </Label>
             <Input
               id="subject-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Roman History"
+              placeholder="e.g. Distributed Systems & Cloud Computing"
               required
+              className="text-xs"
+              autoFocus
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="subject-description">Description</Label>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="subject-desc" className="text-xs font-semibold">
+              Description / Goals (Optional)
+            </Label>
             <Textarea
-              id="subject-description"
+              id="subject-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="From the Republic to the late Empire."
-              rows={3}
+              placeholder="Key concepts, syllabus overview, or semester targets..."
+              rows={2}
+              className="text-xs resize-none"
             />
           </div>
-          <div className="space-y-2">
-            <Label>Colour</Label>
-            <div className="flex flex-wrap gap-2">
+
+          <div className="space-y-1.5">
+            <Label htmlFor="subject-exam" className="text-xs font-semibold">
+              Target Exam Date (Optional)
+            </Label>
+            <Input
+              id="subject-exam"
+              type="date"
+              value={examDate}
+              onChange={(e) => setExamDate(e.target.value)}
+              className="text-xs"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">Color Tag</Label>
+            <div className="flex flex-wrap gap-2 pt-1">
               {SUBJECT_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
-                  aria-label={`Colour ${c}`}
                   onClick={() => setColor(c)}
-                  style={{ backgroundColor: c }}
                   className={cn(
-                    "h-8 w-8 rounded-full border transition-transform",
-                    color === c ? "scale-110 ring-2 ring-ring ring-offset-2" : "opacity-80",
+                    "h-6 w-6 rounded-full transition-transform",
+                    color === c
+                      ? "scale-110 ring-2 ring-foreground ring-offset-2 ring-offset-background"
+                      : "hover:scale-105",
                   )}
+                  style={{ backgroundColor: c }}
+                  title={c}
                 />
               ))}
             </div>
           </div>
-          <DialogFooter>
-            <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? "Adding…" : "Add subject"}
+
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={create.isPending || !name.trim()}>
+              {create.isPending ? "Creating..." : "Create Subject"}
             </Button>
           </DialogFooter>
         </form>

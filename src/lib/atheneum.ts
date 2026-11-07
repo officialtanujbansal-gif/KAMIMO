@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import {
-  applyPrivateUserStateToMaterials,
-  savePrivateMaterialState,
-  getActiveUserId,
-} from "@/lib/userPrivateState";
+import { getActiveUserId } from "@/lib/userPrivateState";
 
 export type Subject = {
   id: string;
@@ -12,6 +7,9 @@ export type Subject = {
   name: string;
   description: string | null;
   color: string;
+  icon?: string;
+  exam_date?: string;
+  target_hours?: number;
   created_at: string;
   updated_at?: string;
 };
@@ -36,383 +34,469 @@ export type Material = {
 };
 
 export const SUBJECT_COLORS = [
-  "#7c2d2d",
-  "#8a5a2b",
-  "#4b5e3a",
-  "#2f4858",
-  "#5b4b8a",
-  "#7a3b5e",
-  "#3f6b64",
-  "#6b6b2f",
+  "#3b82f6", // Blue
+  "#10b981", // Emerald
+  "#8b5cf6", // Purple
+  "#f59e0b", // Amber
+  "#ef4444", // Rose
+  "#06b6d4", // Cyan
+  "#ec4899", // Pink
+  "#6366f1", // Indigo
 ];
 
 export const subjectsKey = ["subjects"] as const;
 export const materialsKey = (subjectId: string) => ["materials", subjectId] as const;
+export const allMaterialsKey = ["materials", "all"] as const;
 
-// Local storage caching helpers for offline-first resilience
-function getLocalSubjects(userId: string): Subject[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(`atheneum_subjects_${userId}`);
-    return raw ? (JSON.parse(raw) as Subject[]) : [];
-  } catch {
-    return [];
+const STORAGE_EVENT = "atheneum_store_updated";
+
+function notifyChange() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(STORAGE_EVENT));
   }
 }
 
-function saveLocalSubjects(userId: string, subjects: Subject[]) {
+// Initial high-yield study subjects for new scholars
+export const INITIAL_SUBJECTS: Subject[] = [
+  {
+    id: "sub-cs-foundations",
+    user_id: "default",
+    name: "Computer Science & Algorithms",
+    description:
+      "Core algorithms, data structures, computational complexity, and systems programming.",
+    color: "#3b82f6",
+    icon: "Code2",
+    exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 18).toISOString().split("T")[0],
+    target_hours: 45,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7).toISOString(),
+  },
+  {
+    id: "sub-math-analysis",
+    user_id: "default",
+    name: "Linear Algebra & Calculus",
+    description:
+      "Vector spaces, eigen-decomposition, matrix calculus, and multidimensional optimization.",
+    color: "#8b5cf6",
+    icon: "Binary",
+    exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 28).toISOString().split("T")[0],
+    target_hours: 35,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 6).toISOString(),
+  },
+  {
+    id: "sub-physics-quantum",
+    user_id: "default",
+    name: "Quantum Mechanics & Physics",
+    description: "Wave mechanics, Schrödinger equations, operator algebra, and atomic models.",
+    color: "#06b6d4",
+    icon: "Atom",
+    exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 42).toISOString().split("T")[0],
+    target_hours: 40,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(),
+  },
+  {
+    id: "sub-neurobiology",
+    user_id: "default",
+    name: "Cognitive Science & Neuroscience",
+    description:
+      "Neural network representations, synaptic plasticity, memory encoding, and perception.",
+    color: "#10b981",
+    icon: "Brain",
+    exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 35).toISOString().split("T")[0],
+    target_hours: 30,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 4).toISOString(),
+  },
+];
+
+export const INITIAL_MATERIALS: Material[] = [
+  {
+    id: "mat-cs-1",
+    user_id: "default",
+    subject_id: "sub-cs-foundations",
+    kind: "video",
+    title: "Introduction to Dynamic Programming & Memoization",
+    url: "https://www.youtube.com/watch?v=oBt53YbR9Kk",
+    youtube_id: "oBt53YbR9Kk",
+    playlist_id: null,
+    watched: true,
+    progress_seconds: 3600,
+    duration_seconds: 3600,
+    notes:
+      "### Key Takeaways:\n- Overlapping subproblems vs optimal substructure\n- Top-down recursion with memo table\n- Bottom-up iterative tabulation reduces call-stack overhead",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
+  },
+  {
+    id: "mat-cs-2",
+    user_id: "default",
+    subject_id: "sub-cs-foundations",
+    kind: "video",
+    title: "Graph Traversal: BFS, DFS & Dijkstra Shortest Path",
+    url: "https://www.youtube.com/watch?v=tWVWeAqZ0WU",
+    youtube_id: "tWVWeAqZ0WU",
+    playlist_id: null,
+    watched: false,
+    progress_seconds: 940,
+    duration_seconds: 2800,
+    notes:
+      "Review priority queue implementation of Dijkstra. Remember edge weights must be non-negative.",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
+  },
+  {
+    id: "mat-cs-3",
+    user_id: "default",
+    subject_id: "sub-cs-foundations",
+    kind: "document",
+    title: "Asymptotic Notation & Complexity Cheat Sheet",
+    url: "#doc-cs-complexity",
+    youtube_id: null,
+    playlist_id: null,
+    watched: true,
+    progress_seconds: 100,
+    duration_seconds: 100,
+    notes:
+      "# Big-O Complexity Summary\n- O(1): Constant\n- O(log n): Binary Search\n- O(n): Linear Scan\n- O(n log n): MergeSort / HeapSort\n- O(n^2): Nested loops\n- O(2^n): Recursive branching without memoization",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 4).toISOString(),
+  },
+  {
+    id: "mat-math-1",
+    user_id: "default",
+    subject_id: "sub-math-analysis",
+    kind: "video",
+    title: "Essence of Linear Algebra: Vectors, Span & Bases",
+    url: "https://www.youtube.com/watch?v=fNk_zzaMoSs",
+    youtube_id: "fNk_zzaMoSs",
+    playlist_id: null,
+    watched: true,
+    progress_seconds: 1200,
+    duration_seconds: 1200,
+    notes:
+      "Linear combinations define vector spaces. Basis vectors must be linearly independent and span the space.",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(),
+  },
+  {
+    id: "mat-math-2",
+    user_id: "default",
+    subject_id: "sub-math-analysis",
+    kind: "video",
+    title: "Eigenvectors and Eigenvalues Explained Geometrically",
+    url: "https://www.youtube.com/watch?v=PFDu9oVAE-g",
+    youtube_id: "PFDu9oVAE-g",
+    playlist_id: null,
+    watched: false,
+    progress_seconds: 450,
+    duration_seconds: 1800,
+    notes:
+      "Eigenvectors do not change direction during linear transformation; they only scale by factor lambda.",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
+  },
+  {
+    id: "mat-math-3",
+    user_id: "default",
+    subject_id: "sub-math-analysis",
+    kind: "document",
+    title: "Matrix Inversion & Determinant Reference Guide",
+    url: "#doc-matrix-inversion",
+    youtube_id: null,
+    playlist_id: null,
+    watched: false,
+    progress_seconds: 0,
+    duration_seconds: 100,
+    notes:
+      "A matrix is invertible if and only if det(A) ≠ 0. Singular values represent stretch factors of the unit ball.",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 1).toISOString(),
+  },
+  {
+    id: "mat-phys-1",
+    user_id: "default",
+    subject_id: "sub-physics-quantum",
+    kind: "video",
+    title: "The Wave Function & Double-slit Experiment",
+    url: "https://www.youtube.com/watch?v=p7bzE1E5PMY",
+    youtube_id: "p7bzE1E5PMY",
+    playlist_id: null,
+    watched: true,
+    progress_seconds: 1540,
+    duration_seconds: 1540,
+    notes: "Born rule: Probability density equals square modulus of the wave function.",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
+  },
+  {
+    id: "mat-phys-2",
+    user_id: "default",
+    subject_id: "sub-physics-quantum",
+    kind: "document",
+    title: "Fundamental Postulates of Quantum Mechanics",
+    url: "#doc-quantum-postulates",
+    youtube_id: null,
+    playlist_id: null,
+    watched: false,
+    progress_seconds: 30,
+    duration_seconds: 100,
+    notes:
+      "1. State space is a complex Hilbert space.\n2. Observables are self-adjoint operators.\n3. Measurement yields eigenvalues with probabilities given by projection theorem.",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
+  },
+  {
+    id: "mat-neuro-1",
+    user_id: "default",
+    subject_id: "sub-neurobiology",
+    kind: "video",
+    title: "Action Potentials and Synaptic Transmission",
+    url: "https://www.youtube.com/watch?v=FEHNIELPb0s",
+    youtube_id: "FEHNIELPb0s",
+    playlist_id: null,
+    watched: false,
+    progress_seconds: 620,
+    duration_seconds: 2100,
+    notes:
+      "Voltage-gated sodium channels initiate depolarization. Potassium channels mediate repolarization.",
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
+  },
+];
+
+// Local storage management functions
+export function getStoredSubjects(userId: string): Subject[] {
+  if (typeof window === "undefined") return INITIAL_SUBJECTS;
+  try {
+    const raw = localStorage.getItem(`atheneum_subjects_${userId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+    // Check fallback legacy global key
+    const globalRaw = localStorage.getItem("atheneum_subjects");
+    if (globalRaw) {
+      const parsed = JSON.parse(globalRaw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (err) {
+    console.warn("[StudyStore] error reading subjects", err);
+  }
+  // Initialize with initial defaults if clean install
+  setStoredSubjects(userId, INITIAL_SUBJECTS);
+  return INITIAL_SUBJECTS;
+}
+
+export function setStoredSubjects(userId: string, subjects: Subject[]) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(`atheneum_subjects_${userId}`, JSON.stringify(subjects));
-  } catch {
-    // ignore
+    localStorage.setItem("atheneum_subjects", JSON.stringify(subjects));
+    notifyChange();
+  } catch (err) {
+    console.warn("[StudyStore] error saving subjects", err);
   }
 }
 
-function getLocalMaterials(userId: string): Material[] {
-  if (typeof window === "undefined") return [];
+export function getStoredMaterials(userId: string): Material[] {
+  if (typeof window === "undefined") return INITIAL_MATERIALS;
   try {
     const raw = localStorage.getItem(`atheneum_materials_${userId}`);
-    return raw ? (JSON.parse(raw) as Material[]) : [];
-  } catch {
-    return [];
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+    const globalRaw = localStorage.getItem("atheneum_materials");
+    if (globalRaw) {
+      const parsed = JSON.parse(globalRaw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (err) {
+    console.warn("[StudyStore] error reading materials", err);
   }
+  setStoredMaterials(userId, INITIAL_MATERIALS);
+  return INITIAL_MATERIALS;
 }
 
-function saveLocalMaterials(userId: string, materials: Material[]) {
+export function setStoredMaterials(userId: string, materials: Material[]) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(`atheneum_materials_${userId}`, JSON.stringify(materials));
-  } catch {
-    // ignore
+    localStorage.setItem("atheneum_materials", JSON.stringify(materials));
+    notifyChange();
+  } catch (err) {
+    console.warn("[StudyStore] error saving materials", err);
   }
 }
 
+export function saveProgress(
+  materialId: string,
+  progressSeconds: number,
+  durationSeconds?: number,
+) {
+  const userId = getActiveUserId();
+  const current = getStoredMaterials(userId);
+  const updated = current.map((m) => {
+    if (m.id !== materialId) return m;
+    return {
+      ...m,
+      progress_seconds: Math.floor(progressSeconds),
+      duration_seconds:
+        durationSeconds && durationSeconds > 0 ? Math.floor(durationSeconds) : m.duration_seconds,
+      updated_at: new Date().toISOString(),
+    };
+  });
+  setStoredMaterials(userId, updated);
+}
+
+// React Query Hooks
 export function useSubjects() {
-  const currentUid = getActiveUserId();
+  const userId = getActiveUserId();
   return useQuery({
-    queryKey: ["subjects", currentUid],
-    queryFn: async (): Promise<Subject[]> => {
-      const userId = getActiveUserId();
-      if (!userId) return [];
-
-      const localCached = getLocalSubjects(userId);
-
-      try {
-        const { data, error } = await supabase
-          .from("subjects")
-          .select("*")
-          .eq("user_id", userId)
-          .order("created_at", { ascending: true });
-
-        if (error) {
-          console.warn("[Subjects] supabase query warning:", error);
-          return localCached;
-        }
-
-        if (data) {
-          const list: Subject[] = data.map((d) => ({
-            id: d.id,
-            user_id: d.user_id || userId,
-            name: d.name || "Untitled Subject",
-            description: d.description ?? null,
-            color: d.color || "#2f4858",
-            created_at: d.created_at || new Date().toISOString(),
-            updated_at: d.updated_at || undefined,
-          }));
-
-          saveLocalSubjects(userId, list);
-          return list;
-        }
-      } catch (err) {
-        console.warn("[Subjects] supabase fetch notice:", err);
-      }
-
-      return localCached;
-    },
+    queryKey: ["subjects", userId],
+    queryFn: () => getStoredSubjects(userId),
+    staleTime: 1000 * 30,
   });
 }
 
 export function useSubject(subjectId: string) {
-  const currentUid = getActiveUserId();
+  const userId = getActiveUserId();
   return useQuery({
-    queryKey: ["subject", subjectId, currentUid],
-    queryFn: async (): Promise<Subject | null> => {
-      if (!subjectId) return null;
-      const userId = getActiveUserId();
-
-      try {
-        const { data, error } = await supabase
-          .from("subjects")
-          .select("*")
-          .eq("id", subjectId)
-          .maybeSingle();
-
-        if (data && !error) {
-          return {
-            id: data.id,
-            user_id: data.user_id || userId,
-            name: data.name || "Untitled Subject",
-            description: data.description ?? null,
-            color: data.color || "#2f4858",
-            created_at: data.created_at || new Date().toISOString(),
-            updated_at: data.updated_at || undefined,
-          };
-        }
-      } catch (err) {
-        console.warn("[Subject] single fetch note:", err);
-      }
-
-      const localCached = getLocalSubjects(userId);
-      return localCached.find((s) => s.id === subjectId) || null;
+    queryKey: ["subjects", userId, subjectId],
+    queryFn: () => {
+      const subs = getStoredSubjects(userId);
+      return subs.find((s) => s.id === subjectId) || null;
     },
-    enabled: Boolean(subjectId),
-  });
-}
-
-export function useAllMaterials(options?: { enabled?: boolean }) {
-  const currentUid = getActiveUserId();
-  return useQuery({
-    queryKey: ["materials", "all", currentUid],
-    queryFn: async (): Promise<Material[]> => {
-      const userId = getActiveUserId();
-      if (!userId) return [];
-
-      const localCached = getLocalMaterials(userId);
-
-      try {
-        const { data, error } = await supabase
-          .from("materials")
-          .select("*")
-          .eq("user_id", userId)
-          .order("created_at", { ascending: true });
-
-        if (error) {
-          console.warn("[Materials] supabase query warning:", error);
-          return applyPrivateUserStateToMaterials(localCached, userId);
-        }
-
-        if (data) {
-          const list: Material[] = data.map((d) => ({
-            id: d.id,
-            user_id: d.user_id || userId,
-            subject_id: d.subject_id || "",
-            kind: (d.kind as MaterialKind) || "video",
-            title: d.title || "Untitled Material",
-            url: d.url || "",
-            youtube_id: d.youtube_id ?? null,
-            playlist_id: d.playlist_id ?? null,
-            watched: Boolean(d.watched),
-            progress_seconds: Number(d.progress_seconds || 0),
-            duration_seconds: Number(d.duration_seconds || 0),
-            notes: d.notes || "",
-            created_at: d.created_at || new Date().toISOString(),
-            updated_at: d.updated_at || undefined,
-          }));
-
-          saveLocalMaterials(userId, list);
-          return applyPrivateUserStateToMaterials(list, userId);
-        }
-      } catch (err) {
-        console.warn("[Materials] all fetch note:", err);
-      }
-
-      return applyPrivateUserStateToMaterials(localCached, userId);
-    },
-    enabled: options?.enabled ?? true,
   });
 }
 
 export function useMaterials(subjectId: string) {
-  const currentUid = getActiveUserId();
+  const userId = getActiveUserId();
   return useQuery({
-    queryKey: ["materials", "subject", subjectId, currentUid],
-    queryFn: async (): Promise<Material[]> => {
-      if (!subjectId) return [];
-      const userId = getActiveUserId();
-
-      const localAll = getLocalMaterials(userId);
-      const localForSubject = localAll.filter((m) => m.subject_id === subjectId);
-
-      try {
-        const { data, error } = await supabase
-          .from("materials")
-          .select("*")
-          .eq("subject_id", subjectId)
-          .order("created_at", { ascending: true });
-
-        if (error) {
-          console.warn("[Materials] subject query warning:", error);
-          return applyPrivateUserStateToMaterials(localForSubject, userId);
-        }
-
-        if (data) {
-          const subjectMats: Material[] = data.map((d) => ({
-            id: d.id,
-            user_id: d.user_id || userId,
-            subject_id: d.subject_id || subjectId,
-            kind: (d.kind as MaterialKind) || "video",
-            title: d.title || "Untitled Material",
-            url: d.url || "",
-            youtube_id: d.youtube_id ?? null,
-            playlist_id: d.playlist_id ?? null,
-            watched: Boolean(d.watched),
-            progress_seconds: Number(d.progress_seconds || 0),
-            duration_seconds: Number(d.duration_seconds || 0),
-            notes: d.notes || "",
-            created_at: d.created_at || new Date().toISOString(),
-            updated_at: d.updated_at || undefined,
-          }));
-
-          const otherMats = localAll.filter((m) => m.subject_id !== subjectId);
-          saveLocalMaterials(userId, [...otherMats, ...subjectMats]);
-          return applyPrivateUserStateToMaterials(subjectMats, userId);
-        }
-      } catch (err) {
-        console.warn("[Materials] subject network note:", err);
-      }
-
-      return applyPrivateUserStateToMaterials(localForSubject, userId);
+    queryKey: ["materials", userId, subjectId],
+    queryFn: () => {
+      const all = getStoredMaterials(userId);
+      return all.filter((m) => m.subject_id === subjectId);
     },
-    enabled: Boolean(subjectId),
+    staleTime: 1000 * 30,
   });
 }
 
-export function subjectProgress(materials: Material[]) {
-  const total = materials.length;
-  const done = materials.filter((m) => m.watched).length;
-  return { total, done, percent: total === 0 ? 0 : Math.round((done / total) * 100) };
+export function useAllMaterials() {
+  const userId = getActiveUserId();
+  return useQuery({
+    queryKey: ["materials", "all", userId],
+    queryFn: () => getStoredMaterials(userId),
+    staleTime: 1000 * 30,
+  });
 }
 
+// Mutations
 export function useCreateSubject() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: { name: string; description: string; color: string }) => {
-      const userId = getActiveUserId();
-      if (!userId) throw new Error("Not signed in to Atheneum");
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
 
-      const id = `subj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  return useMutation({
+    mutationFn: async (input: {
+      name: string;
+      description?: string | null;
+      color?: string;
+      icon?: string;
+      exam_date?: string;
+      target_hours?: number;
+    }) => {
+      const current = getStoredSubjects(userId);
       const newSubject: Subject = {
-        id,
+        id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         user_id: userId,
         name: input.name.trim(),
-        description: input.description.trim() || null,
-        color: input.color || "#2f4858",
+        description: input.description?.trim() || null,
+        color: input.color || SUBJECT_COLORS[0],
+        icon: input.icon || "BookOpen",
+        exam_date: input.exam_date || undefined,
+        target_hours: input.target_hours || 25,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-
-      // Update local storage cache immediately
-      const cached = getLocalSubjects(userId);
-      saveLocalSubjects(userId, [...cached, newSubject]);
-
-      try {
-        await supabase.from("subjects").insert({
-          id,
-          user_id: userId,
-          name: newSubject.name,
-          description: newSubject.description,
-          color: newSubject.color,
-          created_at: newSubject.created_at,
-          updated_at: newSubject.updated_at,
-        });
-      } catch (err) {
-        console.warn("[Subjects] create supabase notice:", err);
-      }
+      const updated = [newSubject, ...current];
+      setStoredSubjects(userId, updated);
       return newSubject;
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: subjectsKey }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
+    },
   });
 }
 
 export function useUpdateSubject() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
   return useMutation({
-    mutationFn: async ({ id, ...patch }: Partial<Subject> & { id: string }) => {
-      const userId = getActiveUserId();
-
-      // Update local storage cache
-      const cached = getLocalSubjects(userId);
-      const updated = cached.map((s) =>
-        s.id === id
-          ? {
-              ...s,
-              ...patch,
-              updated_at: new Date().toISOString(),
-            }
-          : s,
-      );
-      saveLocalSubjects(userId, updated);
-
-      const updatePayload: Record<string, unknown> = {
-        updated_at: new Date().toISOString(),
-      };
-      if (patch.name !== undefined) updatePayload.name = patch.name;
-      if (patch.description !== undefined) updatePayload.description = patch.description;
-      if (patch.color !== undefined) updatePayload.color = patch.color;
-
-      try {
-        await supabase.from("subjects").update(updatePayload).eq("id", id);
-      } catch (err) {
-        console.warn("[Subjects] update supabase notice:", err);
-      }
+    mutationFn: async (input: {
+      id: string;
+      name?: string;
+      description?: string | null;
+      color?: string;
+      icon?: string;
+      exam_date?: string;
+      target_hours?: number;
+    }) => {
+      const current = getStoredSubjects(userId);
+      const updated = current.map((s) => {
+        if (s.id !== input.id) return s;
+        return {
+          ...s,
+          name: input.name !== undefined ? input.name.trim() : s.name,
+          description:
+            input.description !== undefined ? input.description?.trim() || null : s.description,
+          color: input.color || s.color,
+          icon: input.icon || s.icon,
+          exam_date: input.exam_date !== undefined ? input.exam_date : s.exam_date,
+          target_hours: input.target_hours !== undefined ? input.target_hours : s.target_hours,
+          updated_at: new Date().toISOString(),
+        };
+      });
+      setStoredSubjects(userId, updated);
+      return updated.find((s) => s.id === input.id);
     },
-    onSuccess: (_d, vars) => {
-      void qc.invalidateQueries({ queryKey: subjectsKey });
-      void qc.invalidateQueries({ queryKey: ["subject", vars.id] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
   });
 }
 
 export function useDeleteSubject() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
   return useMutation({
     mutationFn: async (id: string) => {
-      const userId = getActiveUserId();
+      const current = getStoredSubjects(userId);
+      const updated = current.filter((s) => s.id !== id);
+      setStoredSubjects(userId, updated);
 
-      // Update local storage cache
-      const cachedSubjects = getLocalSubjects(userId);
-      saveLocalSubjects(
-        userId,
-        cachedSubjects.filter((s) => s.id !== id),
-      );
-
-      const cachedMaterials = getLocalMaterials(userId);
-      saveLocalMaterials(
-        userId,
-        cachedMaterials.filter((m) => m.subject_id !== id),
-      );
-
-      try {
-        await supabase.from("materials").delete().eq("subject_id", id);
-        await supabase.from("subjects").delete().eq("id", id);
-      } catch (err) {
-        console.warn("[Subjects] delete supabase notice:", err);
-      }
+      // Clean up materials
+      const materials = getStoredMaterials(userId).filter((m) => m.subject_id !== id);
+      setStoredMaterials(userId, materials);
+      return id;
     },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: subjectsKey });
-      void qc.invalidateQueries({ queryKey: ["materials"] });
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["materials"] });
     },
   });
 }
 
-export function useCreateMaterial(subjectId: string) {
-  const qc = useQueryClient();
+export function useCreateMaterial(defaultSubjectId?: string) {
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
   return useMutation({
     mutationFn: async (input: {
+      subject_id?: string;
       kind: MaterialKind;
       title: string;
       url: string;
-      youtube_id: string | null;
-      playlist_id: string | null;
+      youtube_id?: string | null;
+      playlist_id?: string | null;
+      duration_seconds?: number;
+      notes?: string;
     }) => {
-      const userId = getActiveUserId();
-      if (!userId) throw new Error("Not signed in to Atheneum");
-
-      const id = `mat_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const subjectId = input.subject_id || defaultSubjectId;
+      if (!subjectId) throw new Error("subject_id is required");
+      const current = getStoredMaterials(userId);
       const newMaterial: Material = {
-        id,
+        id: `mat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         user_id: userId,
         subject_id: subjectId,
         kind: input.kind,
@@ -422,234 +506,193 @@ export function useCreateMaterial(subjectId: string) {
         playlist_id: input.playlist_id || null,
         watched: false,
         progress_seconds: 0,
-        duration_seconds: 0,
-        notes: "",
+        duration_seconds: input.duration_seconds || 1800,
+        notes: input.notes?.trim() || "",
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-
-      // Update local storage cache
-      const cached = getLocalMaterials(userId);
-      saveLocalMaterials(userId, [...cached, newMaterial]);
-
-      try {
-        await supabase.from("materials").insert({
-          id,
-          user_id: userId,
-          subject_id: subjectId,
-          kind: newMaterial.kind,
-          title: newMaterial.title,
-          url: newMaterial.url,
-          youtube_id: newMaterial.youtube_id,
-          playlist_id: newMaterial.playlist_id,
-          watched: newMaterial.watched,
-          progress_seconds: newMaterial.progress_seconds,
-          duration_seconds: newMaterial.duration_seconds,
-          notes: newMaterial.notes,
-          created_at: newMaterial.created_at,
-          updated_at: newMaterial.updated_at,
-        });
-      } catch (err) {
-        console.warn("[Materials] create supabase notice:", err);
-      }
+      const updated = [newMaterial, ...current];
+      setStoredMaterials(userId, updated);
       return newMaterial;
     },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["materials"] });
-      void qc.invalidateQueries({ queryKey: subjectsKey });
+      queryClient.invalidateQueries({ queryKey: ["materials"] });
     },
   });
 }
 
 export function useUpdateMaterial() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
   return useMutation({
-    mutationFn: async ({ id, ...patch }: Partial<Material> & { id: string }) => {
-      const userId = getActiveUserId();
-
-      // 1. Save to user's isolated private state cache
-      savePrivateMaterialState(id, {
-        watched: patch.watched,
-        progress_seconds: patch.progress_seconds,
-        duration_seconds: patch.duration_seconds,
-        notes: patch.notes,
+    mutationFn: async (input: {
+      id: string;
+      subject_id?: string;
+      title?: string;
+      url?: string;
+      watched?: boolean;
+      progress_seconds?: number;
+      duration_seconds?: number;
+      notes?: string;
+    }) => {
+      const current = getStoredMaterials(userId);
+      const updated = current.map((m) => {
+        if (m.id !== input.id) return m;
+        return {
+          ...m,
+          title: input.title !== undefined ? input.title.trim() : m.title,
+          url: input.url !== undefined ? input.url.trim() : m.url,
+          watched: input.watched !== undefined ? input.watched : m.watched,
+          progress_seconds:
+            input.progress_seconds !== undefined ? input.progress_seconds : m.progress_seconds,
+          duration_seconds:
+            input.duration_seconds !== undefined ? input.duration_seconds : m.duration_seconds,
+          notes: input.notes !== undefined ? input.notes : m.notes,
+          updated_at: new Date().toISOString(),
+        };
       });
-
-      // 2. Update local storage cache
-      const cached = getLocalMaterials(userId);
-      const updated = cached.map((m) =>
-        m.id === id
-          ? {
-              ...m,
-              ...patch,
-              updated_at: new Date().toISOString(),
-            }
-          : m,
-      );
-      saveLocalMaterials(userId, updated);
-
-      // 3. Update the material record in Supabase
-      const updatePayload: Record<string, unknown> = {
-        updated_at: new Date().toISOString(),
-      };
-      if (patch.title !== undefined) updatePayload.title = patch.title;
-      if (patch.url !== undefined) updatePayload.url = patch.url;
-      if (patch.kind !== undefined) updatePayload.kind = patch.kind;
-      if (patch.youtube_id !== undefined) updatePayload.youtube_id = patch.youtube_id;
-      if (patch.playlist_id !== undefined) updatePayload.playlist_id = patch.playlist_id;
-      if (patch.watched !== undefined) updatePayload.watched = patch.watched;
-      if (patch.progress_seconds !== undefined)
-        updatePayload.progress_seconds = patch.progress_seconds;
-      if (patch.duration_seconds !== undefined)
-        updatePayload.duration_seconds = patch.duration_seconds;
-      if (patch.notes !== undefined) updatePayload.notes = patch.notes;
-
-      try {
-        await supabase.from("materials").update(updatePayload).eq("id", id);
-      } catch (err) {
-        console.warn("[Materials] update supabase notice:", err);
-      }
+      setStoredMaterials(userId, updated);
+      return updated.find((m) => m.id === input.id);
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["materials"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["materials"] });
+    },
   });
 }
 
 export function useDeleteMaterial() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
   return useMutation({
     mutationFn: async (id: string) => {
-      const userId = getActiveUserId();
-
-      // Update local storage cache
-      const cached = getLocalMaterials(userId);
-      saveLocalMaterials(
-        userId,
-        cached.filter((m) => m.id !== id),
-      );
-
-      try {
-        await supabase.from("materials").delete().eq("id", id);
-      } catch (err) {
-        console.warn("[Materials] delete supabase notice:", err);
-      }
+      const current = getStoredMaterials(userId);
+      const updated = current.filter((m) => m.id !== id);
+      setStoredMaterials(userId, updated);
+      return id;
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["materials"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["materials"] });
+    },
   });
 }
 
-/** Fire-and-forget progress save isolated to active user's private store */
-export async function saveProgress(
-  id: string,
-  progress: number,
-  duration: number,
-  userId?: string,
-) {
-  const p = Math.floor(progress);
-  const d = Math.floor(duration);
-  const targetUid = userId || getActiveUserId();
+// Data Export & Import utilities for student backups
+export function exportStudyData(): string {
+  const userId = getActiveUserId();
+  const data = {
+    version: 1,
+    exported_at: new Date().toISOString(),
+    subjects: getStoredSubjects(userId),
+    materials: getStoredMaterials(userId),
+  };
+  return JSON.stringify(data, null, 2);
+}
 
-  savePrivateMaterialState(id, { progress_seconds: p, duration_seconds: d }, targetUid);
-
+export function importStudyData(jsonString: string): { success: boolean; message: string } {
   try {
-    await supabase
-      .from("materials")
-      .update({
-        progress_seconds: p,
-        duration_seconds: d,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id);
-  } catch {
-    // Non-critical; private user state is already safely stored
+    const parsed = JSON.parse(jsonString);
+    if (!parsed || !Array.isArray(parsed.subjects) || !Array.isArray(parsed.materials)) {
+      return { success: false, message: "Invalid backup file format." };
+    }
+    const userId = getActiveUserId();
+    setStoredSubjects(userId, parsed.subjects);
+    setStoredMaterials(userId, parsed.materials);
+    return {
+      success: true,
+      message: `Successfully imported ${parsed.subjects.length} subjects and ${parsed.materials.length} study items.`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      message: err instanceof Error ? err.message : "Failed to parse JSON file.",
+    };
   }
 }
 
-/* ---------------------------------------------------------------- *
- * Notification preferences
- * ---------------------------------------------------------------- */
+export function resetStudyDataToDefaults() {
+  const userId = getActiveUserId();
+  setStoredSubjects(userId, INITIAL_SUBJECTS);
+  setStoredMaterials(userId, INITIAL_MATERIALS);
+}
+
+export function subjectProgress(materials: Material[]) {
+  if (!materials.length) return { percent: 0, watched: 0, total: 0 };
+  const watched = materials.filter((m) => m.watched).length;
+  return {
+    percent: Math.round((watched / materials.length) * 100),
+    watched,
+    total: materials.length,
+  };
+}
 
 export type ReminderFrequency = "daily" | "weekly";
 
 export type NotificationSettings = {
-  user_id: string;
   new_material_email: boolean;
   watch_reminder_email: boolean;
   reminder_frequency: ReminderFrequency;
   contact_email: string | null;
-  updated_at: string;
+};
+
+const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  new_material_email: true,
+  watch_reminder_email: true,
+  reminder_frequency: "weekly",
+  contact_email: null,
 };
 
 export const notificationSettingsKey = ["notification-settings"] as const;
 
+export function getStoredNotificationSettings(userId: string): NotificationSettings {
+  if (typeof window === "undefined") return DEFAULT_NOTIFICATION_SETTINGS;
+  try {
+    const raw = localStorage.getItem(`atheneum_notifications_${userId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { ...DEFAULT_NOTIFICATION_SETTINGS, ...parsed };
+    }
+  } catch (err) {
+    console.warn("[StudyStore] error reading notification settings", err);
+  }
+  return DEFAULT_NOTIFICATION_SETTINGS;
+}
+
+export function setStoredNotificationSettings(userId: string, settings: NotificationSettings) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(`atheneum_notifications_${userId}`, JSON.stringify(settings));
+    notifyChange();
+  } catch (err) {
+    console.warn("[StudyStore] error saving notification settings", err);
+  }
+}
+
 export function useNotificationSettings() {
+  const userId = getActiveUserId();
   return useQuery({
-    queryKey: notificationSettingsKey,
-    queryFn: async (): Promise<NotificationSettings | null> => {
-      const userId = getActiveUserId();
-      if (!userId) return null;
-
-      try {
-        const { data, error } = await supabase
-          .from("notification_settings")
-          .select("*")
-          .eq("user_id", userId)
-          .maybeSingle();
-
-        if (data && !error) {
-          return {
-            user_id: userId,
-            new_material_email: data.new_material_email ?? true,
-            watch_reminder_email: data.watch_reminder_email ?? true,
-            reminder_frequency: (data.reminder_frequency as ReminderFrequency) || "weekly",
-            contact_email: data.contact_email || null,
-            updated_at: data.updated_at || new Date().toISOString(),
-          };
-        }
-
-        const defaultSettings: NotificationSettings = {
-          user_id: userId,
-          new_material_email: true,
-          watch_reminder_email: true,
-          reminder_frequency: "weekly",
-          contact_email: null,
-          updated_at: new Date().toISOString(),
-        };
-        return defaultSettings;
-      } catch (err) {
-        console.warn("[Notifications] note:", err);
-        return {
-          user_id: userId,
-          new_material_email: true,
-          watch_reminder_email: true,
-          reminder_frequency: "weekly",
-          contact_email: null,
-          updated_at: new Date().toISOString(),
-        };
-      }
-    },
+    queryKey: [...notificationSettingsKey, userId],
+    queryFn: () => getStoredNotificationSettings(userId),
   });
 }
 
 export function useUpdateNotificationSettings() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (patch: Partial<Omit<NotificationSettings, "user_id" | "updated_at">>) => {
-      const userId = getActiveUserId();
-      if (!userId) throw new Error("You need to be signed in to Atheneum.");
+  const userId = getActiveUserId();
 
-      try {
-        await supabase.from("notification_settings").upsert(
-          {
-            user_id: userId,
-            ...patch,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "user_id" },
-        );
-      } catch (err) {
-        console.warn("[Notifications update] note:", err);
-      }
+  return useMutation({
+    mutationFn: async (input: Partial<NotificationSettings>) => {
+      const current = getStoredNotificationSettings(userId);
+      const updated: NotificationSettings = {
+        ...current,
+        ...input,
+      };
+      setStoredNotificationSettings(userId, updated);
+      return updated;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationSettingsKey }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: notificationSettingsKey });
+    },
   });
 }

@@ -107,6 +107,9 @@ export function QuickResumeBanner({ subjects, materials }: QuickResumeBannerProp
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="inline-block transform -rotate-1 px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-pink-500 text-white shadow-[1px_1px_0px_rgba(0,0,0,1)] border border-black uppercase">
+                RESUME GRINDSET 🔥
+              </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-background/80 text-foreground shadow-2xs">
                 <Clock className="h-3 w-3 text-amber-500" />
                 <span>Last Accessed Node</span>
@@ -119,10 +122,10 @@ export function QuickResumeBanner({ subjects, materials }: QuickResumeBannerProp
               </span>
             </div>
 
-            <h3 className="font-sans font-bold text-base sm:text-lg text-foreground tracking-tight truncate">
+            <h3 className="font-heading font-bold text-base sm:text-lg text-foreground tracking-tight truncate">
               {materialTitle || subject.name}
             </h3>
-            <p className="text-xs text-muted-foreground truncate">
+            <p className="font-subhead text-xs text-muted-foreground truncate">
               Subject Matrix: <span className="font-medium text-foreground">{subject.name}</span>
             </p>
           </div>
@@ -131,10 +134,10 @@ export function QuickResumeBanner({ subjects, materials }: QuickResumeBannerProp
         <Button
           onClick={handleJumpIn}
           size="default"
-          className="h-10 px-5 gap-2 shrink-0 shadow-md lossless-press group/btn w-full sm:w-auto"
+          className="h-10 px-5 gap-2 shrink-0 shadow-md lossless-press group/btn w-full sm:w-auto font-subhead font-bold"
         >
           <Play className="h-3.5 w-3.5 fill-current" />
-          <span>Jump Back In</span>
+          <span>Lock Back In 🔒</span>
           <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/btn:translate-x-0.5" />
         </Button>
       </div>

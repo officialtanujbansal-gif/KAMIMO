@@ -95,6 +95,7 @@ export function WelcomeDialog() {
 
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [location.pathname]);
 
   const handleDismiss = () => {

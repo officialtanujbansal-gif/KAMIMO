@@ -365,3 +365,21 @@ export async function removeLocalFile(path: string): Promise<void> {
     // Ignore cleanup error
   }
 }
+
+export async function clearAllLocalFiles(): Promise<number> {
+  const count = memoryBlobCache.size;
+  memoryBlobCache.clear();
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.clear();
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+    });
+  } catch {
+    // safe ignore
+  }
+  return count;
+}

@@ -16,7 +16,7 @@ const LOCAL_ANON_USER_KEY = "atheneum_local_anonymous_user_id";
 function parseJwtUserId(token: string): string | null {
   try {
     const parts = token.split(".");
-    if (parts.length < 2) return null;
+    if (parts.length < 2 || !parts[1]) return null;
     const payload = JSON.parse(atob(parts[1]));
     return payload?.sub || payload?.user_id || null;
   } catch {

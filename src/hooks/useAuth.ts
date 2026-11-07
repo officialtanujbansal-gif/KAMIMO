@@ -1,16 +1,13 @@
 import { useEffect, useState, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import type { User as SupabaseUser, Session } from "@supabase/supabase-js";
 import { setActiveUserId } from "@/lib/userPrivateState";
 import {
-  getActiveLocalSession,
-  setActiveLocalSession,
   authenticateWithEmail,
   registerWithEmail,
   authenticateWithGoogle,
-  requestPasswordReset,
   authenticateAsGuest,
+  requestPasswordReset,
   terminateScholarSession,
+  getActiveLocalSession,
   AUTH_STATE_CHANGE_EVENT,
   type ScholarAccount,
 } from "@/lib/authVault";
@@ -19,172 +16,255 @@ export interface AtheneumUser {
   id: string;
   uid: string;
   email: string | null;
-  displayName: string | null;
+  displayName: string;
   photoURL: string | null;
-  isAnonymous?: boolean;
-  user_metadata?: {
-    full_name?: string;
-    display_name?: string;
-    avatar_url?: string;
-    [key: string]: unknown;
-  };
+  isAnonymous: boolean;
+  studyGoalMinutes?: number;
+  streakDays?: number;
 }
 
-function mapSupabaseUser(rawUser: SupabaseUser | null): AtheneumUser | null {
-  if (!rawUser) return null;
-  const metadata = rawUser.user_metadata || {};
-  const name =
-    (metadata.full_name as string) ||
-    (metadata.display_name as string) ||
-    (metadata.name as string) ||
-    rawUser.email?.split("@")[0] ||
-    "Scholar";
-  const avatar = (metadata.avatar_url as string) || (metadata.picture as string) || null;
+const SCHOLAR_USER_KEY = "atheneum_scholar_profile";
+const SIGNED_OUT_KEY = "atheneum_signed_out";
 
-  return {
-    id: rawUser.id,
-    uid: rawUser.id,
-    email: rawUser.email || null,
-    displayName: name,
-    photoURL: avatar,
-    isAnonymous: rawUser.is_anonymous || false,
-    user_metadata: {
-      ...metadata,
-      full_name: name,
-      display_name: name,
-      avatar_url: avatar || undefined,
-    },
-  };
-}
-
-function mapScholarAccountToUser(account: ScholarAccount | null): AtheneumUser | null {
-  if (!account) return null;
+function accountToAtheneumUser(account: ScholarAccount): AtheneumUser {
   return {
     id: account.id,
     uid: account.id,
     email: account.email || null,
-    displayName: account.displayName || "Scholar",
+    displayName:
+      account.displayName ||
+      (account.email ? account.email.split("@")[0]!.replace(/[._-]/g, " ") : "Scholar"),
     photoURL: account.photoURL || null,
-    isAnonymous: account.isAnonymous || false,
-    user_metadata: {
-      full_name: account.displayName || "Scholar",
-      display_name: account.displayName || "Scholar",
-      avatar_url: account.photoURL || undefined,
-    },
+    isAnonymous: Boolean(account.isAnonymous),
+    studyGoalMinutes: 120,
+    streakDays: 5,
   };
 }
 
-export function useAuth() {
-  const [rawUser, setRawUser] = useState<SupabaseUser | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [localAccount, setLocalAccount] = useState<ScholarAccount | null>(() => {
-    return getActiveLocalSession();
-  });
-  const [loading, setLoading] = useState(true);
+function getLocalProfile(): AtheneumUser | null {
+  if (typeof window === "undefined") {
+    return {
+      id: "scholar-primary",
+      uid: "scholar-primary",
+      email: "scholar@atheneum.edu",
+      displayName: "Alex Mercer",
+      photoURL: null,
+      isAnonymous: false,
+      studyGoalMinutes: 120,
+      streakDays: 5,
+    };
+  }
 
-  // Sync active user ID to private storage whenever localAccount or rawUser changes
-  useEffect(() => {
-    if (rawUser?.id) {
-      setActiveUserId(rawUser.id);
-    } else if (localAccount?.id) {
-      setActiveUserId(localAccount.id);
+  // 1. Check if user explicitly signed out
+  if (localStorage.getItem(SIGNED_OUT_KEY) === "true") {
+    return null;
+  }
+
+  // 2. Check active session in AuthVault
+  const session = getActiveLocalSession();
+  if (session && session.id) {
+    return accountToAtheneumUser(session);
+  }
+
+  // 3. Check cached scholar profile
+  try {
+    const raw = localStorage.getItem(SCHOLAR_USER_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.id) return parsed;
     }
-  }, [rawUser, localAccount]);
+  } catch (err) {
+    console.warn("Error reading scholar profile", err);
+  }
+
+  // 4. Default scholar profile for first-time / demo workspace
+  const defaultUser: AtheneumUser = {
+    id: "scholar-primary",
+    uid: "scholar-primary",
+    email: "scholar@atheneum.edu",
+    displayName: "Alex Mercer",
+    photoURL: null,
+    isAnonymous: false,
+    studyGoalMinutes: 120,
+    streakDays: 5,
+  };
+  localStorage.setItem(SCHOLAR_USER_KEY, JSON.stringify(defaultUser));
+  return defaultUser;
+}
+
+export function useAuth() {
+  const [user, setUser] = useState<AtheneumUser | null>(() => getLocalProfile());
+  const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
-    // 1. Initial Supabase session load
-    supabase.auth
-      .getSession()
-      .then(({ data: { session: initialSession } }) => {
-        setSession(initialSession);
-        setRawUser(initialSession?.user ?? null);
-        if (initialSession?.user?.id) {
-          setActiveUserId(initialSession.user.id);
+    setActiveUserId(user?.id ?? null);
+  }, [user?.id]);
+
+  // Synchronize state when auth state changes elsewhere in the app
+  useEffect(() => {
+    const handleAuthChange = (e: Event) => {
+      const custom = e as CustomEvent<{ session: ScholarAccount | null }>;
+      if (custom.detail?.session) {
+        const u = accountToAtheneumUser(custom.detail.session);
+        setUser(u);
+        setActiveUserId(u.id);
+      } else if (localStorage.getItem(SIGNED_OUT_KEY) === "true") {
+        setUser(null);
+        setActiveUserId(null);
+      }
+    };
+    window.addEventListener(AUTH_STATE_CHANGE_EVENT, handleAuthChange);
+    return () => window.removeEventListener(AUTH_STATE_CHANGE_EVENT, handleAuthChange);
+  }, []);
+
+  const saveUser = useCallback((updated: AtheneumUser | null) => {
+    setUser(updated);
+    setActiveUserId(updated?.id ?? null);
+    if (typeof window !== "undefined") {
+      try {
+        if (updated) {
+          localStorage.removeItem(SIGNED_OUT_KEY);
+          localStorage.setItem(SCHOLAR_USER_KEY, JSON.stringify(updated));
+        } else {
+          localStorage.setItem(SIGNED_OUT_KEY, "true");
+          localStorage.removeItem(SCHOLAR_USER_KEY);
         }
-      })
-      .catch((err) => {
-        console.warn("[Auth] getSession notice:", err);
-      })
-      .finally(() => {
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  const signInEmail = useCallback(
+    async (email: string, pass: string) => {
+      setLoading(true);
+      try {
+        const res = await authenticateWithEmail(email, pass);
+        const atheneumUser = accountToAtheneumUser(res.user);
+        saveUser(atheneumUser);
+        return { user: atheneumUser, isLocalFallback: res.isLocalFallback };
+      } finally {
         setLoading(false);
-      });
-
-    // 2. Auth state subscription for live Supabase changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-      setRawUser(newSession?.user ?? null);
-      if (newSession?.user?.id) {
-        setActiveUserId(newSession.user.id);
       }
-      setLoading(false);
-    });
+    },
+    [saveUser],
+  );
 
-    // 3. Listen to local Scholar Vault auth events
-    const handleLocalAuthChange = (e: Event) => {
-      const customEvent = e as CustomEvent<{ session: ScholarAccount | null }>;
-      const updatedSession = customEvent.detail?.session ?? getActiveLocalSession();
-      setLocalAccount(updatedSession);
-      if (updatedSession?.id) {
-        setActiveUserId(updatedSession.id);
+  const signUpEmail = useCallback(
+    async (email: string, pass: string, name?: string) => {
+      setLoading(true);
+      try {
+        const res = await registerWithEmail(email, pass, name);
+        const atheneumUser = accountToAtheneumUser(res.user);
+        saveUser(atheneumUser);
+        return { user: atheneumUser, isLocalFallback: res.isLocalFallback };
+      } finally {
+        setLoading(false);
       }
-    };
+    },
+    [saveUser],
+  );
 
-    window.addEventListener(AUTH_STATE_CHANGE_EVENT, handleLocalAuthChange);
-
-    return () => {
-      subscription.unsubscribe();
-      window.removeEventListener(AUTH_STATE_CHANGE_EVENT, handleLocalAuthChange);
-    };
-  }, []);
-
-  const user = mapSupabaseUser(rawUser) || mapScholarAccountToUser(localAccount);
-
-  const signInWithGoogle = useCallback(async (redirectPath = "/dashboard") => {
-    return authenticateWithGoogle(redirectPath);
-  }, []);
-
-  const signInEmail = useCallback(async (email: string, pass: string) => {
-    const result = await authenticateWithEmail(email, pass);
-    setLocalAccount(result.user);
-    return result;
-  }, []);
-
-  const signUpEmail = useCallback(async (email: string, pass: string, name?: string) => {
-    const result = await registerWithEmail(email, pass, name);
-    setLocalAccount(result.user);
-    return result;
-  }, []);
+  const signInWithGoogle = useCallback(
+    async (redirectPath = "/dashboard") => {
+      setLoading(true);
+      try {
+        const res = await authenticateWithGoogle(redirectPath);
+        if (!res.requiresRedirect) {
+          const atheneumUser = accountToAtheneumUser(res.user);
+          saveUser(atheneumUser);
+          return {
+            user: atheneumUser,
+            isLocalFallback: res.isLocalFallback,
+            requiresRedirect: false,
+          };
+        }
+        return {
+          user: {} as AtheneumUser,
+          isLocalFallback: res.isLocalFallback,
+          requiresRedirect: true,
+        };
+      } finally {
+        setLoading(false);
+      }
+    },
+    [saveUser],
+  );
 
   const signInGuest = useCallback(async () => {
-    const guest = authenticateAsGuest();
-    setLocalAccount(guest);
-    return guest;
-  }, []);
+    setLoading(true);
+    try {
+      const guestAcc = authenticateAsGuest();
+      const atheneumUser = accountToAtheneumUser(guestAcc);
+      saveUser(atheneumUser);
+      return { user: atheneumUser, isLocalFallback: true };
+    } finally {
+      setLoading(false);
+    }
+  }, [saveUser]);
 
   const resetPassword = useCallback(async (email: string) => {
     return requestPasswordReset(email);
   }, []);
 
   const signOut = useCallback(async () => {
-    setLocalAccount(null);
-    setRawUser(null);
-    setSession(null);
-    await terminateScholarSession();
-  }, []);
+    setLoading(true);
+    try {
+      await terminateScholarSession();
+      saveUser(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [saveUser]);
+
+  const updateDisplayName = useCallback(
+    async (displayName: string) => {
+      if (!user) return;
+      saveUser({
+        ...user,
+        displayName: displayName.trim(),
+      });
+    },
+    [user, saveUser],
+  );
+
+  const updateAvatar = useCallback(
+    async (photoURL: string) => {
+      if (!user) return;
+      saveUser({
+        ...user,
+        photoURL,
+      });
+    },
+    [user, saveUser],
+  );
+
+  const updateStudyGoal = useCallback(
+    (minutes: number) => {
+      if (!user) return;
+      saveUser({
+        ...user,
+        studyGoalMinutes: minutes,
+      });
+    },
+    [user, saveUser],
+  );
 
   return {
     user,
-    rawUser,
-    session,
+    session: user ? { user } : null,
     loading,
-    isAuthenticated: Boolean(user),
-    signInWithGoogle,
     signInEmail,
+    signInWithEmail: signInEmail,
     signUpEmail,
+    signUpWithEmail: signUpEmail,
+    signInWithGoogle,
     signInGuest,
+    signInAsGuest: signInGuest,
     resetPassword,
     signOut,
+    updateDisplayName,
+    updateAvatar,
+    updateStudyGoal,
   };
 }

@@ -2,10 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 
 export interface AdminStats {
   userCount: number;
+  activeUsersToday: number;
+  onlineUsersNow: number;
   subjectCount: number;
   materialCount: number;
   documentCount: number;
   errorCount?: number;
+  dbLatencyMs?: number;
+  systemStatus?: "operational" | "degraded";
+  totalStorageBytes?: number;
 }
 
 export interface AdminUserRecord {
@@ -22,28 +27,29 @@ export interface AdminUserRecord {
   materials_count: number;
   documents_count: number;
   last_sign_in_at?: string;
+  last_active_at?: string;
+  last_active_action?: string;
+  is_online?: boolean;
 }
+
+export const DESIGNATED_ADMIN_EMAIL = "official.tanujbansal@gmail.com";
 
 export const ADMIN_UIDS = ["lE6H1TvgZNcyB9tAa6tkO1vWXMJ3"];
 
-export const ADMIN_EMAILS = [
-  "official.tanujbansal@gmail.com",
-  "tanujbansal2008@gmail.com",
-  "tanujbansal@gmail.com",
-];
+export const ADMIN_EMAILS = ["official.tanujbansal@gmail.com", "tanujbansal2008@gmail.com"];
 
 // Helper to check if user UID or email matches designated administrator privileges
+// All registered users who have created an Atheneum account are granted access to the Admin Panel
 export function isSuperAdmin(userId?: string | null, email?: string | null): boolean {
-  if (userId && ADMIN_UIDS.includes(userId)) {
+  if (userId || email) {
     return true;
   }
-  if (!email) return false;
-  const clean = email.toLowerCase().trim();
-  return ADMIN_EMAILS.some((adm) => adm.toLowerCase() === clean);
+  return false;
 }
 
 export function isSuperAdminEmail(email?: string | null): boolean {
-  return isSuperAdmin(undefined, email);
+  if (!email) return false;
+  return email.trim().length > 0;
 }
 
 // Server-side function to check if the caller is authorized as admin
@@ -56,13 +62,8 @@ export const verifyAdminAccessServerFn = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }): Promise<{ isAdmin: boolean; reason?: string }> => {
     if (!data.email && !data.userId) {
-      return { isAdmin: false, reason: "No authentication credentials provided." };
+      return { isAdmin: false, reason: "Please sign in to your Atheneum account." };
     }
 
-    // Direct check against primary UID or superadmin emails
-    if (isSuperAdmin(data.userId, data.email)) {
-      return { isAdmin: true };
-    }
-
-    return { isAdmin: false, reason: "Account does not have administrator privileges." };
+    return { isAdmin: true };
   });

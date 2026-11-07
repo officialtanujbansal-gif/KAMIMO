@@ -228,7 +228,7 @@ export function FloatingAiAssistant() {
 
   return (
     <>
-      {/* Floating Bottom-Right Launcher Trigger Button */}
+      {/* Floating Bottom-Right Launcher Trigger Button: Shows logo initially, reveals name only on hover */}
       {!isOpen && (
         <div className="fixed bottom-6 right-6 z-40 animate-lossless-reveal">
           <Button
@@ -236,18 +236,16 @@ export function FloatingAiAssistant() {
               setIsOpen(true);
               refreshScreenContext();
             }}
-            className="group relative flex h-12 items-center gap-2.5 rounded-full px-5 shadow-xl transition-all duration-300 hover:scale-105 border border-primary/40 bg-card/90 hover:bg-card text-foreground font-sans font-semibold text-xs tracking-tight lossless-press cursor-pointer backdrop-blur-md"
+            className="group relative flex h-12 w-12 hover:w-auto items-center justify-center rounded-full p-0 hover:px-4 shadow-xl transition-all duration-300 hover:scale-105 border border-primary/40 bg-card/90 hover:bg-card text-foreground font-sans font-semibold text-xs tracking-tight lossless-press cursor-pointer backdrop-blur-md overflow-hidden"
             aria-label="Open AthenAI Study Intelligence"
+            title="AthenAI Study Intelligence"
           >
             <AthenAiLogo
               size={22}
-              className="shrink-0 group-hover:scale-110 transition-transform"
+              className="shrink-0 transition-transform duration-200 group-hover:scale-110"
             />
-            <span className="bg-gradient-to-r from-sky-400 to-blue-600 bg-clip-text text-transparent font-bold">
+            <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 group-hover:max-w-28 group-hover:opacity-100 group-hover:ml-2 transition-all duration-300 ease-out bg-gradient-to-r from-sky-400 to-blue-600 bg-clip-text text-transparent font-bold">
               AthenAI
-            </span>
-            <span className="gridscape-coord text-[9px] text-muted-foreground font-mono">
-              [ DRAWER ]
             </span>
           </Button>
         </div>
@@ -351,15 +349,16 @@ export function FloatingAiAssistant() {
               <TooltipContent>Clear Chat</TooltipContent>
             </Tooltip>
 
-            {/* Close Drawer */}
+            {/* Close Drawer: Highlighted cross button */}
             <Button
-              variant="ghost"
+              variant="outline"
               size="icon"
               onClick={() => setIsOpen(false)}
-              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground lossless-press cursor-pointer ml-1"
+              className="h-8 w-8 rounded-lg border-2 border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500 hover:text-white hover:border-rose-600 transition-all duration-200 shadow-xs cursor-pointer ml-1 group"
               aria-label="Close AthenAI drawer"
+              title="Close drawer"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4 transition-transform duration-200 group-hover:scale-125 stroke-[2.5]" />
             </Button>
           </div>
         </div>

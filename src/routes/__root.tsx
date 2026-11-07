@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
+import { applyDeviceThemeToDOM, type DeviceThemeId } from "@/lib/deviceTheme";
 
 function NotFoundComponent() {
   return (
@@ -113,7 +114,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Spectral:ital,wght@0,400;0,600;0,700;1,400&family=Karla:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Spectral:ital,wght@0,400;0,600;0,700;1,400&family=Karla:wght@400;500;600;700&display=swap",
       },
       { rel: "icon", href: "/atheneum-logo.svg", type: "image/svg+xml" },
       { rel: "alternate icon", href: "/favicon.ico", type: "image/x-icon" },
@@ -127,9 +128,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
-  // The academic palette defaults to light on every load.
+  // Initialize and respect user's hardware device-specific theme
   useEffect(() => {
-    document.documentElement.classList.remove("dark");
+    try {
+      const saved = (localStorage.getItem("atheneum_device_theme") || "auto") as DeviceThemeId;
+      applyDeviceThemeToDOM(saved);
+    } catch {
+      applyDeviceThemeToDOM("auto");
+    }
   }, []);
 
   return (

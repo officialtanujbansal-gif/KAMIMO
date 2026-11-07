@@ -13,16 +13,16 @@ export interface DiagnosticCheckItem {
   category: "config" | "auth" | "database" | "network" | "server";
   status: "success" | "warning" | "error" | "pending";
   message: string;
-  latencyMs?: number;
-  details?: Record<string, unknown> | string;
+  latencyMs?: number | undefined;
+  details?: Record<string, unknown> | string | ServerSupabaseDiagnosticResult | undefined;
 }
 
 export interface TableProbeResult {
   name: string;
   status: "accessible" | "empty" | "permission_denied" | "missing_table" | "error";
-  rowCount?: number;
+  rowCount?: number | undefined;
   latencyMs: number;
-  error?: string;
+  error?: string | undefined;
 }
 
 export interface SupabaseFullDiagnosticReport {
@@ -43,14 +43,14 @@ export interface SupabaseFullDiagnosticReport {
     hasActiveSession: boolean;
     userId: string | null;
     email: string | null;
-    role?: string;
-    provider?: string;
-    tokenExpiry?: string | null;
+    role?: string | undefined;
+    provider?: string | undefined;
+    tokenExpiry?: string | null | undefined;
     isolatedClientId: string;
   };
   checks: DiagnosticCheckItem[];
   tables: TableProbeResult[];
-  serverHealth?: ServerSupabaseDiagnosticResult;
+  serverHealth?: ServerSupabaseDiagnosticResult | undefined;
 }
 
 function getEnv(key: string): string | undefined {
@@ -71,7 +71,7 @@ export function maskUrl(url: string): string {
   try {
     const parsed = new URL(url);
     const parts = parsed.hostname.split(".");
-    if (parts.length > 2) {
+    if (parts.length > 2 && parts[0]) {
       return `https://${parts[0].slice(0, 4)}***.${parts.slice(1).join(".")}`;
     }
     return `https://${parsed.hostname}`;
@@ -246,8 +246,8 @@ export async function runSupabaseFullDiagnostics(): Promise<SupabaseFullDiagnost
         hasActiveSession: Boolean(session && user),
         userId: user?.id || null,
         email: user?.email || null,
-        role: user?.role || (user?.app_metadata?.role as string) || "authenticated",
-        provider: (user?.app_metadata?.provider as string) || "email",
+        role: user?.role || (user?.app_metadata?.["role"] as string) || "authenticated",
+        provider: (user?.app_metadata?.["provider"] as string) || "email",
         tokenExpiry: session?.expires_at
           ? new Date(session.expires_at * 1000).toLocaleTimeString()
           : null,
@@ -287,11 +287,23 @@ export async function runSupabaseFullDiagnostics(): Promise<SupabaseFullDiagnost
     "shared_subjects",
   ] as const;
 
+  type TableProbeClient = {
+    from: (t: string) => {
+      select: (
+        columns: string,
+        options: { count: "exact"; head: boolean },
+      ) => Promise<{
+        data: unknown;
+        error: { code?: string; message?: string } | null;
+        count: number | null;
+      }>;
+    };
+  };
+
   for (const table of coreTables) {
     const tStart = performance.now();
     try {
-      // @ts-expect-error dynamic table probe
-      const { data, error, count } = await supabase
+      const { data, error, count } = await (supabase as unknown as TableProbeClient)
         .from(table)
         .select("*", { count: "exact", head: true });
 

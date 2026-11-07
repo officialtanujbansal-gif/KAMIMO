@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { SubjectPlaylistPreloader } from "@/components/SubjectPlaylistPreloader";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { ErrorComponent } from "../__root";
 
 function AuthenticatedLayout() {
   const { user, loading } = useAuth();
@@ -58,4 +59,5 @@ function AuthenticatedLayout() {
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   component: AuthenticatedLayout,
+  errorComponent: ErrorComponent,
 });

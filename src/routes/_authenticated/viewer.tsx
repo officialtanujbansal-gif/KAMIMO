@@ -23,6 +23,7 @@ import {
   SecureDocumentViewer,
   ViewerSpinner,
 } from "@/components/DocumentViewer";
+import { BackButton } from "@/components/BackButton";
 import { ExternalLink } from "@/components/ExternalLink";
 import {
   Download,
@@ -250,6 +251,7 @@ function StoredFileViewer({
 
     return (
       <div className="max-w-2xl mx-auto my-6 space-y-6">
+        <BackButton label="Back to previous" fallback="/dashboard" />
         <div className="rounded-xl border border-amber-500/30 bg-card p-6 shadow-scholar">
           <div className="flex items-start gap-4">
             <div className="h-10 w-10 shrink-0 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center">
@@ -504,32 +506,35 @@ function LinkViewer({ url, name }: { url: string; name: string }) {
   const googleTabUrl = googleViewerTabUrl(url, name);
 
   return (
-    <div className="rounded-xl border border-dashed bg-card/60 p-12 text-center text-muted-foreground max-w-xl mx-auto shadow-scholar">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary mb-3">
-        <Globe className="h-6 w-6" />
-      </div>
-      <p className="mb-2 text-base font-serif font-medium text-foreground">
-        External Document Host Restrictions
-      </p>
-      <p className="mb-6 text-xs text-muted-foreground leading-relaxed">
-        This remote document host restricts in-frame embedding. You can open its source directly in
-        a new tab or view via Google Docs Viewer.
-      </p>
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button
-          asChild
-          size="default"
-          className="shadow-scholar gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
-        >
-          <a href={url} target="_blank" rel="noopener noreferrer">
-            <ExternalLinkIcon className="h-4 w-4" /> Open Source in New Tab
-          </a>
-        </Button>
-        <Button asChild variant="outline" size="default" className="gap-2">
-          <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
-            <ExternalLinkIcon className="h-4 w-4" /> Open in Google Tab / Viewer
-          </a>
-        </Button>
+    <div className="max-w-xl mx-auto space-y-4 my-6">
+      <BackButton label="Back to previous" fallback="/dashboard" />
+      <div className="rounded-xl border border-dashed bg-card/60 p-12 text-center text-muted-foreground shadow-scholar">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary mb-3">
+          <Globe className="h-6 w-6" />
+        </div>
+        <p className="mb-2 text-base font-serif font-medium text-foreground">
+          External Document Host Restrictions
+        </p>
+        <p className="mb-6 text-xs text-muted-foreground leading-relaxed">
+          This remote document host restricts in-frame embedding. You can open its source directly
+          in a new tab or view via Google Docs Viewer.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Button
+            asChild
+            size="default"
+            className="shadow-scholar gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
+          >
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              <ExternalLinkIcon className="h-4 w-4" /> Open Source in New Tab
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="default" className="gap-2">
+            <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLinkIcon className="h-4 w-4" /> Open in Google Tab / Viewer
+            </a>
+          </Button>
+        </div>
       </div>
     </div>
   );

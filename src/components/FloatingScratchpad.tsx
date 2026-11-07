@@ -361,7 +361,7 @@ export function FloatingScratchpad() {
 
   return (
     <>
-      {/* Floating Bottom-Left Scratchpad Launcher Pill (Symmetrically matches AthenAI on right with rich hover) */}
+      {/* Floating Bottom-Left Scratchpad Launcher: Shows icon initially, reveals name only on hover */}
       {!isOpen && (
         <div className="fixed bottom-6 left-6 z-40 animate-lossless-reveal">
           <Button
@@ -370,30 +370,29 @@ export function FloatingScratchpad() {
               detectCurrentContext();
               setIsOpen(true);
             }}
-            className="group relative flex h-12 items-center gap-2.5 rounded-full px-5 shadow-xl transition-all duration-300 hover:scale-105 border border-amber-500/40 hover:border-amber-500/80 bg-card/95 hover:bg-card text-foreground font-sans font-semibold text-xs tracking-tight lossless-press cursor-pointer backdrop-blur-md hover:shadow-amber-500/15 hover:shadow-2xl"
+            className="group relative flex h-12 w-12 hover:w-auto items-center justify-center rounded-full p-0 hover:px-4 shadow-xl transition-all duration-300 hover:scale-105 border border-amber-500/40 hover:border-amber-500/80 bg-card/95 hover:bg-card text-foreground font-sans font-semibold text-xs tracking-tight lossless-press cursor-pointer backdrop-blur-md hover:shadow-amber-500/15 hover:shadow-2xl overflow-hidden"
             aria-label="Open Study Scratchpad Notes & Marginalia"
+            title="Study Scratchpad"
           >
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-500/10 text-amber-500 group-hover:scale-110 transition-transform shrink-0">
-              <FileEdit className="h-3.5 w-3.5" />
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-500/10 text-amber-500 transition-transform duration-200 group-hover:scale-110 shrink-0">
+              <FileEdit className="h-4 w-4" />
             </div>
-            <span className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 bg-clip-text text-transparent font-bold">
-              Scratchpad
-            </span>
-            {liveVideo && liveVideo.currentTime > 0 ? (
-              <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium pl-1 border-l border-border/60">
-                <Radio className="h-2.5 w-2.5 animate-pulse text-amber-500" />
-                <span>[{formatTime(liveVideo.currentTime)}]</span>
+            <div className="flex items-center max-w-0 overflow-hidden whitespace-nowrap opacity-0 group-hover:max-w-48 group-hover:opacity-100 group-hover:ml-2 transition-all duration-300 ease-out">
+              <span className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 bg-clip-text text-transparent font-bold">
+                Scratchpad
               </span>
-            ) : liveDoc ? (
-              <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium pl-1 border-l border-border/60">
-                <BookOpen className="h-2.5 w-2.5 text-amber-500" />
-                <span>p.{liveDoc.currentPage}</span>
-              </span>
-            ) : (
-              <span className="gridscape-coord text-[9px] text-muted-foreground font-mono">
-                [ NOTES ]
-              </span>
-            )}
+              {liveVideo && liveVideo.currentTime > 0 ? (
+                <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium pl-1.5 ml-1.5 border-l border-border/60">
+                  <Radio className="h-2.5 w-2.5 animate-pulse text-amber-500" />
+                  <span>[{formatTime(liveVideo.currentTime)}]</span>
+                </span>
+              ) : liveDoc ? (
+                <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium pl-1.5 ml-1.5 border-l border-border/60">
+                  <BookOpen className="h-2.5 w-2.5 text-amber-500" />
+                  <span>p.{liveDoc.currentPage}</span>
+                </span>
+              ) : null}
+            </div>
 
             {/* Hover Tooltip Glow Indicator */}
             <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
@@ -520,16 +519,17 @@ export function FloatingScratchpad() {
               <TooltipContent>{isExpandedWidth ? "Narrow Drawer" : "Wide Drawer"}</TooltipContent>
             </Tooltip>
 
-            {/* Close Drawer */}
+            {/* Close Drawer: Highlighted cross button */}
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon"
               onClick={() => setIsOpen(false)}
-              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground lossless-press cursor-pointer ml-1"
+              className="h-8 w-8 rounded-lg border-2 border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500 hover:text-white hover:border-rose-600 transition-all duration-200 shadow-xs cursor-pointer ml-1 group"
               aria-label="Close Scratchpad drawer"
+              title="Close drawer"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4 transition-transform duration-200 group-hover:scale-125 stroke-[2.5]" />
             </Button>
           </div>
         </div>

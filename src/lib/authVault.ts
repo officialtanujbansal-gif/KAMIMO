@@ -314,8 +314,6 @@ export async function registerWithEmail(
             {
               id: u.id,
               display_name: displayName,
-              email: cleanEmail,
-              updated_at: new Date().toISOString(),
             },
             { onConflict: "id" },
           );

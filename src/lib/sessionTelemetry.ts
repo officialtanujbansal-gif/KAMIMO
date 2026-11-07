@@ -23,6 +23,7 @@ export interface VideoSessionState {
 
 export interface DocumentSessionState {
   subjectId?: string;
+  subjectName?: string;
   documentId?: string;
   documentTitle: string;
   currentPage: number;
@@ -83,7 +84,7 @@ export function updateVideoTelemetry(
 ) {
   const uid = data.userId || getActiveUserId();
   const cacheKey = `${uid}:${data.subjectId}`;
-  const existing = latestVideoState[cacheKey] || {};
+  const existing: Partial<VideoSessionState> = latestVideoState[cacheKey] || {};
   const updated: VideoSessionState = {
     subjectId: data.subjectId,
     subjectName: data.subjectName || existing.subjectName || "Study Subject",

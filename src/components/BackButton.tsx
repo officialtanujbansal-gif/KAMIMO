@@ -1,22 +1,28 @@
 import { useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /** Goes back to the previous screen, falling back to the dashboard. */
 export function BackButton({
-  label = "Back",
+  label = "Back to previous",
   fallback = "/dashboard",
+  className,
 }: {
   label?: string;
   fallback?: string;
+  className?: string;
 }) {
   const router = useRouter();
 
   return (
     <Button
-      variant="ghost"
+      variant="outline"
       size="sm"
-      className="-ml-2 text-muted-foreground hover:text-foreground"
+      className={cn(
+        "group inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground border-border/80 bg-card/70 hover:bg-card hover:border-primary/40 shadow-2xs transition-all duration-200 cursor-pointer mb-4",
+        className,
+      )}
       onClick={() => {
         if (typeof window !== "undefined" && window.history.length > 1) {
           router.history.back();
@@ -24,8 +30,13 @@ export function BackButton({
           void router.navigate({ to: fallback });
         }
       }}
+      aria-label={`Go back: ${label}`}
     >
-      <ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> {label}
+      <ArrowLeft
+        className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-1 text-primary"
+        aria-hidden
+      />
+      <span>{label}</span>
     </Button>
   );
 }

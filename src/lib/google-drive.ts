@@ -54,7 +54,7 @@ const tokenCache = new Map<string, { token: string; expiresAt: number }>();
 /** Get Google Client ID from environment */
 export function getGoogleClientId(): string {
   const envId =
-    (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
+    (import.meta.env["VITE_GOOGLE_CLIENT_ID"] as string | undefined) ||
     (typeof window !== "undefined" &&
       (window as unknown as { __GOOGLE_CLIENT_ID?: string }).__GOOGLE_CLIENT_ID) ||
     "";
@@ -234,10 +234,10 @@ export async function requestGoogleDriveToken(
 
       const requestOptions: Record<string, unknown> = {};
       if (promptOption) {
-        requestOptions.prompt = promptOption;
+        requestOptions["prompt"] = promptOption;
       }
       if (userEmailHint) {
-        requestOptions.hint = userEmailHint;
+        requestOptions["hint"] = userEmailHint;
       }
 
       client.requestAccessToken(

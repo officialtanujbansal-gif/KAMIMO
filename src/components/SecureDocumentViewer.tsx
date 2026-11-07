@@ -435,7 +435,6 @@ export function SecureDocumentViewer({
                   cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/cmaps/`,
                   cMapPacked: true,
                   standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/standard_fonts/`,
-                  isEvalSupported: false,
                   verbosity: 0,
                 });
                 loaded = (await loadingTask.promise) as unknown as PdfDocumentProxy;
@@ -457,7 +456,6 @@ export function SecureDocumentViewer({
               cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/cmaps/`,
               cMapPacked: true,
               standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/standard_fonts/`,
-              isEvalSupported: false,
               verbosity: 0,
             });
             loaded = (await loadingTask.promise) as unknown as PdfDocumentProxy;
@@ -480,7 +478,6 @@ export function SecureDocumentViewer({
                   cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/cmaps/`,
                   cMapPacked: true,
                   standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "6.2.108"}/standard_fonts/`,
-                  isEvalSupported: false,
                   verbosity: 0,
                 });
                 loaded = (await loadingTask.promise) as unknown as PdfDocumentProxy;

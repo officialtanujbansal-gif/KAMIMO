@@ -10,6 +10,7 @@ import {
   type DocumentRow,
 } from "@/lib/documents";
 import { docKind, googleViewerTabUrl } from "@/lib/viewer";
+import { BackButton } from "@/components/BackButton";
 
 import { toast } from "sonner";
 import {
@@ -75,6 +76,7 @@ function DocumentCollection() {
 
   return (
     <AppShell>
+      <BackButton label="Back to previous" fallback="/dashboard" />
       <div className="flex items-center justify-between gap-4 mb-4">
         <Link
           to="/documents/upload"

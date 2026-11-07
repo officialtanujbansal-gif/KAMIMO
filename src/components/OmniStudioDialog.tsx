@@ -15,6 +15,7 @@ export function OmniStudioDialog() {
         window.removeEventListener(OPEN_OMNI_STUDIO_EVENT, handleOpen);
       };
     }
+    return undefined;
   }, []);
 
   return (

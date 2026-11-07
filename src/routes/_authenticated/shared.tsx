@@ -27,6 +27,7 @@ import { inferSubjectCategory } from "@/lib/subjectCategories";
 import { subjectProgress } from "@/lib/atheneum";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAuth } from "@/hooks/useAuth";
+import { BackButton } from "@/components/BackButton";
 import {
   Share2,
   BookOpen,
@@ -200,6 +201,7 @@ function SharedLibraryPage() {
 
   return (
     <AppShell>
+      <BackButton label="Back to Studies" fallback="/dashboard" />
       {/* Header Banner */}
       <section className="mb-6 relative overflow-hidden rounded-2xl border border-border/80 bg-card p-6 sm:p-8 shadow-xs">
         <div className="absolute inset-0 gridscape-bg-dense opacity-30 pointer-events-none" />
