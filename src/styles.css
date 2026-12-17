@@ -5,52 +5,20 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Atheneum Gridscape System — Precision Architectural Layout & Lossless Kinetic Motion.
- * Features:
- * - Mathematical grid matrix backdrops & coordinate crosshairs
- * - Hardware-accelerated 60/120fps frictionless transitions (cubic-bezier(0.16, 1, 0.3, 1))
- * - High-clarity geometric display typography paired with JetBrains telemetry monospace
- * - Frosted precision glass cards with subtle illuminated borders and corner brackets
+ * Atheneum Atelier Editorial System
+ * - 2+1 Typography: Spectral (Display/Headings), Plus Jakarta Sans (UI/Body), JetBrains Mono (Numeric/Telemetry)
+ * - Crisp Paper (Light): #F9F8F6 canvas, #FFFFFF card surface, #EFECE6 PDF desk, #141416 ink, balanced Red/Yellow/Blue triad
+ * - Atelier Charcoal (Dark): #121214 canvas, #1A1A1D card surface, #0D0D0F PDF desk, #F3F2EE ink, balanced Red/Yellow/Blue triad
  */
-
-/*
- * Primary Typography Stack:
- * - Headers: "Bitcount Ink" (with Silkscreen & Space Grotesk pixel-ink fallback)
- * - Sub-heads: "Isometra" (with Space Grotesk & Plus Jakarta Sans fallback)
- * - Rest/Body: "SF Pro" (-apple-system, BlinkMacSystemFont, SF Pro Display, SF Pro Text, SF Pro, system-ui)
- */
-@font-face {
-  font-family: "Bitcount Ink";
-  src:
-    local("Bitcount Ink"),
-    local("BitcountInk"),
-    local("Bitcount Prop Single"),
-    url("https://fonts.cdnfonts.com/s/93246/BitcountMonoDouble.woff") format("woff");
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Isometra";
-  src:
-    local("Isometra"),
-    local("Isometra-Regular"),
-    local("Isometra Medium"),
-    url("https://fonts.cdnfonts.com/s/93246/Isometra.woff") format("woff");
-  font-display: swap;
-}
 
 @theme inline {
-  --font-serif: "Spectral", "Plus Jakarta Sans", ui-serif, Georgia, serif;
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "SF Pro", system-ui,
-    sans-serif;
+  --font-serif: "Spectral", Georgia, Cambria, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --font-display: "Bitcount Ink", "Silkscreen", "Space Grotesk", monospace;
-  --font-heading: "Bitcount Ink", "Silkscreen", "Space Grotesk", monospace;
-  --font-subhead: "Isometra", "Space Grotesk", "Plus Jakarta Sans", sans-serif;
-  --font-body:
-    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "SF Pro", system-ui,
-    sans-serif;
+  --font-display: "Spectral", Georgia, serif;
+  --font-heading: "Spectral", Georgia, serif;
+  --font-subhead: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 
   --radius-xs: 0.25rem;
   --radius-sm: calc(var(--radius) - 4px);
@@ -81,12 +49,13 @@
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
 
-  --color-gridline: var(--gridline);
-  --color-gridcross: var(--gridcross);
-  --color-laser: var(--laser);
   --color-parchment: var(--parchment);
   --color-ink: var(--ink);
   --color-gilt: var(--gilt);
+  --color-reader-desk: var(--reader-desk);
+  --color-atelier-red: var(--atelier-red);
+  --color-atelier-yellow: var(--atelier-yellow);
+  --color-atelier-blue: var(--atelier-blue);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -97,112 +66,110 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --shadow-scholar:
-    0 1px 3px oklch(0.15 0.04 260 / 0.06), 0 12px 28px -12px oklch(0.15 0.04 260 / 0.12);
-  --shadow-gridscape: 0 0 0 1px var(--border), 0 4px 20px -2px oklch(0.1 0.03 260 / 0.08);
-  --shadow-laser: 0 0 16px -2px var(--laser);
+  --shadow-scholar: 0 1px 2px rgba(20, 20, 22, 0.04), 0 8px 20px -10px rgba(20, 20, 22, 0.08);
   --shadow-gilt: 0 0 0 1px var(--gilt);
-  --shadow-omni: 0 0 0 1px var(--primary), 0 8px 30px -4px oklch(0.38 0.16 260 / 0.22);
-  --shadow-omni-glow: 0 0 35px -5px oklch(0.48 0.2 255 / 0.25);
 }
 
-:root {
-  --radius: 0.625rem;
+:root,
+[data-device-theme="atelier-paper"] {
+  --radius: 0.5rem;
+  --ease-lossless: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.9, 0.1, 1);
 
-  /* Gridscape Light Architectural Palette */
-  --background: oklch(0.985 0.005 240);
-  --foreground: oklch(0.18 0.025 260);
+  --background: #f9f8f6;
+  --foreground: #141416;
 
-  --card: oklch(0.998 0.002 240 / 0.92);
-  --card-foreground: oklch(0.18 0.025 260);
+  --card: #ffffff;
+  --card-foreground: #141416;
 
-  --popover: oklch(0.998 0.002 240 / 0.98);
-  --popover-foreground: oklch(0.18 0.025 260);
+  --popover: #ffffff;
+  --popover-foreground: #141416;
 
-  /* Laser Cobalt / Deep Blue Core */
-  --primary: oklch(0.38 0.16 260);
-  --primary-foreground: oklch(0.99 0.002 240);
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
 
-  --secondary: oklch(0.945 0.015 240);
-  --secondary-foreground: oklch(0.24 0.03 260);
+  --secondary: #f1efe9;
+  --secondary-foreground: #141416;
 
-  --muted: oklch(0.94 0.012 240);
-  --muted-foreground: oklch(0.46 0.03 250);
+  --muted: #f1efe9;
+  --muted-foreground: #5c5b57;
 
-  --accent: oklch(0.925 0.025 245);
-  --accent-foreground: oklch(0.22 0.04 260);
+  --accent: #eae7df;
+  --accent-foreground: #141416;
 
-  --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.99 0.002 240);
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
 
-  --border: oklch(0.885 0.015 240);
-  --input: oklch(0.885 0.015 240);
-  --ring: oklch(0.48 0.18 255);
+  --border: #e2dfd7;
+  --input: #e2dfd7;
+  --ring: #2563eb;
 
-  --gridline: oklch(0.18 0.025 260 / 0.045);
-  --gridcross: oklch(0.38 0.16 260 / 0.35);
-  --laser: oklch(0.52 0.2 255 / 0.4);
+  --reader-desk: #efece6;
+  --parchment: #ffffff;
+  --ink: #141416;
+  --gilt: #eab308;
 
-  --parchment: oklch(0.965 0.01 240);
-  --ink: oklch(0.18 0.025 260);
-  --gilt: oklch(0.72 0.12 75);
+  --atelier-red: #dc2626;
+  --atelier-yellow: #eab308;
+  --atelier-blue: #2563eb;
 
-  --sidebar: oklch(0.975 0.008 240);
-  --sidebar-foreground: oklch(0.18 0.025 260);
-  --sidebar-primary: oklch(0.38 0.16 260);
-  --sidebar-primary-foreground: oklch(0.99 0.002 240);
-  --sidebar-accent: oklch(0.93 0.02 245);
-  --sidebar-accent-foreground: oklch(0.22 0.04 260);
-  --sidebar-border: oklch(0.885 0.015 240);
-  --sidebar-ring: oklch(0.48 0.18 255);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #141416;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1efe9;
+  --sidebar-accent-foreground: #141416;
+  --sidebar-border: #e2dfd7;
+  --sidebar-ring: #2563eb;
 }
 
-.dark {
-  /* Gridscape Dark Pure Obsidian Black */
-  --background: #000000;
-  --foreground: oklch(0.94 0.01 240);
+.dark,
+[data-device-theme="atelier-charcoal"] {
+  --background: #121214;
+  --foreground: #f3f2ee;
 
-  --card: oklch(0.09 0.015 260 / 0.94);
-  --card-foreground: oklch(0.94 0.01 240);
+  --card: #1a1a1d;
+  --card-foreground: #f3f2ee;
 
-  --popover: oklch(0.09 0.015 260 / 0.98);
-  --popover-foreground: oklch(0.94 0.01 240);
+  --popover: #1a1a1d;
+  --popover-foreground: #f3f2ee;
 
-  --primary: oklch(0.68 0.19 250);
-  --primary-foreground: #000000;
+  --primary: #3b82f6;
+  --primary-foreground: #0b0b0d;
 
-  --secondary: oklch(0.16 0.02 260);
-  --secondary-foreground: oklch(0.92 0.01 240);
+  --secondary: #222226;
+  --secondary-foreground: #f3f2ee;
 
-  --muted: oklch(0.16 0.02 260);
-  --muted-foreground: oklch(0.66 0.025 240);
+  --muted: #222226;
+  --muted-foreground: #9c9a93;
 
-  --accent: oklch(0.20 0.025 255);
-  --accent-foreground: oklch(0.96 0.01 240);
+  --accent: #27272c;
+  --accent-foreground: #f3f2ee;
 
-  --destructive: oklch(0.62 0.18 25);
-  --destructive-foreground: oklch(0.98 0.005 240);
+  --destructive: #f87171;
+  --destructive-foreground: #121214;
 
-  --border: oklch(0.22 0.02 260);
-  --input: oklch(0.22 0.02 260);
-  --ring: oklch(0.68 0.19 250);
+  --border: #2d2d32;
+  --input: #2d2d32;
+  --ring: #3b82f6;
 
-  --gridline: rgba(255, 255, 255, 0.04);
-  --gridcross: oklch(0.68 0.19 250 / 0.45);
-  --laser: oklch(0.68 0.19 250 / 0.5);
+  --reader-desk: #0d0d0f;
+  --parchment: #1a1a1d;
+  --ink: #f3f2ee;
+  --gilt: #facc15;
 
-  --parchment: #000000;
-  --ink: oklch(0.94 0.01 240);
-  --gilt: oklch(0.72 0.12 75);
+  --atelier-red: #f87171;
+  --atelier-yellow: #facc15;
+  --atelier-blue: #3b82f6;
 
-  --sidebar: #000000;
-  --sidebar-foreground: oklch(0.94 0.01 240);
-  --sidebar-primary: oklch(0.68 0.19 250);
-  --sidebar-primary-foreground: #000000;
-  --sidebar-accent: oklch(0.18 0.02 255);
-  --sidebar-accent-foreground: oklch(0.96 0.01 240);
-  --sidebar-border: oklch(0.22 0.02 260);
-  --sidebar-ring: oklch(0.68 0.19 250);
+  --sidebar: #1a1a1d;
+  --sidebar-foreground: #f3f2ee;
+  --sidebar-primary: #3b82f6;
+  --sidebar-primary-foreground: #0b0b0d;
+  --sidebar-accent: #27272c;
+  --sidebar-accent-foreground: #f3f2ee;
+  --sidebar-border: #2d2d32;
+  --sidebar-ring: #3b82f6;
 }
 
 @layer base {
@@ -226,199 +193,73 @@
 
   h1,
   h2,
-  h3,
-  h4 {
+  .font-heading {
+    font-family: var(--font-serif);
     letter-spacing: -0.02em;
+  }
+
+  h3,
+  h4,
+  .font-subhead {
+    font-family: var(--font-sans);
+    letter-spacing: -0.01em;
   }
 }
 
-/* =========================================================================
-   GRIDSCAPE MATHEMATICAL GRID & ARCHITECTURAL PATTERNS
-   ========================================================================= */
-
-/* High-density vector coordinate grid */
-.gridscape-bg {
-  background-image:
-    linear-gradient(to right, var(--gridline) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--gridline) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-position: center top;
+.font-body {
+  font-family: var(--font-sans);
 }
 
-.gridscape-bg-dense {
-  background-image:
-    linear-gradient(to right, var(--gridline) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--gridline) 1px, transparent 1px);
-  background-size: 16px 16px;
-  background-position: center top;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Radial Vignette Fade Mask for Grids */
-.gridscape-mask {
-  mask-image: radial-gradient(circle at 50% 25%, black 40%, transparent 85%);
-  -webkit-mask-image: radial-gradient(circle at 50% 25%, black 40%, transparent 85%);
-}
-
-.gridscape-mask-subtle {
-  mask-image: radial-gradient(circle at 50% 50%, black 55%, transparent 95%);
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, black 55%, transparent 95%);
-}
-
-/* Blueprint dot matrix */
-.gridscape-dots {
-  background-image: radial-gradient(var(--gridline) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-/* Precision Corner Brackets for Gridscape Cards */
-.gridscape-bracket {
-  position: relative;
-}
-
-.gridscape-bracket::before,
-.gridscape-bracket::after {
-  content: "";
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  pointer-events: none;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  z-index: 10;
-}
-
-.gridscape-bracket::before {
-  top: -1px;
-  left: -1px;
-  border-top: 2px solid var(--primary);
-  border-left: 2px solid var(--primary);
-}
-
-.gridscape-bracket::after {
-  bottom: -1px;
-  right: -1px;
-  border-bottom: 2px solid var(--primary);
-  border-right: 2px solid var(--primary);
-}
-
-/* Monospace Coordinate / Status Badge */
-.gridscape-coord {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  font-feature-settings: "tnum" 1;
-}
-
-/* =========================================================================
-   LOSSLESS KINETIC MOTION & 60/120FPS GPU ACCELERATION
-   ========================================================================= */
-
-/* Default lossless spring curve: zero jitter, ultra-responsive settling */
-:root {
-  --ease-lossless: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-snappy: cubic-bezier(0.2, 0.9, 0.1, 1);
-}
-
-/* Hardware-accelerated layer promotion */
-.lossless-transform {
-  will-change: transform, opacity;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  perspective: 1000px;
-}
-
-/* Lossless interactive Card Hover Effect */
+/* Gentle Atelier card hover motion */
 .lossless-card {
   will-change: transform, box-shadow, border-color;
   transform: translate3d(0, 0, 0);
   transition:
-    transform 0.28s var(--ease-lossless),
-    box-shadow 0.28s var(--ease-lossless),
-    border-color 0.28s var(--ease-lossless),
-    background-color 0.28s var(--ease-lossless);
+    transform 0.2s var(--ease-lossless),
+    box-shadow 0.2s var(--ease-lossless),
+    border-color 0.2s var(--ease-lossless),
+    background-color 0.2s var(--ease-lossless);
   backface-visibility: hidden;
 }
 
 .lossless-card:hover {
-  transform: translate3d(0, -3px, 0);
+  transform: translate3d(0, -1px, 0);
   box-shadow:
-    0 1px 2px oklch(0.15 0.04 260 / 0.04),
-    0 12px 28px -8px oklch(0.38 0.16 260 / 0.16);
-  border-color: color-mix(in oklch, var(--primary) 40%, var(--border));
+    0 2px 6px rgba(20, 20, 22, 0.04),
+    0 8px 20px -10px rgba(37, 99, 235, 0.14);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+
+.dark .lossless-card:hover {
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.35),
+    0 8px 20px -10px rgba(59, 130, 246, 0.16);
 }
 
 .lossless-card:active {
-  transform: translate3d(0, -1px, 0) scale(0.995);
+  transform: translate3d(0, 0, 0) scale(0.996);
   transition: transform 0.1s var(--ease-snappy);
 }
 
-/* Lossless Button Press & Focus */
 .lossless-press {
-  will-change: transform;
-  transform: translate3d(0, 0, 0);
   transition:
     transform 0.18s var(--ease-lossless),
-    box-shadow 0.18s var(--ease-lossless),
-    background-color 0.18s var(--ease-lossless);
-}
-
-.lossless-press:hover {
-  transform: translate3d(0, -1px, 0);
+    background-color 0.18s var(--ease-lossless),
+    border-color 0.18s var(--ease-lossless);
 }
 
 .lossless-press:active {
-  transform: translate3d(0, 0, 0) scale(0.975);
+  transform: scale(0.98);
 }
 
-/* Glassmorphism Frosted Panel */
-.gridscape-glass {
-  background: var(--card);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid var(--border);
-}
-
-/* Subtle Kinetic Scanline Sweep */
-@keyframes gridscape-scanline {
-  0% {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-  50% {
-    opacity: 0.6;
-  }
-  100% {
-    transform: translateY(1000%);
-    opacity: 0;
-  }
-}
-
-.animate-scanline {
-  animation: gridscape-scanline 8s linear infinite;
-}
-
-/* Luminous Ambient Pulse */
-@keyframes lossless-glow-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 0.75;
-  }
-}
-
-.animate-glow-pulse {
-  animation: lossless-glow-pulse 6s ease-in-out infinite;
-  will-change: opacity;
-}
-
-/* Smooth Entrance Reveal */
 @keyframes lossless-reveal {
   0% {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    transform: translate3d(0, 8px, 0);
   }
   100% {
     opacity: 1;
@@ -427,7 +268,7 @@
 }
 
 .animate-lossless-reveal {
-  animation: lossless-reveal 0.45s var(--ease-lossless) both;
+  animation: lossless-reveal 0.38s var(--ease-lossless) both;
 }
 
 @utility rule-heading {
@@ -438,7 +279,7 @@
 @utility eyebrow {
   font-family: var(--font-mono);
   font-size: 0.6875rem;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-muted-foreground);
 }
@@ -446,7 +287,7 @@
 /* Rendered DOCX content */
 .docx-prose {
   font-family: var(--font-sans);
-  line-height: 1.7;
+  line-height: 1.72;
   color: var(--color-foreground);
 }
 .docx-prose h1,
@@ -492,421 +333,17 @@
   padding: 0.5rem 0.65rem;
 }
 
-/* =========================================================================
-   OMNI STUDIO EFFECTS & ARCHITECTURAL MATRIX STYLES
-   ========================================================================= */
-
-/* Omni Studio Segmented Pill Navigation Bar */
-.omni-segmented-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.35rem;
-  border-radius: 1.25rem;
-  background: var(--card);
-  border: 1px solid var(--border);
-  box-shadow: 0 4px 20px -2px oklch(0.1 0.03 260 / 0.06);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+/* Accessibility pass: High-contrast focus rings */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
-.omni-nav-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.6rem 1.25rem;
-  border-radius: 0.95rem;
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--muted-foreground);
-  transition: all 0.25s var(--ease-lossless);
-  cursor: pointer;
-  user-select: none;
-  white-space: nowrap;
-}
-
-.omni-nav-pill:hover {
-  color: var(--foreground);
-  background: color-mix(in oklch, var(--muted) 40%, transparent);
-}
-
-.omni-nav-pill.active {
-  color: var(--primary);
-  background: var(--background);
-  box-shadow:
-    0 1px 3px oklch(0.15 0.04 260 / 0.08),
-    0 4px 12px -2px oklch(0.38 0.16 260 / 0.12);
-  border: 1px solid color-mix(in oklch, var(--primary) 25%, var(--border));
-}
-
-/* Omni Card Architecture */
-.omni-card {
-  position: relative;
-  border-radius: 1.15rem;
-  border: 1.5px solid var(--border);
-  background: var(--card);
-  padding: 1.35rem 1.4rem;
-  transition: all 0.28s var(--ease-lossless);
-  will-change: transform, box-shadow, border-color;
-  cursor: pointer;
-  overflow: hidden;
-}
-
-.omni-card:hover {
-  transform: translate3d(0, -2px, 0);
-  border-color: color-mix(in oklch, var(--primary) 50%, var(--border));
-  box-shadow:
-    0 2px 4px oklch(0.15 0.04 260 / 0.04),
-    0 12px 28px -6px oklch(0.38 0.16 260 / 0.14);
-}
-
-.omni-card.is-active {
-  border-color: var(--primary);
-  box-shadow:
-    0 0 0 1px var(--primary),
-    0 8px 24px -4px oklch(0.38 0.16 260 / 0.18);
-  background: color-mix(in oklch, var(--card) 96%, var(--primary));
-}
-
-/* Omni Radar Telemetry Dot */
-.omni-telemetry-dot {
-  position: relative;
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 9999px;
-  background-color: #10b981;
-}
-
-.omni-telemetry-dot::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: 9999px;
-  border: 1.5px solid #10b981;
-  opacity: 0.75;
-  animation: omni-radar-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
-@keyframes omni-radar-ping {
-  0% {
-    transform: scale(0.8);
-    opacity: 0.9;
-  }
-  75%,
-  100% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-}
-
-/* Omni Interactive Matrix Terminal Backdrop */
-.omni-matrix-panel {
-  position: relative;
-  border-radius: 1.25rem;
-  border: 1px solid var(--border);
-  background: color-mix(in oklch, var(--card) 92%, var(--background));
-  overflow: hidden;
-  box-shadow: var(--shadow-gridscape);
-}
-
-.omni-matrix-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.85rem 1.25rem;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in oklch, var(--muted) 30%, transparent);
-}
-
-/* Omni Studio Ambient Laser Beams */
-.omni-laser-glow {
-  background: radial-gradient(
-    circle at 50% 0%,
-    oklch(0.48 0.18 255 / 0.18) 0%,
-    oklch(0.38 0.16 260 / 0.05) 50%,
-    transparent 80%
-  );
-}
-
-.dark .omni-laser-glow {
-  background: radial-gradient(
-    circle at 50% 0%,
-    oklch(0.68 0.19 250 / 0.22) 0%,
-    oklch(0.58 0.16 250 / 0.08) 50%,
-    transparent 80%
-  );
-}
-
-/* Omni Kinetic Scan Beam */
-.omni-scan-line {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    oklch(0.68 0.19 250 / 0.8) 50%,
-    transparent 100%
-  );
-  animation: omni-scan-movement 4s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-
-@keyframes omni-scan-movement {
-  0% {
-    top: 0%;
-    opacity: 0.3;
-  }
-  50% {
-    opacity: 0.9;
-  }
-  100% {
-    top: 98%;
-    opacity: 0.3;
-  }
-}
-
-/*
- * Typography Rules:
- * Headers: "Bitcount Ink" (with pixel/matrix fallback)
- * Sub-heads: "Isometra"
- * Body/Rest: "SF Pro"
- */
-h1,
-h2,
-.font-heading {
-  font-family: var(--font-heading), "Bitcount Ink", "Silkscreen", "Space Grotesk", monospace;
-  letter-spacing: -0.02em;
-}
-
-h3,
-h4,
-.font-subhead {
-  font-family: var(--font-subhead), "Isometra", "Space Grotesk", "Plus Jakarta Sans", sans-serif;
-  letter-spacing: -0.01em;
-}
-
-body,
-html,
-input,
-button,
-textarea,
-select,
-.font-body {
-  font-family:
-    var(--font-body),
-    -apple-system,
-    BlinkMacSystemFont,
-    "SF Pro Display",
-    "SF Pro Text",
-    "SF Pro",
-    system-ui,
-    sans-serif;
-}
-
-/*
- * Device-Specific Aesthetic Themes
- */
-[data-device-theme="apple-glass"] {
-  --radius: 1rem;
-}
-
-[data-device-theme="apple-glass"] .bg-card {
-  backdrop-filter: blur(20px) saturate(180%);
-  border-color: rgba(0, 0, 0, 0.08);
-}
-
-.dark[data-device-theme="apple-glass"] .bg-card,
-[data-device-theme="apple-glass"].dark .bg-card {
-  backdrop-filter: blur(24px) saturate(190%);
-  border-color: rgba(255, 255, 255, 0.12);
-}
-
-[data-device-theme="macos-titanium"] {
-  --radius: 0.5rem;
-}
-
-[data-device-theme="macos-titanium"] .bg-card {
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.05),
-    0 12px 24px -10px rgba(0, 0, 0, 0.1);
-  border-width: 1px;
-}
-
-/*
- * Creme Colour Family Theme: Warm Linen, Tactile Parchment & Espresso Ink
- */
-[data-device-theme="creme-editorial"] {
-  --radius: 0.75rem;
-  --background: #fbf7ee !important;
-  --foreground: #2d241e;
-  --card: #f5eedf;
-  --card-foreground: #2d241e;
-  --popover: #f5eedf;
-  --popover-foreground: #2d241e;
-  --border: #dfd4c0;
-  --input: #dfd4c0;
-  --primary: #945d37;
-  --primary-foreground: #fbf7ee;
-  --secondary: #eee5d4;
-  --secondary-foreground: #2d241e;
-  --muted: #ede4d3;
-  --muted-foreground: #7a6e60;
-  --accent: #e5dac6;
-  --accent-foreground: #2d241e;
-  --ring: #945d37;
-  --gridline: rgba(148, 93, 55, 0.05);
-  --gridcross: rgba(148, 93, 55, 0.22);
-}
-
-[data-device-theme="creme-editorial"],
-[data-device-theme="creme-editorial"] body {
-  background-color: #fbf7ee !important;
-}
-
-[data-device-theme="creme-editorial"] .bg-card {
-  box-shadow:
-    0 1px 4px rgba(45, 36, 30, 0.04),
-    0 8px 24px -10px rgba(45, 36, 30, 0.08);
-  border-color: #dfd4c0;
-  background-color: #f5eedf;
-}
-
-[data-device-theme="creme-editorial"] header {
-  background-color: rgba(251, 247, 238, 0.9) !important;
-  border-color: #dfd4c0 !important;
-}
-
-[data-device-theme="android-material"] {
-  --radius: 1.25rem;
-}
-
-[data-device-theme="cyberdeck-oled"] {
-  --background: #000000 !important;
-  --card: #04080a;
-  --foreground: #e2fbf2;
-  --border: #00ff9d33;
-  --primary: #00ff9d;
-  --primary-foreground: #000000;
-  --muted: #081116;
-  --muted-foreground: #5a8a79;
-}
-
-[data-device-theme="cyberdeck-oled"] .gridscape-bg {
-  opacity: 0.85;
-  background-image:
-    linear-gradient(to right, rgba(0, 255, 157, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 255, 157, 0.08) 1px, transparent 1px);
-}
-
-[data-device-theme="gameboy-retro"] {
-  --background: #9bbc0f;
-  --foreground: #0f380f;
-  --card: #8bac0f;
-  --card-foreground: #0f380f;
-  --border: #306230;
-  --primary: #0f380f;
-  --primary-foreground: #9bbc0f;
-  --muted: #8bac0f;
-  --muted-foreground: #306230;
-}
-
-/* Enforce pure pitch black background in every dark theme */
-.dark,
-.dark body,
-body.dark,
-html.dark,
-.dark[data-device-theme],
-[data-device-theme].dark {
-  --background: #000000 !important;
-  background-color: #000000 !important;
-}
-
-.dark .bg-background,
-.dark header,
-.dark footer {
-  background-color: #000000 !important;
-}
-
-/* Highlighted Crosses & Close Action Buttons */
-.highlighted-cross {
-  border: 2px solid rgba(244, 63, 94, 0.45) !important;
-  background-color: rgba(244, 63, 94, 0.12) !important;
-  color: rgb(244, 63, 94) !important;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
-
-.highlighted-cross:hover {
-  background-color: rgb(244, 63, 94) !important;
-  color: #ffffff !important;
-  border-color: rgb(225, 29, 72) !important;
-  transform: scale(1.12) !important;
-}
-
-/*
- * Gen-Z Vinyl Sticker Engine
- */
-.sticker-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.15rem 0.55rem;
-  font-size: 0.6875rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-radius: 0.375rem;
-  border: 1.5px solid #000000;
-  box-shadow: 2px 2px 0px rgba(0, 0, 0, 1);
-  transition:
-    transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.15s ease;
-  user-select: none;
-}
-
-.sticker-badge:hover {
-  transform: scale(1.06) rotate(0deg) !important;
-  box-shadow: 3px 3px 0px rgba(0, 0, 0, 1);
-}
-
-.dark .sticker-badge {
-  border-color: #ffffff;
-  box-shadow: 2px 2px 0px rgba(255, 255, 255, 0.85);
-}
-
-.sticker-emerald {
-  background-color: #10b981;
-  color: #000000;
-}
-
-.sticker-pink {
-  background-color: #f43f5e;
-  color: #ffffff;
-}
-
-.sticker-yellow {
-  background-color: #facc15;
-  color: #000000;
-}
-
-.sticker-cyan {
-  background-color: #06b6d4;
-  color: #000000;
-}
-
-.sticker-purple {
-  background-color: #a855f7;
-  color: #ffffff;
-}
-
-.sticker-holo {
-  background: linear-gradient(135deg, #ff80bf 0%, #9580ff 50%, #80ffea 100%);
-  color: #000000;
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }

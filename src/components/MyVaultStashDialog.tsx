@@ -338,26 +338,52 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
         </div>
 
         {/* Cloud Sync & User Profile Lore */}
-        <div className="rounded-xl border border-border/70 bg-card p-3.5 space-y-2 text-xs">
-          <div className="flex items-center justify-between">
+        <div className="rounded-xl border border-border/70 bg-card p-3.5 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="font-bold text-foreground flex items-center gap-1.5">
               <Cloud className="h-4 w-4 text-primary" />
               <span>Drive & Cloud Synchronization</span>
             </span>
-            {drive.isConnected ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-[10px] border border-emerald-500/20">
-                <Check className="h-3 w-3" /> Synced to Drive
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium text-[10px] border border-border">
-                Local-First Mode
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {drive.isConnected ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-[10px] border border-emerald-500/20">
+                  <Check className="h-3 w-3" /> Synced to Drive
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium text-[10px] border border-border">
+                  Local-First Mode
+                </span>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={drive.isLoading}
+                onClick={() => {
+                  void drive
+                    .connect(email || undefined)
+                    .then(() => toast.success("Google Drive connected!"))
+                    .catch((err) =>
+                      toast.error(
+                        err instanceof Error ? err.message : "Could not connect Google Drive",
+                      ),
+                    );
+                }}
+                className="h-6 px-2 text-[10px] font-semibold"
+              >
+                {drive.isConnected ? "Reconnect" : "Connect Drive"}
+              </Button>
+            </div>
           </div>
           <p className="text-[11px] text-muted-foreground">
             Identity: <strong className="text-foreground">{displayName}</strong> (
             {email || "Local Anonymous"})
           </p>
+          {drive.quotaWarning && (
+            <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+              {drive.quotaWarning}
+            </p>
+          )}
         </div>
 
         {/* Action Panel: Portability & Receipts */}
@@ -419,9 +445,9 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
                 type="button"
                 variant="outline"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full h-auto py-2.5 px-3 flex items-start gap-2.5 justify-start text-left border-border/80 hover:border-blue-500/50 hover:bg-blue-500/5 transition-all group"
+                className="w-full h-auto py-2.5 px-3 flex items-start gap-2.5 justify-start text-left border-border/80 hover:border-primary/50 hover:bg-primary/5 transition-all group"
               >
-                <div className="h-8 w-8 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
+                <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
                   <Upload className="h-4 w-4" />
                 </div>
                 <div className="flex flex-col min-w-0">

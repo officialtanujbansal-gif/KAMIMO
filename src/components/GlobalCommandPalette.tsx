@@ -11,11 +11,8 @@ import {
 } from "@/components/ui/command";
 import { useSubjects, useAllMaterials } from "@/lib/atheneum";
 import { openAiAssistant } from "@/lib/aiAssistantEvents";
-import { openStudyScratchpad } from "@/lib/scratchpadEvents";
-import { openOmniStudioMatrix } from "@/lib/omniStudioEvents";
 import { openVaultStash } from "@/lib/vaultStashEvents";
-import { openDeviceThemeSelector } from "@/lib/deviceTheme";
-import { openMusicPlayer } from "@/lib/musicPlayerEvents";
+import { useDeviceTheme } from "@/lib/deviceTheme";
 import { inferSubjectCategory } from "@/lib/subjectCategories";
 import { AthenAiLogo } from "@/components/AtheneumLogo";
 import {
@@ -23,19 +20,13 @@ import {
   FileText,
   Play,
   ListVideo,
-  Sparkles,
-  Plus,
   Upload,
-  Compass,
   Share2,
-  Clock,
   Search,
-  FileEdit,
-  Layers,
-  Laptop,
+  Sun,
+  Moon,
   HardDrive,
   HelpCircle,
-  Headphones,
 } from "lucide-react";
 
 export function GlobalCommandPalette() {
@@ -43,6 +34,7 @@ export function GlobalCommandPalette() {
   const navigate = useNavigate();
   const subjects = useSubjects();
   const materials = useAllMaterials();
+  const { isDark, toggleDarkMode } = useDeviceTheme();
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -110,7 +102,35 @@ export function GlobalCommandPalette() {
           </CommandEmpty>
 
           {/* Quick AI & Actions */}
-          <CommandGroup heading="⚡ AthenAI & Core Actions">
+          <CommandGroup heading="Atelier Workspace">
+            <CommandItem
+              onSelect={() =>
+                handleSelect(() => {
+                  navigate({
+                    to: "/viewer",
+                    search: {
+                      path: undefined,
+                      url: undefined,
+                      name: undefined,
+                      subjectId: undefined,
+                      token: undefined,
+                    },
+                  });
+                })
+              }
+              className="cursor-pointer gap-2"
+            >
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <FileText className="h-3.5 w-3.5" />
+              </div>
+              <div className="flex flex-col">
+                <span className="font-medium text-sm">Open Atelier PDF Reader</span>
+                <span className="text-[10px] text-muted-foreground">
+                  Open any PDF from your PC with marginalia &amp; page resume
+                </span>
+              </div>
+            </CommandItem>
+
             <CommandItem
               onSelect={() =>
                 handleSelect(() => {
@@ -133,61 +153,18 @@ export function GlobalCommandPalette() {
             <CommandItem
               onSelect={() =>
                 handleSelect(() => {
-                  openOmniStudioMatrix();
-                })
-              }
-              className="cursor-pointer gap-2"
-            >
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-500/10 text-sky-600">
-                <Layers className="h-3.5 w-3.5" />
-              </div>
-              <div className="flex flex-col">
-                <span className="font-medium text-sm">Omni Studio Architectural Matrix</span>
-                <span className="text-[10px] text-muted-foreground">
-                  Explore App Goals, Core Features, and 4-Step Process
-                </span>
-              </div>
-            </CommandItem>
-
-            <CommandItem
-              onSelect={() =>
-                handleSelect(() => {
-                  openStudyScratchpad();
-                })
-              }
-              className="cursor-pointer gap-2"
-            >
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/10 text-amber-500">
-                <FileEdit className="h-3.5 w-3.5" />
-              </div>
-              <div className="flex flex-col">
-                <span className="font-medium text-sm">Open Study Scratchpad</span>
-                <span className="text-[10px] text-muted-foreground">
-                  Markdown marginalia, video timestamp notes, & auto-sync
-                </span>
-              </div>
-            </CommandItem>
-
-            <CommandItem
-              onSelect={() =>
-                handleSelect(() => {
                   openVaultStash();
                 })
               }
               className="cursor-pointer gap-2"
             >
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600">
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                 <HardDrive className="h-3.5 w-3.5" />
               </div>
               <div className="flex flex-col">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-medium text-sm">My Vault Stash & Data Locker</span>
-                  <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold">
-                    YOUR DATA
-                  </span>
-                </div>
+                <span className="font-medium text-sm">PC Vault &amp; Data Backup</span>
                 <span className="text-[10px] text-muted-foreground">
-                  Export JSON stash, print lore receipt, or purge offline blobs
+                  Export JSON vault backup or manage local PC storage
                 </span>
               </div>
             </CommandItem>
@@ -195,23 +172,20 @@ export function GlobalCommandPalette() {
             <CommandItem
               onSelect={() =>
                 handleSelect(() => {
-                  openDeviceThemeSelector();
+                  toggleDarkMode();
                 })
               }
               className="cursor-pointer gap-2"
             >
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-500/10 text-sky-600">
-                <Laptop className="h-3.5 w-3.5" />
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
+                {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
               </div>
               <div className="flex flex-col">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-medium text-sm">Device Specific Themes</span>
-                  <span className="text-[9px] px-1 py-0.2 rounded bg-sky-500/20 text-sky-700 dark:text-sky-300 font-bold">
-                    AESTHETICS
-                  </span>
-                </div>
+                <span className="font-medium text-sm">
+                  Switch to {isDark ? "Atelier Paper (Light)" : "Atelier Charcoal (Dark)"}
+                </span>
                 <span className="text-[10px] text-muted-foreground">
-                  Creme Colour Family, Pitch Black OLED, Apple Glass, or Retro GameBoy
+                  Toggle unified Atelier editorial &amp; PDF reading surface
                 </span>
               </div>
             </CommandItem>
@@ -224,42 +198,13 @@ export function GlobalCommandPalette() {
               }
               className="cursor-pointer gap-2"
             >
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/10 text-amber-600">
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                 <HelpCircle className="h-3.5 w-3.5" />
               </div>
               <div className="flex flex-col">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-medium text-sm">Core Work &amp; How To Use Guide</span>
-                  <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
-                    PLAYBOOK
-                  </span>
-                </div>
+                <span className="font-medium text-sm">How To Use Atheneum</span>
                 <span className="text-[10px] text-muted-foreground">
-                  Complete 7-step guide to playlists, documents, live timestamps &amp; AI
-                </span>
-              </div>
-            </CommandItem>
-
-            <CommandItem
-              onSelect={() =>
-                handleSelect(() => {
-                  openMusicPlayer();
-                })
-              }
-              className="cursor-pointer gap-2"
-            >
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-teal-500/10 text-teal-600">
-                <Headphones className="h-3.5 w-3.5" />
-              </div>
-              <div className="flex flex-col">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-medium text-sm">Study Beats &amp; Nature Sounds</span>
-                  <span className="text-[9px] px-1 py-0.2 rounded bg-teal-500/20 text-teal-700 dark:text-teal-300 font-bold">
-                    AUDIO
-                  </span>
-                </div>
-                <span className="text-[10px] text-muted-foreground">
-                  Procedural rain, waves, cafe &amp; streaming Spotify, YT Music, Apple, Amazon
+                  Complete study guide to playlists, documents, timestamps &amp; AI
                 </span>
               </div>
             </CommandItem>
@@ -272,13 +217,13 @@ export function GlobalCommandPalette() {
               }
               className="cursor-pointer gap-2"
             >
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/10 text-amber-600">
+              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                 <Share2 className="h-3.5 w-3.5" />
               </div>
               <div className="flex flex-col">
-                <span className="font-medium text-sm">Shared Lore & Library</span>
+                <span className="font-medium text-sm">Shared Library</span>
                 <span className="text-[10px] text-muted-foreground">
-                  Explore collaborative & community curricula
+                  Browse collaborative &amp; shared curricula
                 </span>
               </div>
             </CommandItem>
@@ -295,9 +240,9 @@ export function GlobalCommandPalette() {
                 <Upload className="h-3.5 w-3.5" />
               </div>
               <div className="flex flex-col">
-                <span className="font-medium text-sm">Drop Study Files (Upload)</span>
+                <span className="font-medium text-sm">Import Files to PC Vault</span>
                 <span className="text-[10px] text-muted-foreground">
-                  Add PDF, Word, PowerPoint, or text notes to your vault
+                  Add PDF, Word, PowerPoint, or text notes to your PC vault
                 </span>
               </div>
             </CommandItem>
@@ -305,9 +250,9 @@ export function GlobalCommandPalette() {
 
           <CommandSeparator />
 
-          {/* Subjects Matrix */}
+          {/* Subjects */}
           {subjectList.length > 0 && (
-            <CommandGroup heading="📚 Subject Matrices">
+            <CommandGroup heading="Subjects">
               {subjectList.map((subject) => {
                 const category = inferSubjectCategory(subject.name, subject.description);
                 const CategoryIcon = category.Icon;
@@ -346,9 +291,8 @@ export function GlobalCommandPalette() {
 
           <CommandSeparator />
 
-          {/* Video Lectures & Playlists */}
           {videoList.length > 0 && (
-            <CommandGroup heading="🎥 Video Lectures & Playlists">
+            <CommandGroup heading="Video Lectures & Playlists">
               {videoList.map((video) => (
                 <CommandItem
                   key={video.id}
@@ -382,9 +326,8 @@ export function GlobalCommandPalette() {
 
           <CommandSeparator />
 
-          {/* Study Documents */}
           {docList.length > 0 && (
-            <CommandGroup heading="📄 Study Documents & Readings">
+            <CommandGroup heading="Documents & PDFs">
               {docList.map((doc) => (
                 <CommandItem
                   key={doc.id}
@@ -393,7 +336,7 @@ export function GlobalCommandPalette() {
                       navigate({
                         to: "/viewer",
                         search: {
-                          file: doc.url,
+                          url: doc.url,
                           name: doc.title,
                           subjectId: doc.subject_id,
                         },
@@ -411,6 +354,46 @@ export function GlobalCommandPalette() {
                   </div>
                 </CommandItem>
               ))}
+            </CommandGroup>
+          )}
+
+          <CommandSeparator />
+
+          {materialList.filter((m) => Boolean(m.notes && m.notes.trim().length > 0)).length > 0 && (
+            <CommandGroup heading="Notes & Marginalia">
+              {materialList
+                .filter((m) => Boolean(m.notes && m.notes.trim().length > 0))
+                .map((mat) => {
+                  const preview = mat.notes
+                    .replace(/^[#\s\-*]+/gm, "")
+                    .replace(/\n+/g, " ")
+                    .slice(0, 90);
+                  return (
+                    <CommandItem
+                      key={`note-${mat.id}`}
+                      value={`${mat.title} ${mat.notes}`}
+                      onSelect={() =>
+                        handleSelect(() => {
+                          navigate({
+                            to: "/subjects/$subjectId",
+                            params: { subjectId: mat.subject_id },
+                          });
+                        })
+                      }
+                      className="cursor-pointer gap-2"
+                    >
+                      <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 shrink-0">
+                        <FileEdit className="h-3.5 w-3.5" />
+                      </div>
+                      <div className="flex flex-col min-w-0 flex-1">
+                        <span className="font-medium text-sm truncate">Notes on: {mat.title}</span>
+                        <span className="text-[10px] text-muted-foreground line-clamp-1 italic">
+                          "{preview}…"
+                        </span>
+                      </div>
+                    </CommandItem>
+                  );
+                })}
             </CommandGroup>
           )}
         </CommandList>

@@ -107,7 +107,7 @@ export type YouTubeMetadata = {
 
 /**
  * Auto-detects and fetches YouTube title and metadata for any video or playlist URL.
- * Uses oEmbed client-side or fallback to YouTube thumbnail.
+ * Uses the server endpoint for playlists (returning real video thumbnails and titles) and oEmbed fallback.
  */
 export async function fetchYouTubeMetadata(rawUrl: string): Promise<YouTubeMetadata | null> {
   const parsed = parseYouTubeUrl(rawUrl);
@@ -116,10 +116,35 @@ export async function fetchYouTubeMetadata(rawUrl: string): Promise<YouTubeMetad
   const isPlaylist = parsed.kind === "playlist" || (Boolean(parsed.playlistId) && !parsed.videoId);
   const targetId = isPlaylist ? (parsed.playlistId as string) : (parsed.videoId as string);
 
+  if (isPlaylist) {
+    try {
+      const apiRes = await fetch(
+        `/api/youtube/playlist?list=${encodeURIComponent(targetId)}&all=0`,
+      );
+      if (apiRes.ok) {
+        const json = (await apiRes.json()) as {
+          playlist?: { title?: string; channelTitle?: string; thumbnail?: string } | null;
+          items?: Array<{ thumbnail?: string; channelTitle?: string }>;
+        };
+        if (json.playlist?.title || json.items?.[0]) {
+          return {
+            kind: "playlist",
+            id: targetId,
+            title: json.playlist?.title || "YouTube Playlist",
+            channelTitle: json.playlist?.channelTitle || json.items?.[0]?.channelTitle || undefined,
+            thumbnail: json.playlist?.thumbnail || json.items?.[0]?.thumbnail || "",
+          };
+        }
+      }
+    } catch {
+      // fall through to oEmbed
+    }
+  }
+
   try {
     const oembedUrl = isPlaylist
-      ? `https://www.youtube.com/oembed?url=https://www.youtube.com/playlist?list=${targetId}&format=json`
-      : `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${targetId}&format=json`;
+      ? `https://www.youtube.com/oembed?url=https://www.youtube.com/playlist?list=${encodeURIComponent(targetId)}&format=json`
+      : `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${encodeURIComponent(targetId)}&format=json`;
 
     const res = await fetch(oembedUrl);
     if (res.ok) {
@@ -136,9 +161,7 @@ export async function fetchYouTubeMetadata(rawUrl: string): Promise<YouTubeMetad
         channelTitle: data.author_name || undefined,
         thumbnail:
           data.thumbnail_url ||
-          (isPlaylist
-            ? `https://i.ytimg.com/vi/playlist_${targetId}/hqdefault.jpg`
-            : `https://i.ytimg.com/vi/${targetId}/hqdefault.jpg`),
+          (isPlaylist ? "" : `https://i.ytimg.com/vi/${targetId}/hqdefault.jpg`),
       };
     }
   } catch {
@@ -149,9 +172,7 @@ export async function fetchYouTubeMetadata(rawUrl: string): Promise<YouTubeMetad
     kind: isPlaylist ? "playlist" : "video",
     id: targetId,
     title: isPlaylist ? "YouTube Playlist" : "YouTube Video",
-    thumbnail: isPlaylist
-      ? `https://i.ytimg.com/vi/playlist_${targetId}/hqdefault.jpg`
-      : `https://i.ytimg.com/vi/${targetId}/hqdefault.jpg`,
+    thumbnail: isPlaylist ? "" : `https://i.ytimg.com/vi/${targetId}/hqdefault.jpg`,
   };
 }
 

@@ -1,15 +1,18 @@
 /**
  * Ambient Soundscapes Engine using Web Audio API.
- * Synthesizes pure procedural nature sounds (Rain, Waves, Cafe, Binaural Drone, Brown Noise, Vinyl)
+ * Synthesizes pure procedural nature sounds (Rain, Library, White Noise, Waves, Cafe, Binaural Drone, Brown Noise, Vinyl)
  * completely in-browser with zero external audio assets, zero latency, and zero broken links.
+ * Also supports custom user-supplied royalty-free audio files with continuous looping and master volume control.
  */
 
 class SoundscapeEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private soundNodes: Map<string, { gain: GainNode; stop: () => void }> = new Map();
+  private customAudioEl: HTMLAudioElement | null = null;
   private isMuted: boolean = false;
   private masterVolume: number = 0.6;
+  private activePreset: "rain" | "library" | "white_noise" | null = null;
 
   private initContext(): AudioContext {
     if (!this.ctx) {
@@ -38,6 +41,9 @@ class SoundscapeEngine {
         this.ctx.currentTime,
       );
     }
+    if (this.customAudioEl) {
+      this.customAudioEl.volume = this.isMuted ? 0 : this.masterVolume;
+    }
   }
 
   public setMuted(muted: boolean) {
@@ -47,6 +53,9 @@ class SoundscapeEngine {
         this.isMuted ? 0 : this.masterVolume,
         this.ctx.currentTime,
       );
+    }
+    if (this.customAudioEl) {
+      this.customAudioEl.muted = muted;
     }
   }
 
@@ -62,7 +71,11 @@ class SoundscapeEngine {
   }
 
   public anyPlaying(): boolean {
-    return this.soundNodes.size > 0;
+    return this.soundNodes.size > 0 || Boolean(this.customAudioEl && !this.customAudioEl.paused);
+  }
+
+  public getActivePreset(): "rain" | "library" | "white_noise" | null {
+    return this.activePreset;
   }
 
   public stopSound(id: string) {
@@ -71,15 +84,23 @@ class SoundscapeEngine {
       node.stop();
       this.soundNodes.delete(id);
     }
+    if (this.activePreset === id) {
+      this.activePreset = null;
+    }
   }
 
   public stopAll() {
     this.soundNodes.forEach((node) => node.stop());
     this.soundNodes.clear();
+    this.stopCustomAudio();
+    this.activePreset = null;
   }
 
   // --- Soundscape Generators ---
 
+  /**
+   * 1. Rain Focus Sound (Soft low-pass pink noise with organic drops)
+   */
   public toggleRain(volume = 0.5): boolean {
     if (this.soundNodes.has("rain")) {
       this.stopSound("rain");
@@ -138,9 +159,171 @@ class SoundscapeEngine {
         }
       },
     });
+    this.activePreset = "rain";
     return true;
   }
 
+  /**
+   * 2. Academic Library Focus Sound (Gentle ambient acoustic hush, subtle wooden warmth, soft page turns)
+   */
+  public toggleLibrary(volume = 0.5): boolean {
+    if (this.soundNodes.has("library")) {
+      this.stopSound("library");
+      return false;
+    }
+
+    const ctx = this.initContext();
+    const bufferSize = ctx.sampleRate * 2;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    // Warm filtered brown noise for quiet room presence
+    let lastOut = 0.0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      // Occasional faint page turn flutter
+      const rustle = Math.random() < 0.001 ? (Math.random() * 2 - 1) * 0.3 : 0;
+      data[i] = (lastOut + 0.012 * white) / 1.012 + rustle;
+      lastOut = data[i];
+      data[i] *= 1.8;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(320, ctx.currentTime);
+    filter.Q.setValueAtTime(0.7, ctx.currentTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume * 0.65, ctx.currentTime);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain!);
+    noise.start();
+
+    this.soundNodes.set("library", {
+      gain,
+      stop: () => {
+        try {
+          noise.stop();
+          noise.disconnect();
+        } catch {
+          // ignore
+        }
+      },
+    });
+    this.activePreset = "library";
+    return true;
+  }
+
+  /**
+   * 3. White Noise Focus Sound (Pure full-spectrum gentle static for concentration)
+   */
+  public toggleWhiteNoise(volume = 0.5): boolean {
+    if (this.soundNodes.has("white_noise")) {
+      this.stopSound("white_noise");
+      return false;
+    }
+
+    const ctx = this.initContext();
+    const bufferSize = ctx.sampleRate * 2;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.22;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(3400, ctx.currentTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume * 0.45, ctx.currentTime);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain!);
+    noise.start();
+
+    this.soundNodes.set("white_noise", {
+      gain,
+      stop: () => {
+        try {
+          noise.stop();
+          noise.disconnect();
+        } catch {
+          // ignore
+        }
+      },
+    });
+    this.activePreset = "white_noise";
+    return true;
+  }
+
+  /**
+   * Play or toggle one of the 3 primary focus sound presets: 'rain' | 'library' | 'white_noise'
+   */
+  public playPreset(preset: "rain" | "library" | "white_noise", volume = 0.5): boolean {
+    // If the requested preset is already playing, toggle it off
+    if (this.soundNodes.has(preset)) {
+      this.stopSound(preset);
+      return false;
+    }
+
+    // Stop other active presets
+    ["rain", "library", "white_noise"].forEach((p) => {
+      if (this.soundNodes.has(p)) this.stopSound(p);
+    });
+
+    if (preset === "rain") return this.toggleRain(volume);
+    if (preset === "library") return this.toggleLibrary(volume);
+    if (preset === "white_noise") return this.toggleWhiteNoise(volume);
+    return false;
+  }
+
+  /**
+   * User-supplied royalty-free audio file support
+   */
+  public playCustomAudio(url: string, volume = 0.6) {
+    this.stopCustomAudio();
+    if (!url) return;
+
+    try {
+      const audio = new Audio(url);
+      audio.loop = true;
+      audio.crossOrigin = "anonymous";
+      audio.volume = this.isMuted ? 0 : volume * this.masterVolume;
+      audio.play().catch((err) => {
+        console.warn("[SoundscapeEngine] Custom audio play error:", err);
+      });
+      this.customAudioEl = audio;
+    } catch (err) {
+      console.warn("[SoundscapeEngine] Could not load audio:", err);
+    }
+  }
+
+  public stopCustomAudio() {
+    if (this.customAudioEl) {
+      try {
+        this.customAudioEl.pause();
+        this.customAudioEl.src = "";
+      } catch {
+        // ignore
+      }
+      this.customAudioEl = null;
+    }
+  }
+
+  // Legacy sounds (waves, brown, binaural, cafe, vinyl)
   public toggleWaves(volume = 0.5): boolean {
     if (this.soundNodes.has("waves")) {
       this.stopSound("waves");
@@ -165,7 +348,6 @@ class SoundscapeEngine {
     filter.frequency.setValueAtTime(450, ctx.currentTime);
     filter.Q.setValueAtTime(1.2, ctx.currentTime);
 
-    // LFO for periodic wave surging
     const lfo = ctx.createOscillator();
     lfo.frequency.setValueAtTime(0.12, ctx.currentTime);
     const lfoGain = ctx.createGain();
@@ -214,7 +396,7 @@ class SoundscapeEngine {
       const white = Math.random() * 2 - 1;
       data[i] = (lastOut + 0.02 * white) / 1.02;
       lastOut = data[i];
-      data[i] *= 3.5; // Compensate amplitude
+      data[i] *= 3.5;
     }
 
     const noise = ctx.createBufferSource();
@@ -254,46 +436,35 @@ class SoundscapeEngine {
     }
 
     const ctx = this.initContext();
+    const oscL = ctx.createOscillator();
+    const oscR = ctx.createOscillator();
 
-    // 432 Hz Left Ear harmonic & 446 Hz Right Ear (14Hz Alpha focus beat)
-    const osc1 = ctx.createOscillator();
-    osc1.type = "sine";
-    osc1.frequency.setValueAtTime(108, ctx.currentTime); // Sub-octave drone
+    oscL.type = "sine";
+    oscR.type = "sine";
+    oscL.frequency.setValueAtTime(432, ctx.currentTime);
+    oscR.frequency.setValueAtTime(442, ctx.currentTime);
 
-    const osc2 = ctx.createOscillator();
-    osc2.type = "sine";
-    osc2.frequency.setValueAtTime(216, ctx.currentTime); // Middle octave
-
-    const osc3 = ctx.createOscillator();
-    osc3.type = "triangle";
-    osc3.frequency.setValueAtTime(432, ctx.currentTime); // Pure fundamental
-
-    const subGain = ctx.createGain();
-    subGain.gain.setValueAtTime(0.3, ctx.currentTime);
+    const merger = ctx.createChannelMerger(2);
+    oscL.connect(merger, 0, 0);
+    oscR.connect(merger, 0, 1);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(volume * 0.5, ctx.currentTime);
+    gain.gain.setValueAtTime(volume * 0.35, ctx.currentTime);
 
-    osc1.connect(subGain);
-    osc2.connect(gain);
-    osc3.connect(gain);
-    subGain.connect(gain);
+    merger.connect(gain);
     gain.connect(this.masterGain!);
 
-    osc1.start();
-    osc2.start();
-    osc3.start();
+    oscL.start();
+    oscR.start();
 
     this.soundNodes.set("binaural", {
       gain,
       stop: () => {
         try {
-          osc1.stop();
-          osc2.stop();
-          osc3.stop();
-          osc1.disconnect();
-          osc2.disconnect();
-          osc3.disconnect();
+          oscL.stop();
+          oscR.stop();
+          oscL.disconnect();
+          oscR.disconnect();
         } catch {
           // ignore
         }
@@ -313,25 +484,25 @@ class SoundscapeEngine {
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
 
-    // Warm modulated pink noise base
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * 0.15;
+      const chatter = Math.random() < 0.05 ? (Math.random() * 2 - 1) * 0.4 : 0;
+      data[i] = (Math.random() * 2 - 1) * 0.05 + chatter;
     }
 
     const noise = ctx.createBufferSource();
     noise.buffer = buffer;
     noise.loop = true;
 
-    const filter1 = ctx.createBiquadFilter();
-    filter1.type = "bandpass";
-    filter1.frequency.setValueAtTime(800, ctx.currentTime);
-    filter1.Q.setValueAtTime(1.5, ctx.currentTime);
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(800, ctx.currentTime);
+    filter.Q.setValueAtTime(2.0, ctx.currentTime);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(volume * 0.6, ctx.currentTime);
+    gain.gain.setValueAtTime(volume * 0.5, ctx.currentTime);
 
-    noise.connect(filter1);
-    filter1.connect(gain);
+    noise.connect(filter);
+    filter.connect(gain);
     gain.connect(this.masterGain!);
     noise.start();
 
@@ -360,7 +531,6 @@ class SoundscapeEngine {
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
 
-    // Rare impulse clicks + warm continuous hiss
     for (let i = 0; i < bufferSize; i++) {
       const click = Math.random() < 0.003 ? (Math.random() * 2 - 1) * 0.8 : 0;
       data[i] = (Math.random() * 2 - 1) * 0.03 + click;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Dialog,
   DialogContent,
@@ -37,11 +37,11 @@ import {
   removeCollaborator,
   addCollaboratorByUserId,
   lookupUserProfileById,
-  generateShareCode,
   type SharedSubjectRecord,
   type AccessRole,
   type SubjectCollaborator,
 } from "@/lib/sharedLibrary";
+import { useUpsertShare, useRevokeShare } from "@/lib/shares";
 import {
   Share2,
   Copy,
@@ -75,7 +75,7 @@ export function SubjectShareDialog({
   subjectId,
   subjectName,
 }: SubjectShareDialogProps) {
-  const { displayName, email, userId } = useUserProfile();
+  const { displayName, userId } = useUserProfile();
   const subjectQuery = useSubject(subjectId);
   const materialsQuery = useMaterials(subjectId);
 
@@ -86,6 +86,10 @@ export function SubjectShareDialog({
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedMyId, setCopiedMyId] = useState(false);
   const [copiedCollabId, setCopiedCollabId] = useState<string | null>(null);
+  const [mintedShareUrl, setMintedShareUrl] = useState<string>("");
+  const [isMintingLink, setIsMintingLink] = useState(false);
+  const upsertShareMutation = useUpsertShare();
+  const revokeShareMutation = useRevokeShare();
 
   // New collaborator User ID form state
   const [targetUserId, setTargetUserId] = useState("");
@@ -108,80 +112,74 @@ export function SubjectShareDialog({
     if (shareRecord?.ownerId) {
       return shareRecord.ownerId === userId;
     }
-    return true; // default creator
+    return false;
   }, [userId, subjectQuery.data?.user_id, shareRecord?.ownerId]);
 
   const ownerName = useMemo(() => {
     return shareRecord?.ownerName || (isOwner ? displayName || "You" : "Scholar Owner");
   }, [shareRecord?.ownerName, isOwner, displayName]);
 
-  const refreshCollaborators = useCallback(() => {
-    if (!subjectId) return;
-    const meta = getPublishedSubjectMeta(subjectId);
-    if (meta) {
-      setShareRecord(meta);
-      setCollaborators(meta.collaborators || []);
-    } else {
-      const collabs = getSubjectCollaborators(subjectId);
-      setCollaborators(collabs);
-    }
-  }, [subjectId]);
-
   useEffect(() => {
     if (open && subjectId) {
-      let existing = getPublishedSubjectMeta(subjectId);
-      if (!existing && subjectQuery.data) {
-        // Auto-publish / register share record for this subject
-        existing = publishSharedSubject(
-          subjectQuery.data,
-          materialsQuery.data ?? [],
-          displayName || "Scholar",
-        );
-      }
+      const existing = getPublishedSubjectMeta(subjectId);
       setShareRecord(existing);
       setCollaborators(existing?.collaborators || getSubjectCollaborators(subjectId) || []);
     }
-  }, [open, subjectId, subjectQuery.data, materialsQuery.data, displayName]);
+  }, [open, subjectId]);
 
-  const shareCode = shareRecord?.shareCode || generateShareCode(subjectId);
   const shareUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/shared?retrieve=${shareCode}`
-      : `/shared?retrieve=${shareCode}`;
+    mintedShareUrl ||
+    (typeof window !== "undefined"
+      ? `${window.location.origin}/subjects/${encodeURIComponent(subjectId)}`
+      : `/subjects/${encodeURIComponent(subjectId)}`);
 
   const handleCopyLink = async () => {
+    setIsMintingLink(true);
     try {
-      if (subjectQuery.data) {
+      if (subjectQuery.data && isOwner) {
         publishSharedSubject(
           subjectQuery.data,
           materialsQuery.data ?? [],
           displayName || "Scholar",
         );
       }
-      await navigator.clipboard.writeText(shareUrl);
+      const res = await upsertShareMutation.mutateAsync({
+        resourceType: "subject",
+        resourceId: subjectId,
+        role: "viewer",
+        canView: true,
+        mintLinkToken: true,
+      });
+      if (!res.shareToken) {
+        throw new Error("Unable to mint a secure share link.");
+      }
+      const fullUrl =
+        typeof window !== "undefined"
+          ? `${window.location.origin}/subjects/${encodeURIComponent(subjectId)}?token=${encodeURIComponent(res.shareToken)}`
+          : `/subjects/${encodeURIComponent(subjectId)}?token=${encodeURIComponent(res.shareToken)}`;
+      setMintedShareUrl(fullUrl);
+      await navigator.clipboard.writeText(fullUrl);
       setCopiedLink(true);
-      toast.success("Share link copied to clipboard!");
+      toast.success("Cryptographic share link minted and copied!");
       setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      toast.error("Failed to copy link");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to mint share link");
+    } finally {
+      setIsMintingLink(false);
     }
   };
 
-  const handleCopyCode = async () => {
+  const handleRevokeBearerLinks = async () => {
     try {
-      if (subjectQuery.data) {
-        publishSharedSubject(
-          subjectQuery.data,
-          materialsQuery.data ?? [],
-          displayName || "Scholar",
-        );
-      }
-      await navigator.clipboard.writeText(shareCode);
-      setCopiedCode(true);
-      toast.success(`Share code ${shareCode} copied!`);
-      setTimeout(() => setCopiedCode(false), 2000);
-    } catch {
-      toast.error("Failed to copy code");
+      await revokeShareMutation.mutateAsync({
+        resourceType: "subject",
+        resourceId: subjectId,
+      });
+      setMintedShareUrl("");
+      setCopiedCode(false);
+      toast.success("All active share links for this subject were revoked immediately.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to revoke links");
     }
   };
 
@@ -430,13 +428,13 @@ export function SubjectShareDialog({
                   className="text-xs font-semibold text-foreground flex items-center gap-1.5"
                 >
                   <Globe className="h-3.5 w-3.5 text-primary" />
-                  <span>One-Click Share Link</span>
+                  <span>Unguessable Share Link</span>
                 </Label>
                 <Badge
                   variant="secondary"
                   className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                 >
-                  Active & Accessible
+                  CSPRNG Token Protected
                 </Badge>
               </div>
 
@@ -444,7 +442,11 @@ export function SubjectShareDialog({
                 <Input
                   id="share-link-input"
                   readOnly
-                  value={shareUrl}
+                  value={
+                    mintedShareUrl
+                      ? shareUrl
+                      : "Click Mint & Copy Link to generate a secure token URL"
+                  }
                   className="font-mono text-xs h-9 bg-card border-border/80 select-all"
                   onClick={(e) => (e.target as HTMLInputElement).select()}
                 />
@@ -452,6 +454,7 @@ export function SubjectShareDialog({
                   type="button"
                   size="sm"
                   onClick={handleCopyLink}
+                  disabled={isMintingLink || !isOwner}
                   className="shrink-0 h-9 px-3 gap-1.5 shadow-scholar"
                 >
                   {copiedLink ? (
@@ -462,41 +465,33 @@ export function SubjectShareDialog({
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5" />
-                      <span>Copy Link</span>
+                      <span>{isMintingLink ? "Minting…" : "Mint & Copy"}</span>
                     </>
                   )}
                 </Button>
               </div>
             </div>
 
-            {/* Share Code Alternative */}
+            {/* Immediate Link Revocation Card */}
             <div className="flex items-center justify-between rounded-xl border border-border/80 bg-card p-3 shadow-2xs">
               <div>
                 <span className="text-[11px] text-muted-foreground block">
-                  Subject Share Code / ID:
+                  Immediate Link Control
                 </span>
-                <span className="font-mono font-bold text-sm tracking-wider text-primary">
-                  {shareCode}
+                <span className="text-xs font-medium text-foreground">
+                  {copiedCode ? "Link active" : "Revoke all previously copied links instantly"}
                 </span>
               </div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleCopyCode}
-                className="h-8 text-xs gap-1.5 lossless-press"
+                onClick={handleRevokeBearerLinks}
+                disabled={!isOwner}
+                className="h-8 text-xs gap-1.5 text-destructive hover:text-destructive"
               >
-                {copiedCode ? (
-                  <>
-                    <Check className="h-3 w-3 text-emerald-600" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" />
-                    <span>Copy Code</span>
-                  </>
-                )}
+                <Trash2 className="h-3 w-3" />
+                <span>Revoke Links</span>
               </Button>
             </div>
 
@@ -648,13 +643,13 @@ export function SubjectShareDialog({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="viewer" className="text-xs">
-                            👁️ Viewer
+                            Viewer
                           </SelectItem>
                           <SelectItem value="contributor" className="text-xs">
-                            📝 Contributor
+                            Contributor
                           </SelectItem>
                           <SelectItem value="editor" className="text-xs">
-                            🛠️ Editor
+                            Editor
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -786,13 +781,13 @@ export function SubjectShareDialog({
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="viewer" className="text-xs">
-                                👁️ Viewer
+                                Viewer
                               </SelectItem>
                               <SelectItem value="contributor" className="text-xs">
-                                📝 Contributor
+                                Contributor
                               </SelectItem>
                               <SelectItem value="editor" className="text-xs">
-                                🛠️ Editor
+                                Editor
                               </SelectItem>
                             </SelectContent>
                           </Select>
@@ -866,7 +861,7 @@ export function SubjectShareDialog({
 
         <DialogFooter className="flex-row items-center justify-between sm:justify-between px-6 py-3 border-t border-border/60 bg-muted/20">
           <span className="text-[10px] text-muted-foreground font-mono">
-            Matrix ID: {subjectId.slice(0, 8)}…
+            Subject ID: {subjectId.slice(0, 8)}…
           </span>
           <Button
             type="button"

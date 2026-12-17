@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { getPlaylistItems } from "@/lib/playlist.functions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -18,6 +17,16 @@ import { YouTubePlayer } from "@/components/YouTubePlayer";
 import { PlaylistViewer } from "@/components/PlaylistViewer";
 import { InlineEdit } from "@/components/InlineEdit";
 import { EditSubjectDialog } from "@/components/EditSubjectDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { type Material, useDeleteMaterial, useUpdateMaterial } from "@/lib/atheneum";
 import { formatDuration, youtubeThumbnail } from "@/lib/youtube";
 import { docKind, googleViewerTabUrl, storagePathFromUrl } from "@/lib/viewer";
@@ -26,6 +35,7 @@ import { SubjectShareDialog } from "@/components/SubjectShareDialog";
 import { getPublishedSubjectMeta, recordRecentAccess } from "@/lib/sharedLibrary";
 
 import { toast } from "sonner";
+import { openAiAssistant } from "@/lib/aiAssistantEvents";
 import {
   MoreVertical,
   ExternalLink,
@@ -39,7 +49,11 @@ import {
   Pencil,
   Trash2,
   Share2,
-  Shield,
+  Clock,
+  Lightbulb,
+  FileQuestion,
+  Layers,
+  Sparkles,
 } from "lucide-react";
 
 export function MaterialCard({
@@ -65,6 +79,7 @@ export function MaterialCard({
   const [expanded, setExpanded] = useState(false);
   const [notes, setNotes] = useState(material.notes ?? "");
   const [editingNotes, setEditingNotes] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const update = useUpdateMaterial();
   const remove = useDeleteMaterial();
 
@@ -75,7 +90,7 @@ export function MaterialCard({
   const kind = material.kind;
   const storedPath = storagePathFromUrl(material.url);
   const fileName = storedPath ? decodeURIComponent(storedPath.split("/").pop() ?? "") : "";
-  const subKind = docKind(material.url || fileName || material.title);
+  const subKind = docKind(material.title || fileName || material.url);
 
   const Icon =
     kind === "document"
@@ -86,17 +101,18 @@ export function MaterialCard({
         ? ListVideo
         : PlayCircle;
 
+  const isPlaylistMaterial = material.kind === "playlist" || Boolean(material.playlist_id);
   const playlistPreview = useQuery({
     queryKey: ["playlist-items", material.playlist_id],
     queryFn: () => getPlaylistItems(material.playlist_id, false),
-    enabled: material.kind === "playlist" && Boolean(material.playlist_id),
+    enabled: isPlaylistMaterial && Boolean(material.playlist_id),
     staleTime: 10 * 60 * 1000,
   });
   const playlistThumb = material.youtube_id
     ? youtubeThumbnail(material.youtube_id)
     : playlistPreview.data?.playlist?.thumbnail ||
       playlistPreview.data?.items?.[0]?.thumbnail ||
-      `https://i.ytimg.com/vi_webp/${material.playlist_id}/hqdefault.webp`;
+      "";
 
   const isDirectWeb =
     material.url &&
@@ -105,36 +121,59 @@ export function MaterialCard({
       material.url.startsWith("blob:"));
 
   const viewerSearch = {
-    path: storedPath || undefined,
-    url: isDirectWeb ? material.url : storedPath ? undefined : material.url,
+    path: storedPath || (kind === "document" && !isDirectWeb ? material.url : undefined),
+    url: isDirectWeb ? material.url : undefined,
     name: material.title,
     subjectId: material.subject_id,
   };
 
   async function setWatched(watched: boolean) {
-    await update.mutateAsync({
-      id: material.id,
-      watched,
-      ...(watched ? {} : { progress_seconds: 0 }),
-    });
-    toast.success(watched ? "Marked as completed" : "Marked as unwatched");
+    try {
+      await update.mutateAsync({
+        id: material.id,
+        watched,
+        ...(watched ? {} : { progress_seconds: 0, playlist_index: 0, playlist_video_id: null }),
+      });
+      toast.success(watched ? "Marked as completed" : "Marked as unwatched");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update watch status");
+    }
   }
 
   async function handleCompleted(duration: number) {
     if (material.watched) return;
-    await update.mutateAsync({
-      id: material.id,
-      watched: true,
-      duration_seconds: Math.floor(duration),
-    });
-    toast.success(`“${material.title}” completed`);
+    try {
+      await update.mutateAsync({
+        id: material.id,
+        watched: true,
+        duration_seconds: Math.floor(duration),
+      });
+      toast.success(`“${material.title}” completed`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to record completion");
+    }
   }
+
+  const playlistItemsCount =
+    playlistPreview.data?.items?.length || playlistPreview.data?.playlist?.itemCount || 0;
 
   const percent = material.watched
     ? 100
-    : material.duration_seconds > 0
-      ? Math.min(99, Math.round((material.progress_seconds / material.duration_seconds) * 100))
-      : 0;
+    : material.kind === "playlist" && playlistItemsCount > 0
+      ? Math.min(
+          99,
+          Math.round(
+            (((material.playlist_index ?? 0) +
+              (material.duration_seconds > 0
+                ? Math.min(0.99, material.progress_seconds / material.duration_seconds)
+                : 0)) /
+              playlistItemsCount) *
+              100,
+          ),
+        )
+      : material.duration_seconds > 0
+        ? Math.min(99, Math.round((material.progress_seconds / material.duration_seconds) * 100))
+        : 0;
 
   return (
     <Card
@@ -170,26 +209,38 @@ export function MaterialCard({
                 inputClassName="font-serif text-base"
                 onSave={async (nextTitle) => {
                   if (!nextTitle || nextTitle === material.title) return;
-                  await update.mutateAsync({ id: material.id, title: nextTitle });
-                  toast.success("Title updated");
+                  try {
+                    await update.mutateAsync({ id: material.id, title: nextTitle });
+                    toast.success("Title updated");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Failed to update title");
+                  }
                 }}
               />
             )}
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="capitalize text-[11px]">
-                {kind === "document" ? subKind.toUpperCase() : kind}
-              </Badge>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-mono text-muted-foreground">
+              <span className="uppercase">{kind === "document" ? subKind : kind}</span>
               {material.watched ? (
-                <Badge
-                  variant="default"
-                  className="bg-emerald-700 hover:bg-emerald-800 text-[11px] gap-1"
-                >
-                  <CheckCircle2 className="h-3 w-3" /> Completed
-                </Badge>
+                <>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
+                    <CheckCircle2 className="h-3 w-3" /> Completed
+                  </span>
+                </>
+              ) : material.kind === "playlist" && playlistItemsCount > 0 ? (
+                <>
+                  <span>·</span>
+                  <span className="tabular-nums">
+                    Video {(material.playlist_index ?? 0) + 1} of {playlistItemsCount} ({percent}%)
+                  </span>
+                </>
               ) : material.progress_seconds > 0 ? (
-                <span className="text-xs text-muted-foreground">
-                  {formatDuration(material.progress_seconds)} in
-                </span>
+                <>
+                  <span>·</span>
+                  <span className="tabular-nums">
+                    {formatDuration(material.progress_seconds)} in
+                  </span>
+                </>
               ) : null}
             </div>
           </div>
@@ -208,7 +259,7 @@ export function MaterialCard({
             <DropdownMenuItem onClick={() => setEditingNotes((v) => !v)}>
               {editingNotes ? "Hide notes" : "Edit notes"}
             </DropdownMenuItem>
-            {material.kind === "playlist" && material.playlist_id && (
+            {isPlaylistMaterial && material.playlist_id && (
               <DropdownMenuItem asChild>
                 <Link to="/playlist" search={{ list: material.playlist_id, title: material.title }}>
                   Open in playlist viewer
@@ -218,7 +269,7 @@ export function MaterialCard({
             {material.kind === "document" && (
               <DropdownMenuItem asChild>
                 <Link to="/viewer" search={viewerSearch}>
-                  Read in Atheneum
+                  Open in Atelier Reader
                 </Link>
               </DropdownMenuItem>
             )}
@@ -240,16 +291,78 @@ export function MaterialCard({
               </a>
             </DropdownMenuItem>
 
+            <DropdownMenuSeparator />
+            <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              AthenAI Tutor
+            </div>
+            <DropdownMenuItem
+              onClick={() =>
+                openAiAssistant({
+                  subjectId: material.subject_id,
+                  materialId: material.id,
+                  subject: material.title,
+                  screenText: material.notes || undefined,
+                  action: "summarise_notes",
+                })
+              }
+            >
+              <Clock className="mr-2 h-4 w-4 text-primary" />
+              Summarise my notes
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() =>
+                openAiAssistant({
+                  subjectId: material.subject_id,
+                  materialId: material.id,
+                  subject: material.title,
+                  screenText: material.notes || undefined,
+                  action: "make_quiz",
+                })
+              }
+            >
+              <FileQuestion className="mr-2 h-4 w-4 text-primary" />
+              Make 10 quiz questions
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() =>
+                openAiAssistant({
+                  subjectId: material.subject_id,
+                  materialId: material.id,
+                  subject: material.title,
+                  screenText: material.notes || undefined,
+                  action: "make_flashcards",
+                })
+              }
+            >
+              <Layers className="mr-2 h-4 w-4 text-primary" />
+              Make flashcards
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() =>
+                openAiAssistant({
+                  subjectId: material.subject_id,
+                  materialId: material.id,
+                  subject: material.title,
+                  screenText: material.notes || undefined,
+                  action: "explain_simply",
+                })
+              }
+            >
+              <Lightbulb className="mr-2 h-4 w-4 text-primary" />
+              Explain simply
+            </DropdownMenuItem>
+
             {!readOnly && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-destructive"
-                  onClick={async () => {
-                    await remove.mutateAsync(material.id);
-                    toast.success("Material deleted");
+                  className="text-destructive focus:text-destructive focus:bg-destructive/10"
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    setDeleteDialogOpen(true);
                   }}
                 >
+                  <Trash2 className="mr-2 h-4 w-4" />
                   Delete
                 </DropdownMenuItem>
               </>
@@ -259,7 +372,7 @@ export function MaterialCard({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {material.kind === "playlist" && material.playlist_id && (
+        {isPlaylistMaterial && material.playlist_id && (
           <>
             {expanded ? (
               <PlaylistViewer playlistId={material.playlist_id} title={material.title} />
@@ -276,15 +389,10 @@ export function MaterialCard({
                     alt={`Thumbnail for ${material.title}`}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                    onError={(e) => {
-                      if (material.playlist_id) {
-                        e.currentTarget.src = `https://i.ytimg.com/vi_webp/${material.playlist_id}/hqdefault.webp`;
-                      }
-                    }}
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center">
-                    <ListVideo className="h-10 w-10 text-muted-foreground" />
+                  <div className="flex h-full w-full items-center justify-center bg-[#1A1A1D]">
+                    <ListVideo className="h-10 w-10 text-[#F3F2EE]/50" />
                   </div>
                 )}
                 <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-ink/30">
@@ -315,7 +423,7 @@ export function MaterialCard({
           </>
         )}
 
-        {material.kind === "video" && (
+        {material.kind === "video" && !isPlaylistMaterial && (
           <>
             {playing ? (
               <YouTubePlayer material={material} onCompleted={(d) => void handleCompleted(d)} />
@@ -348,10 +456,10 @@ export function MaterialCard({
 
         {material.kind === "document" && (
           <div className="flex flex-wrap items-center gap-3">
-            <Button asChild size="sm" variant="default" className="h-8 text-xs shadow-sm">
+            <Button asChild size="sm" variant="default" className="h-8 text-xs">
               <Link to="/viewer" search={viewerSearch}>
                 <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-                {storedPath ? "Read in Atheneum" : "Open in Viewer"}
+                {storedPath ? "Read in Atelier" : "Open in Viewer"}
               </Link>
             </Button>
             {!storedPath && (
@@ -387,9 +495,13 @@ export function MaterialCard({
                 size="sm"
                 className="h-7 text-xs"
                 onClick={async () => {
-                  await update.mutateAsync({ id: material.id, notes });
-                  setEditingNotes(false);
-                  toast.success("Notes saved");
+                  try {
+                    await update.mutateAsync({ id: material.id, notes });
+                    setEditingNotes(false);
+                    toast.success("Notes saved");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Failed to save notes");
+                  }
                 }}
               >
                 Save notes
@@ -442,7 +554,108 @@ export function MaterialCard({
             )}
           </div>
         )}
+
+        {/* One-click AthenAI Tutor Actions */}
+        <div className="pt-2 border-t flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-medium mr-0.5">
+            <Sparkles className="h-3 w-3 text-primary" /> Tutor:
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              openAiAssistant({
+                subjectId: material.subject_id,
+                materialId: material.id,
+                subject: material.title,
+                screenText: material.notes || undefined,
+                action: "summarise_notes",
+              })
+            }
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-background hover:bg-primary/5 hover:border-primary/40 hover:text-primary px-2 py-0.5 text-[10.5px] text-muted-foreground transition-colors cursor-pointer"
+            title="Summarise notes for this material"
+          >
+            <Clock className="h-2.5 w-2.5 text-primary" /> Summarise notes
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              openAiAssistant({
+                subjectId: material.subject_id,
+                materialId: material.id,
+                subject: material.title,
+                screenText: material.notes || undefined,
+                action: "make_quiz",
+              })
+            }
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-background hover:bg-primary/5 hover:border-primary/40 hover:text-primary px-2 py-0.5 text-[10.5px] text-muted-foreground transition-colors cursor-pointer"
+            title="Generate a 10-question practice quiz"
+          >
+            <FileQuestion className="h-2.5 w-2.5 text-primary" /> 10 Quiz Questions
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              openAiAssistant({
+                subjectId: material.subject_id,
+                materialId: material.id,
+                subject: material.title,
+                screenText: material.notes || undefined,
+                action: "make_flashcards",
+              })
+            }
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-background hover:bg-primary/5 hover:border-primary/40 hover:text-primary px-2 py-0.5 text-[10.5px] text-muted-foreground transition-colors cursor-pointer"
+            title="Generate spaced-repetition flashcards"
+          >
+            <Layers className="h-2.5 w-2.5 text-primary" /> Flashcards
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              openAiAssistant({
+                subjectId: material.subject_id,
+                materialId: material.id,
+                subject: material.title,
+                screenText: material.notes || undefined,
+                action: "explain_simply",
+              })
+            }
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-background hover:bg-primary/5 hover:border-primary/40 hover:text-primary px-2 py-0.5 text-[10.5px] text-muted-foreground transition-colors cursor-pointer"
+            title="Explain intuitively with the Feynman technique"
+          >
+            <Lightbulb className="h-2.5 w-2.5 text-primary" /> Explain simply
+          </button>
+        </div>
       </CardContent>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{material.title}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this study material? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                try {
+                  await remove.mutateAsync(material.id);
+                  toast.success("Material deleted");
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Failed to delete material");
+                }
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
@@ -469,9 +682,9 @@ export function SubjectCard({
   const navigate = useNavigate();
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   const category = inferSubjectCategory(name, description);
-  const CategoryIcon = category.Icon;
   const publishedMeta = getPublishedSubjectMeta(id);
 
   const handleCardClick = () => {
@@ -480,7 +693,7 @@ export function SubjectCard({
       subjectName: name,
       subjectColor: color,
     });
-    navigate({ to: "/subjects/$subjectId", params: { subjectId: id } });
+    void navigate({ to: "/subjects/$subjectId", params: { subjectId: id } });
   };
 
   return (
@@ -495,44 +708,26 @@ export function SubjectCard({
             handleCardClick();
           }
         }}
-        className="lossless-card group/subcard relative flex flex-col justify-between min-h-[195px] h-full cursor-pointer overflow-hidden border-border/80 bg-card shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none p-0 transition-all hover:shadow-md"
+        className="lossless-card group/subcard relative flex flex-col justify-between min-h-[185px] h-full cursor-pointer overflow-hidden border-border/80 bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none p-0 transition-colors hover:border-primary/50"
       >
-        {/* Color accent strip & top ambient glow */}
-        <span
-          className="absolute inset-y-0 left-0 w-1.5 transition-all group-hover/subcard:w-2 z-10"
-          style={{ backgroundColor: color }}
-        />
-        <div
-          className="absolute top-0 right-0 w-28 h-28 opacity-10 pointer-events-none rounded-bl-full transition-opacity group-hover/subcard:opacity-20"
-          style={{ backgroundColor: color }}
-        />
-
-        <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pl-6 pr-4 pt-4 pb-2">
+        <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 px-5 pt-4 pb-2">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 mb-2 text-[11px] font-mono text-muted-foreground">
               <span
-                className="h-2 w-2 rounded-full ring-2 ring-background"
+                className="h-2.5 w-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: color }}
               />
-              {/* Category Color Tag & Icon */}
-              <span
-                className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium border ${category.badgeBg} ${category.badgeBorder} ${category.badgeText}`}
-              >
-                <CategoryIcon className="h-3 w-3" />
-                <span>{category.name}</span>
-              </span>
-
-              {/* Shared indicator if shared */}
+              <span>{category.name}</span>
               {publishedMeta && (
-                <span className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full font-mono bg-amber-500/10 text-amber-600 border border-amber-500/20">
-                  <Share2 className="h-2.5 w-2.5" />
-                  <span>SHARED</span>
-                </span>
+                <>
+                  <span>·</span>
+                  <span className="text-primary">Shared</span>
+                </>
               )}
             </div>
 
             <h3
-              className="font-sans font-bold text-lg tracking-tight text-foreground transition-colors group-hover/subcard:text-primary line-clamp-1"
+              className="font-serif font-semibold text-lg tracking-tight text-foreground transition-colors group-hover/subcard:text-primary line-clamp-1"
               title={name}
             >
               {name}
@@ -556,7 +751,7 @@ export function SubjectCard({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 text-muted-foreground/80 hover:text-foreground hover:bg-muted/80 lossless-press"
+                  className="h-8 w-8 text-muted-foreground/80 hover:text-foreground hover:bg-muted/80"
                   aria-label={`Options for ${name}`}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -574,7 +769,7 @@ export function SubjectCard({
                     setShareDialogOpen(true);
                   }}
                 >
-                  <Share2 className="mr-2 h-4 w-4 text-amber-500" />
+                  <Share2 className="mr-2 h-4 w-4 text-primary" />
                   <span>Share subject</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -600,7 +795,7 @@ export function SubjectCard({
                   className="text-destructive focus:text-destructive focus:bg-destructive/10"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDelete();
+                    setDeleteDialogOpen(true);
                   }}
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
@@ -611,16 +806,46 @@ export function SubjectCard({
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-2 pl-6 pr-5 pb-4 pt-1">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="gridscape-coord text-[10px]">
-              {done} of {total} nodes completed
+        <CardContent className="space-y-2 px-5 pb-4 pt-2 border-t border-border/50 mt-2">
+          <div className="flex items-center justify-between text-xs text-muted-foreground font-mono tabular-nums">
+            <span className="text-[11px]">
+              {done} of {total} items
             </span>
-            <span className="font-semibold text-foreground/90 font-mono text-xs">{percent}%</span>
+            <span className="font-semibold text-foreground text-xs">{percent}%</span>
           </div>
           <Progress value={percent} className="h-1.5" />
         </CardContent>
       </Card>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent onClick={(e) => e.stopPropagation()}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete subject “{name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this subject and all {total} study{" "}
+              {total === 1 ? "material" : "materials"} associated with it. This action cannot be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(e) => {
+                e.stopPropagation();
+                try {
+                  onDelete();
+                  toast.success("Subject deleted");
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Failed to delete subject");
+                }
+              }}
+            >
+              Delete subject
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <EditSubjectDialog
         id={id}

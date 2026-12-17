@@ -13,7 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 export function SubjectPlaylistPreloader() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
-  const materialsQuery = useAllMaterials({ enabled: Boolean(session) });
+  const materialsQuery = useAllMaterials();
 
   useEffect(() => {
     // Only prefetch when user is authenticated

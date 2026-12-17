@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Publicly minimal scholar display profile synced across sessions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128 },
+        "displayName": { "type": "string", "description": "Scholar display name", "maxLength": 120 },
+        "photoURL": { "type": "string", "description": "Optional avatar URL", "maxLength": 512 },
+        "studyGoalMinutes": { "type": "number", "description": "Daily study goal in minutes" },
+        "streakDays": { "type": "number", "description": "Consecutive study days" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strict PII isolation document readable only by the owning user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 320 },
+        "lastSignInAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Academic course or study matrix owned by a scholar.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "color": { "type": "string", "maxLength": 32 },
+        "icon": { "type": "string", "maxLength": 64 },
+        "examDate": { "type": "string", "maxLength": 64 },
+        "targetHours": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "color", "createdAt", "updatedAt"]
+    },
+    "Material": {
+      "title": "Material",
+      "description": "Video, playlist, or study document belonging to a subject.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["video", "playlist", "document"] },
+        "title": { "type": "string", "maxLength": 300 },
+        "url": { "type": "string", "maxLength": 2048 },
+        "youtubeId": { "type": "string", "maxLength": 64 },
+        "playlistId": { "type": "string", "maxLength": 128 },
+        "durationSeconds": { "type": "number" },
+        "position": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "subjectId", "kind", "title", "url", "createdAt", "updatedAt"]
+    },
+    "UserMaterialState": {
+      "title": "UserMaterialState",
+      "description": "Strictly private per-user watched state, timestamp progress, and marginalia notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "materialId": { "type": "string", "maxLength": 128 },
+        "watched": { "type": "boolean" },
+        "progressSeconds": { "type": "number" },
+        "playlistIndex": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 20000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "materialId", "watched", "progressSeconds", "updatedAt"]
+    },
+    "ShareGrant": {
+      "title": "ShareGrant",
+      "description": "Explicit access grant with terminal revocation status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "resourceType": { "type": "string", "enum": ["subject", "document"] },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["viewer", "commenter", "editor"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "resourceType", "resourceId", "role", "status", "createdAt", "updatedAt"]
+    },
+    "ChatConversation": {
+      "title": "ChatConversation",
+      "description": "Multi-turn AthenAI conversation header owned by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "persona": { "type": "string", "maxLength": 64 },
+        "model": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a user chat conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "content": { "type": "string", "maxLength": 25000 },
+        "modelUsed": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "createdAt"]
+    },
+    "AudioTranscription": {
+      "title": "AudioTranscription",
+      "description": "Saved audio lecture or voice-note transcript generated via gemini-3.5-transcribe.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 250 },
+        "transcript": { "type": "string", "maxLength": 30000 },
+        "mimeType": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "transcript", "createdAt"]
+    },
+    "FocusPlaylist": {
+      "title": "FocusPlaylist",
+      "description": "Saved focus playlist reference for study sessions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "provider": { "type": "string", "enum": ["youtube", "spotify", "soundcloud", "ambient"] },
+        "url": { "type": "string", "maxLength": 1024 },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "provider", "url", "isDefault", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Scholar public display metadata."
+    },
+    "/users/{userId}/private/{infoId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII subcollection (email and session metadata)."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Scholar subject matrices."
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/Material" },
+      "description": "Subject study materials."
+    },
+    "/userMaterialStates/{stateId}": {
+      "schema": { "$ref": "#/entities/UserMaterialState" },
+      "description": "Per-user private progress and notes."
+    },
+    "/shares/{shareId}": {
+      "schema": { "$ref": "#/entities/ShareGrant" },
+      "description": "Share access grants with terminal revocation locking."
+    },
+    "/chatConversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ChatConversation" },
+      "description": "AthenAI conversation headers."
+    },
+    "/chatConversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a conversation."
+    },
+    "/transcriptions/{transcriptionId}": {
+      "schema": { "$ref": "#/entities/AudioTranscription" },
+      "description": "Voice & lecture audio transcripts."
+    },
+    "/focusPlaylists/{playlistId}": {
+      "schema": { "$ref": "#/entities/FocusPlaylist" },
+      "description": "User focus music playlists."
+    }
+  }
+}

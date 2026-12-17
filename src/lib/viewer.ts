@@ -6,17 +6,28 @@ export function storedFileUrl(path: string): string {
   return `${STORAGE_PREFIX}${path}`;
 }
 
+export function isDocumentId(str: string | undefined | null): boolean {
+  if (!str) return false;
+  const trimmed = str.trim();
+  return (
+    trimmed.startsWith("doc_") ||
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)
+  );
+}
+
 export function storagePathFromUrl(url: string | undefined | null): string | null {
   if (!url) return null;
   const trimmed = url.trim();
+  if (isDocumentId(trimmed)) {
+    return trimmed;
+  }
   if (trimmed.startsWith(STORAGE_PREFIX)) {
     return trimmed.slice(STORAGE_PREFIX.length);
   }
-  const supabaseMatch = /\/storage\/v1\/object\/(?:public|sign)\/documents\/(.+?)(?:\?.*)?$/.exec(
-    trimmed,
-  );
-  if (supabaseMatch && supabaseMatch[1]) {
-    return decodeURIComponent(supabaseMatch[1]);
+  const legacyBucketMatch =
+    /\/storage\/v1\/object\/(?:public|sign)\/documents\/(.+?)(?:\?.*)?$/.exec(trimmed);
+  if (legacyBucketMatch && legacyBucketMatch[1]) {
+    return decodeURIComponent(legacyBucketMatch[1]);
   }
   // Check if it is a storage relative path like "userId/12345-file.pdf"
   if (
@@ -203,7 +214,6 @@ export function isPublicUrl(raw: string | undefined | null): boolean {
       host.endsWith(".local") ||
       host.endsWith(".internal") ||
       host.endsWith(".run.app") ||
-      host.includes("placeholder.supabase.co") ||
       host.startsWith("192.168.") ||
       host.startsWith("10.") ||
       /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)

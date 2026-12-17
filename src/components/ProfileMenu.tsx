@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAuth } from "@/hooks/useAuth";
 import { useGoogleDrive, resetAllDriveRuntimeState } from "@/lib/google-drive";
@@ -13,15 +12,12 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { EditUsernameDialog } from "@/components/EditUsernameDialog";
 import {
   HardDrive,
   Copy,
   Check,
   Edit3,
-  Bell,
-  Upload,
   LogOut,
   ChevronDown,
   FileText,
@@ -29,7 +25,9 @@ import {
   Cloud,
   ExternalLink,
   Loader2,
-  Sparkles,
+  Settings,
+  Database,
+  FolderOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -66,7 +64,7 @@ export function ProfileMenu() {
     e.preventDefault();
     e.stopPropagation();
     try {
-      await drive.connect();
+      await drive.connect(email || undefined);
       toast.success("Google Drive connected: Atheneum Vault ready");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not connect Google Drive");
@@ -100,10 +98,10 @@ export function ProfileMenu() {
           <Button
             variant="ghost"
             size="sm"
-            className="flex items-center gap-1.5 lg:gap-2 p-1 lg:px-2.5 lg:py-1.5 h-8 lg:h-9 rounded-full border border-border/60 hover:border-border hover:bg-accent/50 transition-all text-left shadow-2xs shrink-0"
+            className="flex items-center gap-1.5 lg:gap-2 p-1 lg:px-2.5 lg:py-1 h-8 rounded-md border border-border hover:border-primary/40 hover:bg-accent/50 transition-colors text-left shrink-0"
             aria-label="Open profile menu"
           >
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground select-none shrink-0 shadow-xs">
+            <div className="flex h-6 w-6 items-center justify-center rounded-sm bg-primary text-[11px] font-mono font-semibold text-primary-foreground select-none shrink-0">
               {initials}
             </div>
             <span className="max-w-[130px] truncate text-xs font-medium hidden lg:inline-block">
@@ -113,24 +111,21 @@ export function ProfileMenu() {
           </Button>
         </DropdownMenuTrigger>
 
-        <DropdownMenuContent align="end" className="w-80 p-0 shadow-xl border-border bg-popover">
+        <DropdownMenuContent align="end" className="w-80 p-0 border-border bg-popover shadow-md">
           {/* Top Profile Card Header */}
-          <div className="p-4 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent border-b border-border/50">
+          <div className="p-4 bg-card border-b border-border">
             <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-sm">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-mono font-semibold text-primary-foreground">
                 {initials}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-1">
+                <div className="flex items-center justify-between gap-2">
                   <h3 className="font-serif text-sm font-semibold text-foreground truncate">
                     {displayName}
                   </h3>
-                  <Badge
-                    variant="outline"
-                    className="text-[9px] px-1.5 py-0 border-primary/30 text-primary shrink-0"
-                  >
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-primary shrink-0">
                     Scholar
-                  </Badge>
+                  </span>
                 </div>
                 {email && (
                   <p className="text-xs text-muted-foreground truncate mt-0.5" title={email}>
@@ -220,12 +215,9 @@ export function ProfileMenu() {
                         <ExternalLink className="h-2.5 w-2.5" />
                       </a>
                     ) : (
-                      <Badge
-                        variant="outline"
-                        className="text-[9px] px-1 py-0 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 shrink-0"
-                      >
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-300 shrink-0">
                         Vault Active
-                      </Badge>
+                      </span>
                     )}
                   </div>
                   {drive.account?.emailAddress ? (
@@ -239,16 +231,16 @@ export function ProfileMenu() {
                   )}
                 </div>
               ) : (
-                <div className="flex items-center justify-between gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+                <div className="flex items-center justify-between gap-1.5 rounded-md border border-border bg-card px-2 py-1.5 text-[11px] text-foreground">
                   <div className="flex items-center gap-1.5 truncate">
-                    <Cloud className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                    <Cloud className="h-3.5 w-3.5 text-primary shrink-0" />
                     <span className="font-medium truncate">Connect Personal Drive</span>
                   </div>
                   <button
                     type="button"
                     onClick={handleConnectDrive}
                     disabled={drive.isLoading}
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary bg-background/80 hover:bg-background border border-border px-2 py-0.5 rounded shadow-2xs transition-colors shrink-0"
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary bg-background hover:bg-muted border border-border px-2 py-0.5 rounded transition-colors shrink-0"
                   >
                     {drive.isLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : "Sign in"}
                   </button>
@@ -259,26 +251,33 @@ export function ProfileMenu() {
 
           {/* Interactive Menu Actions */}
           <div className="p-1.5 space-y-0.5">
+            <DropdownMenuItem asChild className="cursor-pointer text-xs py-2 gap-2 font-medium">
+              <Link to="/settings" search={{ tab: "profile" }}>
+                <Settings className="h-4 w-4 text-muted-foreground" />
+                <span>Settings</span>
+              </Link>
+            </DropdownMenuItem>
+
+            <DropdownMenuItem asChild className="cursor-pointer text-xs py-2 gap-2 font-medium">
+              <Link to="/settings" search={{ tab: "storage" }}>
+                <FolderOpen className="h-4 w-4 text-muted-foreground" />
+                <span>PC Folder &amp; Drive Sync</span>
+              </Link>
+            </DropdownMenuItem>
+
+            <DropdownMenuItem asChild className="cursor-pointer text-xs py-2 gap-2 font-medium">
+              <Link to="/settings" search={{ tab: "data" }}>
+                <Database className="h-4 w-4 text-muted-foreground" />
+                <span>Backup &amp; Restore Vault</span>
+              </Link>
+            </DropdownMenuItem>
+
             <DropdownMenuItem
               onClick={() => setEditOpen(true)}
               className="cursor-pointer text-xs py-2 gap-2 font-medium"
             >
               <Edit3 className="h-4 w-4 text-muted-foreground" />
               <span>Edit Username</span>
-            </DropdownMenuItem>
-
-            <DropdownMenuItem asChild className="cursor-pointer text-xs py-2 gap-2 font-medium">
-              <Link to="/documents/upload">
-                <Upload className="h-4 w-4 text-muted-foreground" />
-                <span>Upload Documents</span>
-              </Link>
-            </DropdownMenuItem>
-
-            <DropdownMenuItem asChild className="cursor-pointer text-xs py-2 gap-2 font-medium">
-              <Link to="/settings/notifications">
-                <Bell className="h-4 w-4 text-muted-foreground" />
-                <span>Notification Settings</span>
-              </Link>
             </DropdownMenuItem>
 
             <DropdownMenuSeparator />

@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getActiveUserId } from "@/lib/userPrivateState";
+import { getActiveUserId, savePrivateMaterialState } from "@/lib/userPrivateState";
+import { auth } from "@/lib/firebase";
+import {
+  fetchUserSubjectsFromFirestore,
+  upsertSubjectInFirestore,
+  deleteSubjectInFirestore,
+  fetchUserMaterialsFromFirestore,
+  upsertMaterialInFirestore,
+  upsertUserMaterialStateInFirestore,
+} from "@/lib/firestoreStore";
+import { syncVaultSnapshotToPcFolder } from "@/lib/pcStorage";
 
 export type Subject = {
   id: string;
@@ -14,6 +24,8 @@ export type Subject = {
   updated_at?: string;
 };
 
+export type SubjectSortMode = "recent" | "exam" | "alphabetical";
+
 export type MaterialKind = "video" | "playlist" | "document";
 
 export type Material = {
@@ -25,23 +37,26 @@ export type Material = {
   url: string;
   youtube_id: string | null;
   playlist_id: string | null;
+  playlist_index?: number;
+  playlist_video_id?: string | null;
   watched: boolean;
   progress_seconds: number;
   duration_seconds: number;
   notes: string;
+  position?: number;
   created_at: string;
   updated_at?: string;
 };
 
 export const SUBJECT_COLORS = [
-  "#3b82f6", // Blue
-  "#10b981", // Emerald
-  "#8b5cf6", // Purple
-  "#f59e0b", // Amber
-  "#ef4444", // Rose
-  "#06b6d4", // Cyan
-  "#ec4899", // Pink
-  "#6366f1", // Indigo
+  "#2563EB", // Atelier Cobalt Blue
+  "#DC2626", // Atelier Crimson Red
+  "#EAB308", // Atelier Ochre Yellow
+  "#1D4ED8", // Deep Sapphire
+  "#B91C1C", // Cardinal Red
+  "#CA8A04", // Warm Mustard
+  "#334155", // Charcoal Slate
+  "#0F766E", // Studio Verdigris
 ];
 
 export const subjectsKey = ["subjects"] as const;
@@ -56,7 +71,6 @@ function notifyChange() {
   }
 }
 
-// Initial high-yield study subjects for new scholars
 export const INITIAL_SUBJECTS: Subject[] = [
   {
     id: "sub-cs-foundations",
@@ -64,7 +78,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     name: "Computer Science & Algorithms",
     description:
       "Core algorithms, data structures, computational complexity, and systems programming.",
-    color: "#3b82f6",
+    color: "#2563EB",
     icon: "Code2",
     exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 18).toISOString().split("T")[0],
     target_hours: 45,
@@ -76,7 +90,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     name: "Linear Algebra & Calculus",
     description:
       "Vector spaces, eigen-decomposition, matrix calculus, and multidimensional optimization.",
-    color: "#8b5cf6",
+    color: "#DC2626",
     icon: "Binary",
     exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 28).toISOString().split("T")[0],
     target_hours: 35,
@@ -87,7 +101,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     user_id: "default",
     name: "Quantum Mechanics & Physics",
     description: "Wave mechanics, Schrödinger equations, operator algebra, and atomic models.",
-    color: "#06b6d4",
+    color: "#EAB308",
     icon: "Atom",
     exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 42).toISOString().split("T")[0],
     target_hours: 40,
@@ -99,7 +113,7 @@ export const INITIAL_SUBJECTS: Subject[] = [
     name: "Cognitive Science & Neuroscience",
     description:
       "Neural network representations, synaptic plasticity, memory encoding, and perception.",
-    color: "#10b981",
+    color: "#2F5D50",
     icon: "Brain",
     exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 35).toISOString().split("T")[0],
     target_hours: 30,
@@ -122,6 +136,7 @@ export const INITIAL_MATERIALS: Material[] = [
     duration_seconds: 3600,
     notes:
       "### Key Takeaways:\n- Overlapping subproblems vs optimal substructure\n- Top-down recursion with memo table\n- Bottom-up iterative tabulation reduces call-stack overhead",
+    position: 0,
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
   },
   {
@@ -138,6 +153,7 @@ export const INITIAL_MATERIALS: Material[] = [
     duration_seconds: 2800,
     notes:
       "Review priority queue implementation of Dijkstra. Remember edge weights must be non-negative.",
+    position: 1,
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
   },
   {
@@ -154,6 +170,7 @@ export const INITIAL_MATERIALS: Material[] = [
     duration_seconds: 100,
     notes:
       "# Big-O Complexity Summary\n- O(1): Constant\n- O(log n): Binary Search\n- O(n): Linear Scan\n- O(n log n): MergeSort / HeapSort\n- O(n^2): Nested loops\n- O(2^n): Recursive branching without memoization",
+    position: 2,
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 4).toISOString(),
   },
   {
@@ -170,6 +187,7 @@ export const INITIAL_MATERIALS: Material[] = [
     duration_seconds: 1200,
     notes:
       "Linear combinations define vector spaces. Basis vectors must be linearly independent and span the space.",
+    position: 0,
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(),
   },
   {
@@ -186,6 +204,7 @@ export const INITIAL_MATERIALS: Material[] = [
     duration_seconds: 1800,
     notes:
       "Eigenvectors do not change direction during linear transformation; they only scale by factor lambda.",
+    position: 1,
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
   },
   {
@@ -201,7 +220,8 @@ export const INITIAL_MATERIALS: Material[] = [
     progress_seconds: 0,
     duration_seconds: 100,
     notes:
-      "A matrix is invertible if and only if det(A) ≠ 0. Singular values represent stretch factors of the unit ball.",
+      "A matrix is invertible if and only if det(A) != 0. Singular values represent stretch factors of the unit ball.",
+    position: 2,
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 1).toISOString(),
   },
   {
@@ -217,6 +237,7 @@ export const INITIAL_MATERIALS: Material[] = [
     progress_seconds: 1540,
     duration_seconds: 1540,
     notes: "Born rule: Probability density equals square modulus of the wave function.",
+    position: 0,
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
   },
   {
@@ -233,6 +254,7 @@ export const INITIAL_MATERIALS: Material[] = [
     duration_seconds: 100,
     notes:
       "1. State space is a complex Hilbert space.\n2. Observables are self-adjoint operators.\n3. Measurement yields eigenvalues with probabilities given by projection theorem.",
+    position: 1,
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
   },
   {
@@ -249,38 +271,67 @@ export const INITIAL_MATERIALS: Material[] = [
     duration_seconds: 2100,
     notes:
       "Voltage-gated sodium channels initiate depolarization. Potassium channels mediate repolarization.",
+    position: 0,
     created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
   },
 ];
 
-// Local storage management functions
+export function sortSubjects(subjects: Subject[], mode: SubjectSortMode = "recent"): Subject[] {
+  return [...subjects].sort((a, b) => {
+    if (mode === "alphabetical") {
+      return (a.name || "").localeCompare(b.name || "");
+    }
+    if (mode === "exam") {
+      const exA = a.exam_date ? new Date(a.exam_date).getTime() : Number.MAX_SAFE_INTEGER;
+      const exB = b.exam_date ? new Date(b.exam_date).getTime() : Number.MAX_SAFE_INTEGER;
+      if (exA !== exB) return exA - exB;
+    }
+    const tA = new Date(a.updated_at || a.created_at || 0).getTime();
+    const tB = new Date(b.updated_at || b.created_at || 0).getTime();
+    if (tB !== tA) return tB - tA;
+    return (a.name || "").localeCompare(b.name || "");
+  });
+}
+
+export function sortMaterials(materials: Material[]): Material[] {
+  const kindOrder: Record<MaterialKind, number> = { document: 0, video: 1, playlist: 2 };
+  return [...materials].sort((a, b) => {
+    const posA =
+      a.position !== undefined && a.position !== null ? a.position : Number.MAX_SAFE_INTEGER;
+    const posB =
+      b.position !== undefined && b.position !== null ? b.position : Number.MAX_SAFE_INTEGER;
+    if (posA !== posB) return posA - posB;
+    const kA = kindOrder[a.kind] ?? 3;
+    const kB = kindOrder[b.kind] ?? 3;
+    if (kA !== kB) return kA - kB;
+    const timeA = new Date(a.created_at || 0).getTime();
+    const timeB = new Date(b.created_at || 0).getTime();
+    return timeA - timeB;
+  });
+}
+
 export function getStoredSubjects(userId: string): Subject[] {
-  if (typeof window === "undefined") return INITIAL_SUBJECTS;
+  if (typeof window === "undefined") return sortSubjects(INITIAL_SUBJECTS);
   try {
     const raw = localStorage.getItem(`atheneum_subjects_${userId}`);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-    // Check fallback legacy global key
-    const globalRaw = localStorage.getItem("atheneum_subjects");
-    if (globalRaw) {
-      const parsed = JSON.parse(globalRaw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) return sortSubjects(parsed);
     }
   } catch (err) {
     console.warn("[StudyStore] error reading subjects", err);
   }
-  // Initialize with initial defaults if clean install
-  setStoredSubjects(userId, INITIAL_SUBJECTS);
-  return INITIAL_SUBJECTS;
+  const seeded = INITIAL_SUBJECTS.map((s) => ({ ...s, user_id: userId }));
+  setStoredSubjects(userId, seeded);
+  return sortSubjects(seeded);
 }
 
 export function setStoredSubjects(userId: string, subjects: Subject[]) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(`atheneum_subjects_${userId}`, JSON.stringify(subjects));
-    localStorage.setItem("atheneum_subjects", JSON.stringify(subjects));
+    const sorted = sortSubjects(subjects);
+    localStorage.setItem(`atheneum_subjects_${userId}`, JSON.stringify(sorted));
+    void syncVaultSnapshotToPcFolder(userId);
     notifyChange();
   } catch (err) {
     console.warn("[StudyStore] error saving subjects", err);
@@ -288,62 +339,122 @@ export function setStoredSubjects(userId: string, subjects: Subject[]) {
 }
 
 export function getStoredMaterials(userId: string): Material[] {
-  if (typeof window === "undefined") return INITIAL_MATERIALS;
+  if (typeof window === "undefined") return sortMaterials(INITIAL_MATERIALS);
   try {
     const raw = localStorage.getItem(`atheneum_materials_${userId}`);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-    const globalRaw = localStorage.getItem("atheneum_materials");
-    if (globalRaw) {
-      const parsed = JSON.parse(globalRaw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) return sortMaterials(parsed);
     }
   } catch (err) {
     console.warn("[StudyStore] error reading materials", err);
   }
-  setStoredMaterials(userId, INITIAL_MATERIALS);
-  return INITIAL_MATERIALS;
+  const seeded = INITIAL_MATERIALS.map((m) => ({ ...m, user_id: userId }));
+  setStoredMaterials(userId, seeded);
+  return sortMaterials(seeded);
 }
 
 export function setStoredMaterials(userId: string, materials: Material[]) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(`atheneum_materials_${userId}`, JSON.stringify(materials));
-    localStorage.setItem("atheneum_materials", JSON.stringify(materials));
+    const sorted = sortMaterials(materials);
+    localStorage.setItem(`atheneum_materials_${userId}`, JSON.stringify(sorted));
+    void syncVaultSnapshotToPcFolder(userId);
     notifyChange();
   } catch (err) {
     console.warn("[StudyStore] error saving materials", err);
   }
 }
 
-export function saveProgress(
+export type SaveProgressResult = {
+  success: boolean;
+  error?: Error | null;
+};
+
+function isFirebaseSyncActive(userId: string): boolean {
+  const u = auth.currentUser;
+  return Boolean(
+    typeof window !== "undefined" && u && u.uid === userId && u.emailVerified && !u.isAnonymous,
+  );
+}
+
+export async function saveProgress(
   materialId: string,
   progressSeconds: number,
   durationSeconds?: number,
-) {
-  const userId = getActiveUserId();
-  const current = getStoredMaterials(userId);
-  const updated = current.map((m) => {
-    if (m.id !== materialId) return m;
-    return {
-      ...m,
+  playlistData?: { playlist_index?: number; playlist_video_id?: string | null },
+): Promise<SaveProgressResult> {
+  try {
+    const userId = getActiveUserId();
+    const current = getStoredMaterials(userId);
+    const updated = current.map((m) => {
+      if (m.id !== materialId) return m;
+      return {
+        ...m,
+        progress_seconds: Math.floor(progressSeconds),
+        duration_seconds:
+          durationSeconds && durationSeconds > 0 ? Math.floor(durationSeconds) : m.duration_seconds,
+        ...(playlistData?.playlist_index !== undefined
+          ? { playlist_index: playlistData.playlist_index }
+          : {}),
+        ...(playlistData?.playlist_video_id !== undefined
+          ? { playlist_video_id: playlistData.playlist_video_id }
+          : {}),
+        updated_at: new Date().toISOString(),
+      };
+    });
+    setStoredMaterials(userId, updated);
+
+    savePrivateMaterialState(materialId, {
       progress_seconds: Math.floor(progressSeconds),
-      duration_seconds:
-        durationSeconds && durationSeconds > 0 ? Math.floor(durationSeconds) : m.duration_seconds,
-      updated_at: new Date().toISOString(),
-    };
-  });
-  setStoredMaterials(userId, updated);
+      ...(playlistData?.playlist_index !== undefined
+        ? { playlist_index: playlistData.playlist_index }
+        : {}),
+    });
+
+    if (isFirebaseSyncActive(userId)) {
+      const mat = updated.find((m) => m.id === materialId);
+      if (mat) {
+        await upsertUserMaterialStateInFirestore(userId, materialId, {
+          watched: mat.watched,
+          progressSeconds: mat.progress_seconds,
+          playlistIndex: mat.playlist_index,
+          notes: mat.notes,
+        });
+        if (durationSeconds && durationSeconds > 0) {
+          await upsertMaterialInFirestore(mat);
+        }
+      }
+    }
+
+    return { success: true, error: null };
+  } catch (err) {
+    const errObj = err instanceof Error ? err : new Error(String(err));
+    return { success: false, error: errObj };
+  }
 }
 
-// React Query Hooks
-export function useSubjects() {
+export function useSubjects(sortMode: SubjectSortMode = "recent") {
   const userId = getActiveUserId();
   return useQuery({
-    queryKey: ["subjects", userId],
-    queryFn: () => getStoredSubjects(userId),
+    queryKey: ["subjects", userId, sortMode],
+    queryFn: async () => {
+      const local = getStoredSubjects(userId);
+      if (isFirebaseSyncActive(userId)) {
+        try {
+          const remote = await fetchUserSubjectsFromFirestore(userId);
+          if (remote.length > 0) {
+            const sortedRemote = sortSubjects(remote, sortMode);
+            setStoredSubjects(userId, sortedRemote);
+            return sortedRemote;
+          }
+          await Promise.all(local.map((s) => upsertSubjectInFirestore(s)));
+        } catch {
+          // fall back cleanly to PC storage
+        }
+      }
+      return sortSubjects(local, sortMode);
+    },
     staleTime: 1000 * 30,
   });
 }
@@ -351,10 +462,23 @@ export function useSubjects() {
 export function useSubject(subjectId: string) {
   const userId = getActiveUserId();
   return useQuery({
-    queryKey: ["subjects", userId, subjectId],
-    queryFn: () => {
-      const subs = getStoredSubjects(userId);
-      return subs.find((s) => s.id === subjectId) || null;
+    queryKey: ["subjects", userId, "single", subjectId],
+    queryFn: async () => {
+      const local = getStoredSubjects(userId);
+      const foundLocal = local.find((s) => s.id === subjectId);
+      if (foundLocal) return foundLocal;
+      if (isFirebaseSyncActive(userId)) {
+        try {
+          const remote = await fetchUserSubjectsFromFirestore(userId);
+          if (remote.length > 0) {
+            setStoredSubjects(userId, remote);
+            return remote.find((s) => s.id === subjectId) || null;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return null;
     },
   });
 }
@@ -363,9 +487,24 @@ export function useMaterials(subjectId: string) {
   const userId = getActiveUserId();
   return useQuery({
     queryKey: ["materials", userId, subjectId],
-    queryFn: () => {
-      const all = getStoredMaterials(userId);
-      return all.filter((m) => m.subject_id === subjectId);
+    queryFn: async () => {
+      const local = getStoredMaterials(userId);
+      if (isFirebaseSyncActive(userId)) {
+        try {
+          const remote = await fetchUserMaterialsFromFirestore(userId);
+          if (remote.length > 0) {
+            const sorted = sortMaterials(remote);
+            setStoredMaterials(userId, sorted);
+            return sorted.filter((m) => m.subject_id === subjectId);
+          }
+          const parentSubjects = getStoredSubjects(userId);
+          await Promise.all(parentSubjects.map((s) => upsertSubjectInFirestore(s)));
+          await Promise.all(local.map((m) => upsertMaterialInFirestore(m)));
+        } catch {
+          // fall back to PC storage
+        }
+      }
+      return sortMaterials(local.filter((m) => m.subject_id === subjectId));
     },
     staleTime: 1000 * 30,
   });
@@ -375,12 +514,29 @@ export function useAllMaterials() {
   const userId = getActiveUserId();
   return useQuery({
     queryKey: ["materials", "all", userId],
-    queryFn: () => getStoredMaterials(userId),
+    queryFn: async () => {
+      const local = sortMaterials(getStoredMaterials(userId));
+      if (isFirebaseSyncActive(userId)) {
+        try {
+          const remote = await fetchUserMaterialsFromFirestore(userId);
+          if (remote.length > 0) {
+            const sorted = sortMaterials(remote);
+            setStoredMaterials(userId, sorted);
+            return sorted;
+          }
+          const parentSubjects = getStoredSubjects(userId);
+          await Promise.all(parentSubjects.map((s) => upsertSubjectInFirestore(s)));
+          await Promise.all(local.map((m) => upsertMaterialInFirestore(m)));
+        } catch {
+          // fall back to PC storage
+        }
+      }
+      return local;
+    },
     staleTime: 1000 * 30,
   });
 }
 
-// Mutations
 export function useCreateSubject() {
   const queryClient = useQueryClient();
   const userId = getActiveUserId();
@@ -409,10 +565,17 @@ export function useCreateSubject() {
       };
       const updated = [newSubject, ...current];
       setStoredSubjects(userId, updated);
+      if (isFirebaseSyncActive(userId)) {
+        try {
+          await upsertSubjectInFirestore(newSubject);
+        } catch {
+          // saved safely on PC
+        }
+      }
       return newSubject;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["subjects"] });
+      void queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
   });
 }
@@ -447,10 +610,18 @@ export function useUpdateSubject() {
         };
       });
       setStoredSubjects(userId, updated);
-      return updated.find((s) => s.id === input.id);
+      const found = updated.find((s) => s.id === input.id);
+      if (found && isFirebaseSyncActive(userId)) {
+        try {
+          await upsertSubjectInFirestore(found);
+        } catch {
+          // saved on PC
+        }
+      }
+      return found;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["subjects"] });
+      void queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
   });
 }
@@ -462,17 +633,25 @@ export function useDeleteSubject() {
   return useMutation({
     mutationFn: async (id: string) => {
       const current = getStoredSubjects(userId);
-      const updated = current.filter((s) => s.id !== id);
-      setStoredSubjects(userId, updated);
-
-      // Clean up materials
+      setStoredSubjects(
+        userId,
+        current.filter((s) => s.id !== id),
+      );
       const materials = getStoredMaterials(userId).filter((m) => m.subject_id !== id);
       setStoredMaterials(userId, materials);
+
+      if (isFirebaseSyncActive(userId)) {
+        try {
+          await deleteSubjectInFirestore(id);
+        } catch {
+          // ignore
+        }
+      }
       return id;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["subjects"] });
-      queryClient.invalidateQueries({ queryKey: ["materials"] });
+      void queryClient.invalidateQueries({ queryKey: ["subjects"] });
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
     },
   });
 }
@@ -491,10 +670,15 @@ export function useCreateMaterial(defaultSubjectId?: string) {
       playlist_id?: string | null;
       duration_seconds?: number;
       notes?: string;
+      position?: number;
     }) => {
       const subjectId = input.subject_id || defaultSubjectId;
       if (!subjectId) throw new Error("subject_id is required");
       const current = getStoredMaterials(userId);
+      const subjectMaterials = current.filter((m) => m.subject_id === subjectId);
+      const maxPos = subjectMaterials.reduce((max, m) => Math.max(max, m.position ?? 0), -1);
+      const nextPos = input.position !== undefined ? input.position : maxPos + 1;
+
       const newMaterial: Material = {
         id: `mat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         user_id: userId,
@@ -508,15 +692,53 @@ export function useCreateMaterial(defaultSubjectId?: string) {
         progress_seconds: 0,
         duration_seconds: input.duration_seconds || 1800,
         notes: input.notes?.trim() || "",
+        position: nextPos,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-      const updated = [newMaterial, ...current];
+      const updated = sortMaterials([...current, newMaterial]);
       setStoredMaterials(userId, updated);
+
+      if (isFirebaseSyncActive(userId)) {
+        try {
+          await upsertMaterialInFirestore(newMaterial);
+        } catch {
+          // saved on PC
+        }
+      }
+
       return newMaterial;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["materials"] });
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
+    },
+  });
+}
+
+export function useReorderMaterials() {
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
+  return useMutation({
+    mutationFn: async (orderedList: Array<{ id: string; position: number }>) => {
+      const current = getStoredMaterials(userId);
+      const posMap = new Map(orderedList.map((item) => [item.id, item.position]));
+      const updated = current.map((m) => {
+        if (posMap.has(m.id)) {
+          return {
+            ...m,
+            position: posMap.get(m.id)!,
+            updated_at: new Date().toISOString(),
+          };
+        }
+        return m;
+      });
+      const sorted = sortMaterials(updated);
+      setStoredMaterials(userId, sorted);
+      return sorted;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
     },
   });
 }
@@ -534,6 +756,8 @@ export function useUpdateMaterial() {
       watched?: boolean;
       progress_seconds?: number;
       duration_seconds?: number;
+      playlist_index?: number;
+      playlist_video_id?: string | null;
       notes?: string;
     }) => {
       const current = getStoredMaterials(userId);
@@ -548,15 +772,65 @@ export function useUpdateMaterial() {
             input.progress_seconds !== undefined ? input.progress_seconds : m.progress_seconds,
           duration_seconds:
             input.duration_seconds !== undefined ? input.duration_seconds : m.duration_seconds,
+          playlist_index:
+            input.playlist_index !== undefined ? input.playlist_index : m.playlist_index,
+          playlist_video_id:
+            input.playlist_video_id !== undefined ? input.playlist_video_id : m.playlist_video_id,
           notes: input.notes !== undefined ? input.notes : m.notes,
           updated_at: new Date().toISOString(),
         };
       });
       setStoredMaterials(userId, updated);
-      return updated.find((m) => m.id === input.id);
+
+      if (
+        input.watched !== undefined ||
+        input.progress_seconds !== undefined ||
+        input.playlist_index !== undefined ||
+        input.notes !== undefined
+      ) {
+        savePrivateMaterialState(input.id, {
+          ...(input.watched !== undefined ? { watched: input.watched } : {}),
+          ...(input.progress_seconds !== undefined
+            ? { progress_seconds: input.progress_seconds }
+            : {}),
+          ...(input.playlist_index !== undefined ? { playlist_index: input.playlist_index } : {}),
+          ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        });
+      }
+
+      const savedItem = updated.find((m) => m.id === input.id);
+
+      if (savedItem && isFirebaseSyncActive(userId)) {
+        try {
+          if (
+            input.watched !== undefined ||
+            input.progress_seconds !== undefined ||
+            input.playlist_index !== undefined ||
+            input.notes !== undefined
+          ) {
+            await upsertUserMaterialStateInFirestore(userId, savedItem.id, {
+              watched: savedItem.watched,
+              progressSeconds: savedItem.progress_seconds,
+              playlistIndex: savedItem.playlist_index,
+              notes: savedItem.notes,
+            });
+          }
+          if (
+            input.title !== undefined ||
+            input.url !== undefined ||
+            input.duration_seconds !== undefined
+          ) {
+            await upsertMaterialInFirestore(savedItem);
+          }
+        } catch {
+          // saved on PC
+        }
+      }
+
+      return savedItem;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["materials"] });
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
     },
   });
 }
@@ -568,21 +842,22 @@ export function useDeleteMaterial() {
   return useMutation({
     mutationFn: async (id: string) => {
       const current = getStoredMaterials(userId);
-      const updated = current.filter((m) => m.id !== id);
-      setStoredMaterials(userId, updated);
+      setStoredMaterials(
+        userId,
+        current.filter((m) => m.id !== id),
+      );
       return id;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["materials"] });
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
     },
   });
 }
 
-// Data Export & Import utilities for student backups
 export function exportStudyData(): string {
   const userId = getActiveUserId();
   const data = {
-    version: 1,
+    version: 2,
     exported_at: new Date().toISOString(),
     subjects: getStoredSubjects(userId),
     materials: getStoredMaterials(userId),
@@ -613,8 +888,14 @@ export function importStudyData(jsonString: string): { success: boolean; message
 
 export function resetStudyDataToDefaults() {
   const userId = getActiveUserId();
-  setStoredSubjects(userId, INITIAL_SUBJECTS);
-  setStoredMaterials(userId, INITIAL_MATERIALS);
+  setStoredSubjects(
+    userId,
+    INITIAL_SUBJECTS.map((s) => ({ ...s, user_id: userId })),
+  );
+  setStoredMaterials(
+    userId,
+    INITIAL_MATERIALS.map((m) => ({ ...m, user_id: userId })),
+  );
 }
 
 export function subjectProgress(materials: Material[]) {
@@ -625,74 +906,4 @@ export function subjectProgress(materials: Material[]) {
     watched,
     total: materials.length,
   };
-}
-
-export type ReminderFrequency = "daily" | "weekly";
-
-export type NotificationSettings = {
-  new_material_email: boolean;
-  watch_reminder_email: boolean;
-  reminder_frequency: ReminderFrequency;
-  contact_email: string | null;
-};
-
-const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
-  new_material_email: true,
-  watch_reminder_email: true,
-  reminder_frequency: "weekly",
-  contact_email: null,
-};
-
-export const notificationSettingsKey = ["notification-settings"] as const;
-
-export function getStoredNotificationSettings(userId: string): NotificationSettings {
-  if (typeof window === "undefined") return DEFAULT_NOTIFICATION_SETTINGS;
-  try {
-    const raw = localStorage.getItem(`atheneum_notifications_${userId}`);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return { ...DEFAULT_NOTIFICATION_SETTINGS, ...parsed };
-    }
-  } catch (err) {
-    console.warn("[StudyStore] error reading notification settings", err);
-  }
-  return DEFAULT_NOTIFICATION_SETTINGS;
-}
-
-export function setStoredNotificationSettings(userId: string, settings: NotificationSettings) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(`atheneum_notifications_${userId}`, JSON.stringify(settings));
-    notifyChange();
-  } catch (err) {
-    console.warn("[StudyStore] error saving notification settings", err);
-  }
-}
-
-export function useNotificationSettings() {
-  const userId = getActiveUserId();
-  return useQuery({
-    queryKey: [...notificationSettingsKey, userId],
-    queryFn: () => getStoredNotificationSettings(userId),
-  });
-}
-
-export function useUpdateNotificationSettings() {
-  const queryClient = useQueryClient();
-  const userId = getActiveUserId();
-
-  return useMutation({
-    mutationFn: async (input: Partial<NotificationSettings>) => {
-      const current = getStoredNotificationSettings(userId);
-      const updated: NotificationSettings = {
-        ...current,
-        ...input,
-      };
-      setStoredNotificationSettings(userId, updated);
-      return updated;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: notificationSettingsKey });
-    },
-  });
 }

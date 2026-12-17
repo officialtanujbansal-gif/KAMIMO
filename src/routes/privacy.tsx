@@ -35,28 +35,18 @@ export const Route = createFileRoute("/privacy")({
 function PrivacyPolicyPage() {
   return (
     <div className="relative min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
-      {/* Gridscape Backdrop */}
-      <div
-        className="fixed inset-0 pointer-events-none z-0 gridscape-bg gridscape-mask opacity-80"
-        aria-hidden="true"
-      />
-      <div
-        className="fixed top-20 left-1/2 -translate-x-1/2 w-[42rem] h-[20rem] bg-primary/10 rounded-full blur-3xl pointer-events-none z-0 animate-glow-pulse"
-        aria-hidden="true"
-      />
-
-      <header className="relative z-10 border-b border-border/80 bg-background/80 backdrop-blur-md">
+      <header className="relative z-10 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 group lossless-press">
-            <span className="flex items-center justify-center group-hover:scale-105 transition-transform duration-300 shrink-0">
+          <Link to="/" className="flex items-center gap-3 group">
+            <span className="flex items-center justify-center shrink-0">
               <AtheneumLogo size={32} />
             </span>
             <div className="flex flex-col">
-              <span className="font-sans font-bold text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
+              <span className="font-serif font-bold text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
                 Atheneum
               </span>
-              <span className="gridscape-coord text-[9px] text-muted-foreground/70 tracking-wider">
-                PERSONAL STUDY VAULT
+              <span className="font-mono text-[10px] text-muted-foreground tracking-wider uppercase">
+                Personal Study Vault
               </span>
             </div>
           </Link>
@@ -66,7 +56,7 @@ function PrivacyPolicyPage() {
                 <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Home
               </Link>
             </Button>
-            <Button asChild size="sm" className="lossless-press text-xs h-8.5">
+            <Button asChild size="sm" className="text-xs h-8.5">
               <Link to="/auth">Sign in</Link>
             </Button>
           </div>
@@ -75,12 +65,12 @@ function PrivacyPolicyPage() {
 
       <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <BackButton label="Back to previous" fallback="/" />
-        <div className="space-y-4 border-b border-border/80 pb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border/80 bg-card text-[11px] gridscape-coord text-muted-foreground shadow-2xs">
-            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-            <span>TRANSPARENCY & USER DATA PROTECTION</span>
+        <div className="space-y-4 border-b border-border pb-8">
+          <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-primary">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>Transparency &amp; User Data Protection</span>
           </div>
-          <h1 className="font-sans text-3xl sm:text-5xl font-bold tracking-tight text-foreground">
+          <h1 className="font-serif text-3xl sm:text-5xl font-bold tracking-tight text-foreground">
             Privacy Policy
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -119,7 +109,7 @@ function PrivacyPolicyPage() {
               study vault.
             </p>
             <div className="rounded-xl border border-border/80 bg-card p-5 space-y-3 shadow-xs">
-              <h3 className="font-semibold text-foreground text-sm uppercase tracking-wider gridscape-coord">
+              <h3 className="font-mono font-semibold text-foreground text-xs uppercase tracking-wider">
                 Scope Limitation &amp; User Isolation
               </h3>
               <ul className="space-y-2 text-xs sm:text-sm">
@@ -224,18 +214,39 @@ function PrivacyPolicyPage() {
           {/* Section 5 */}
           <section className="space-y-3 border-t border-border/80 pt-8">
             <h2 className="font-sans text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
-              <Mail className="h-5 w-5 text-primary" /> 5. Contact Information
+              <Mail className="h-5 w-5 text-primary" /> 5. Data Controller &amp; Contact Details
             </h2>
             <p>
-              If you have any questions about this Privacy Policy, your data, or our security
-              practices, please visit our{" "}
+              The data controller responsible for the processing of your personal information is{" "}
+              <strong className="text-foreground font-mono">[BUSINESS_NAME]</strong>.
+            </p>
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-1.5 text-xs text-muted-foreground">
+              <p>
+                <strong>Operator / Legal Entity:</strong>{" "}
+                <span className="font-mono text-foreground">[BUSINESS_NAME]</span>
+              </p>
+              <p>
+                <strong>Registered Office Address:</strong>{" "}
+                <span className="font-mono text-foreground">[BUSINESS_ADDRESS]</span>
+              </p>
+              <p>
+                <strong>Data Protection &amp; Support Inquiries:</strong>{" "}
+                <span className="font-mono text-foreground">[CONTACT_EMAIL]</span>
+              </p>
+              <p>
+                <strong>Governing Law &amp; Jurisdiction:</strong>{" "}
+                <span className="font-mono text-foreground">[GOVERNING_LAW]</span>
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground pt-1">
+              You may also reach our team via our{" "}
               <Link
                 to="/contact"
                 className="text-primary underline hover:text-primary/80 font-medium"
               >
                 Contact Page
-              </Link>{" "}
-              or reach out to our team.
+              </Link>
+              .
             </p>
           </section>
         </div>
@@ -243,13 +254,16 @@ function PrivacyPolicyPage() {
 
       <footer className="relative z-10 border-t border-border/80 py-10 bg-background/60 backdrop-blur-xs">
         <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted-foreground">
-          <p>Atheneum — Gridscape Precision Study Management.</p>
+          <p>Atheneum — Atelier Study Vault.</p>
           <div className="flex items-center gap-4 text-xs">
             <Link to="/privacy" className="hover:text-foreground transition-colors">
               Privacy Policy
             </Link>
             <Link to="/terms" className="hover:text-foreground transition-colors">
               Terms of Service
+            </Link>
+            <Link to="/cookies" className="hover:text-foreground transition-colors">
+              Cookie Notice
             </Link>
             <Link to="/contact" className="hover:text-foreground transition-colors">
               Contact

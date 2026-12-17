@@ -82,51 +82,40 @@ export function QuickResumeBanner({ subjects, materials }: QuickResumeBannerProp
   };
 
   return (
-    <div className="mb-6 overflow-hidden rounded-xl border border-primary/30 bg-gradient-to-r from-primary/10 via-card to-card p-4 sm:p-5 shadow-sm transition-all hover:border-primary/50 relative group">
-      {/* Corner crosshairs indicator */}
-      <div className="absolute top-2 right-2 flex items-center gap-1.5 opacity-60 group-hover:opacity-100 transition-opacity">
-        <span className="gridscape-coord text-[9px] text-primary font-semibold">
-          [ QUICK RESUME MATRIX ]
-        </span>
-      </div>
-
+    <div className="mb-6 overflow-hidden rounded-xl border border-border bg-card p-4 sm:p-5 transition-colors hover:border-primary/40">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
           <div
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-sm transition-transform duration-300 group-hover:scale-105"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white"
             style={{ backgroundColor: subject.color }}
           >
             {materialKind === "document" ? (
-              <FileText className="h-6 w-6" />
+              <FileText className="h-5 w-5" />
             ) : materialKind === "playlist" ? (
-              <ListVideo className="h-6 w-6" />
+              <ListVideo className="h-5 w-5" />
             ) : (
-              <Play className="h-6 w-6 fill-current ml-0.5" />
+              <Play className="h-5 w-5 fill-current ml-0.5" />
             )}
           </div>
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className="inline-block transform -rotate-1 px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-pink-500 text-white shadow-[1px_1px_0px_rgba(0,0,0,1)] border border-black uppercase">
-                RESUME GRINDSET 🔥
+            <div className="flex flex-wrap items-center gap-2 mb-1 text-[11px] font-mono text-muted-foreground">
+              <span className="inline-flex items-center gap-1 text-primary font-semibold uppercase tracking-wider">
+                <Clock className="h-3 w-3" />
+                Resume Study
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-background/80 text-foreground shadow-2xs">
-                <Clock className="h-3 w-3 text-amber-500" />
-                <span>Last Accessed Node</span>
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium border ${category.badgeBg} ${category.badgeBorder} ${category.badgeText}`}
-              >
+              <span>·</span>
+              <span className="inline-flex items-center gap-1">
                 <CategoryIcon className="h-3 w-3" />
                 <span>{category.name}</span>
               </span>
             </div>
 
-            <h3 className="font-heading font-bold text-base sm:text-lg text-foreground tracking-tight truncate">
+            <h3 className="font-serif font-semibold text-base sm:text-lg text-foreground tracking-tight truncate">
               {materialTitle || subject.name}
             </h3>
-            <p className="font-subhead text-xs text-muted-foreground truncate">
-              Subject Matrix: <span className="font-medium text-foreground">{subject.name}</span>
+            <p className="text-xs text-muted-foreground truncate">
+              Subject: <span className="font-medium text-foreground">{subject.name}</span>
             </p>
           </div>
         </div>
@@ -134,11 +123,11 @@ export function QuickResumeBanner({ subjects, materials }: QuickResumeBannerProp
         <Button
           onClick={handleJumpIn}
           size="default"
-          className="h-10 px-5 gap-2 shrink-0 shadow-md lossless-press group/btn w-full sm:w-auto font-subhead font-bold"
+          className="h-9.5 px-5 gap-2 shrink-0 w-full sm:w-auto font-medium"
         >
           <Play className="h-3.5 w-3.5 fill-current" />
-          <span>Lock Back In 🔒</span>
-          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/btn:translate-x-0.5" />
+          <span>Continue Studying</span>
+          <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       </div>
     </div>

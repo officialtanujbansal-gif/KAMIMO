@@ -1,14 +1,14 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
+# Atheneum Robots Directive
 User-agent: *
 Allow: /
+Allow: /how-to-use
+Allow: /contact
+Allow: /privacy
+Allow: /terms
+Allow: /cookies
+Disallow: /admin
+Disallow: /settings
+Disallow: /documents/upload
+Disallow: /viewer
+
+Sitemap: https://atheneum.study/sitemap.xml

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useSubjects, useAllMaterials, subjectProgress } from "@/lib/atheneum";
-import { Sparkles, Plus, Upload, ArrowRight, Sun, Moon, Sunset, Coffee } from "lucide-react";
+import { Sparkles, BookOpen, Upload, ArrowRight, Sun, Moon, Sunset, Coffee } from "lucide-react";
 import { AtheneumLogo } from "@/components/AtheneumLogo";
 import { Link, useLocation } from "@tanstack/react-router";
 
@@ -49,7 +49,7 @@ export function WelcomeDialog() {
       return {
         timeGreeting: "Good morning",
         TimeIcon: Sun,
-        timeColor: "text-amber-500",
+        timeColor: "text-primary",
         period: "Morning Reading",
       };
     }
@@ -57,7 +57,7 @@ export function WelcomeDialog() {
       return {
         timeGreeting: "Good afternoon",
         TimeIcon: Sunset,
-        timeColor: "text-orange-500",
+        timeColor: "text-primary",
         period: "Afternoon Study",
       };
     }
@@ -65,14 +65,14 @@ export function WelcomeDialog() {
       return {
         timeGreeting: "Good evening",
         TimeIcon: Moon,
-        timeColor: "text-indigo-400",
+        timeColor: "text-primary",
         period: "Evening Session",
       };
     }
     return {
       timeGreeting: "Night study hours",
       TimeIcon: Coffee,
-      timeColor: "text-violet-400",
+      timeColor: "text-primary",
       period: "Quiet Reading",
     };
   }, []);
@@ -113,18 +113,18 @@ export function WelcomeDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="sm:max-w-md p-0 overflow-hidden border-border bg-card shadow-2xl">
         {/* Top atmospheric banner with BIG greeting */}
-        <div className="relative bg-gradient-to-br from-primary/15 via-accent/20 to-background p-5 sm:p-6 border-b">
+        <div className="relative bg-card p-5 sm:p-6 border-b border-border">
           <div className="space-y-2.5">
             {/* Small eyebrow & period indicator */}
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-primary/80">
+              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-primary">
                 <span className="flex items-center justify-center shrink-0">
                   <AtheneumLogo size={16} />
                 </span>
                 <span>Atheneum Studies</span>
               </div>
-              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-border/60 bg-background/70 backdrop-blur font-medium text-muted-foreground">
-                <TimeIcon className={`h-3 w-3 ${timeColor}`} />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-muted-foreground">
+                <TimeIcon className={`h-3.5 w-3.5 ${timeColor}`} />
                 {period}
               </span>
             </div>
@@ -201,8 +201,8 @@ export function WelcomeDialog() {
               className="w-full text-[11px] h-7.5 justify-center px-2"
               onClick={handleDismiss}
             >
-              <Link to="/documents/upload">
-                <Upload className="mr-1 h-3 w-3" /> Upload Files
+              <Link to="/viewer">
+                <BookOpen className="mr-1 h-3 w-3 text-primary" /> Atelier Reader
               </Link>
             </Button>
             <Button
@@ -212,8 +212,8 @@ export function WelcomeDialog() {
               className="w-full text-[11px] h-7.5 justify-center px-2"
               onClick={handleDismiss}
             >
-              <Link to="/dashboard">
-                <Plus className="mr-1 h-3 w-3" /> New Subject
+              <Link to="/documents/upload">
+                <Upload className="mr-1 h-3 w-3" /> Import Files
               </Link>
             </Button>
           </div>

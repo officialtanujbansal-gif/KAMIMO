@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { getActiveUserId } from "@/lib/userPrivateState";
 
 export interface ErrorLogItem {
   id: string;
@@ -37,12 +37,28 @@ function saveStoredErrorLogs(logs: ErrorLogItem[]) {
   }
 }
 
-// In-memory fallback buffer for logs
 let localErrorLogBuffer: ErrorLogItem[] = getStoredErrorLogs();
 
-/**
- * Centrally log any user-facing or background errors into storage buffer
- */
+export function sanitizeErrorPayload(raw?: string | null): string {
+  if (!raw) return "";
+  return raw
+    .replace(/(["']?notes?["']?\s*[:=]\s*["'])(?:(?=(\\?))\2.)*?(["'])/gi, "$1[REDACTED_NOTE]$3")
+    .replace(
+      /(["']?content["']?\s*[:=]\s*["'])(?:(?=(\\?))\2.)*?(["'])/gi,
+      "$1[REDACTED_CONTENT]$3",
+    )
+    .replace(
+      /(["']?(?:password|refresh_?token|access_?token|client_?secret|service_?role_?key)["']?\s*[:=]\s*["'])(?:(?=(\\?))\2.)*?(["'])/gi,
+      "$1[REDACTED_SECRET]$3",
+    )
+    .replace(/ya29\.[A-Za-z0-9\-_]+/g, "[REDACTED_GOOGLE_TOKEN]")
+    .replace(/1\/\/[A-Za-z0-9\-_]+/g, "[REDACTED_GOOGLE_REFRESH]")
+    .replace(/AIza[0-9A-Za-z\-_]{20,}/g, "[REDACTED_API_KEY]")
+    .replace(/sk-[A-Za-z0-9\-_]{16,}/g, "[REDACTED_SECRET_KEY]")
+    .replace(/eyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+/g, "[REDACTED_JWT]")
+    .replace(/(bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1[REDACTED_TOKEN]");
+}
+
 export async function logUserError(params: {
   message: string;
   code?: string | null;
@@ -54,39 +70,24 @@ export async function logUserError(params: {
   userName?: string | null;
 }): Promise<string> {
   const errorId = `err_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
-  let currentUserId: string | null = null;
-  let currentUserEmail: string | null = null;
-  try {
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.user) {
-      currentUserId = data.session.user.id;
-      currentUserEmail = data.session.user.email ?? null;
-    }
-  } catch {
-    // ignore
-  }
-
-  const currentUrl =
-    typeof window !== "undefined"
-      ? `${window.location.pathname}${window.location.search}`
-      : undefined;
+  const currentUserId = params.userId ?? getActiveUserId();
+  const currentUrl = typeof window !== "undefined" ? `${window.location.pathname}` : undefined;
 
   const errorEntry: ErrorLogItem = {
     id: errorId,
-    user_id: params.userId ?? currentUserId,
-    user_email: params.userEmail ?? currentUserEmail,
-    user_name: params.userName ?? null,
-    error_message: (params.message || "Unknown error").slice(0, 4990),
+    user_id: currentUserId,
+    user_email: null,
+    user_name: null,
+    error_message: sanitizeErrorPayload(params.message || "Unknown error").slice(0, 4990),
     error_code: params.code ? String(params.code).slice(0, 95) : null,
-    error_stack: params.stack ? String(params.stack).slice(0, 9990) : null,
+    error_stack: sanitizeErrorPayload(params.stack ? String(params.stack) : null).slice(0, 9990),
     severity: params.severity || "error",
-    component_or_url: (params.componentOrUrl || currentUrl || null)?.slice(0, 490) ?? null,
+    component_or_url:
+      sanitizeErrorPayload(params.componentOrUrl || currentUrl || "").slice(0, 490) || null,
     status: "unresolved",
     created_at: new Date().toISOString(),
   };
 
-  // Push to local buffer
   localErrorLogBuffer.unshift(errorEntry);
   if (localErrorLogBuffer.length > 200) {
     localErrorLogBuffer.pop();
@@ -96,9 +97,6 @@ export async function logUserError(params: {
   return errorId;
 }
 
-/**
- * Fetch error logs for Administrator Console
- */
 export async function fetchPlatformErrorLogs(maxCount = 100): Promise<ErrorLogItem[]> {
   const stored = getStoredErrorLogs();
   if (stored.length > 0) {
@@ -107,17 +105,12 @@ export async function fetchPlatformErrorLogs(maxCount = 100): Promise<ErrorLogIt
   return [...localErrorLogBuffer].slice(0, maxCount);
 }
 
-/**
- * Update error log resolution status
- */
 export async function updateErrorLogStatus(
   errorId: string,
   status: "unresolved" | "investigating" | "resolved",
   adminUserId?: string,
 ): Promise<void> {
   const resolved_at = status === "resolved" ? new Date().toISOString() : null;
-
-  // Update local buffer
   const idx = localErrorLogBuffer.findIndex((e) => e.id === errorId);
   const existingItem = localErrorLogBuffer[idx];
   if (idx >= 0 && existingItem) {
@@ -131,9 +124,6 @@ export async function updateErrorLogStatus(
   }
 }
 
-/**
- * Delete an individual error log
- */
 export async function deleteErrorLog(errorId: string): Promise<void> {
   const idx = localErrorLogBuffer.findIndex((e) => e.id === errorId);
   if (idx >= 0) {
@@ -142,10 +132,8 @@ export async function deleteErrorLog(errorId: string): Promise<void> {
   }
 }
 
-// Global browser window exception listener setup
 if (typeof window !== "undefined") {
   window.addEventListener("error", (event) => {
-    // Avoid noisy browser extension errors
     if (
       event.filename &&
       (event.filename.includes("chrome-extension") || event.filename.includes("moz-extension"))
@@ -169,7 +157,6 @@ if (typeof window !== "undefined") {
           ? reason
           : "Unhandled Promise Rejection";
 
-    // Filter benign websocket notices in dev
     if (msg.includes("websocket") || msg.includes("Failed to fetch dynamically imported module")) {
       return;
     }

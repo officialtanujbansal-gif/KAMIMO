@@ -1,8 +1,11 @@
 export type AiContextPayload = {
   subject?: string;
+  subjectId?: string;
+  materialId?: string;
   documentName?: string;
   initialQuestion?: string;
   screenText?: string;
+  action?: "chat" | "summarise_notes" | "make_quiz" | "make_flashcards" | "explain_simply";
 };
 
 export const OPEN_AI_ASSISTANT_EVENT = "atheneum-open-ai-assistant";

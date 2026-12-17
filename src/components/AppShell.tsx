@@ -1,151 +1,172 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { Bell, Compass, Cpu, Share2 } from "lucide-react";
+import { BookOpen, FileText, FolderArchive, Keyboard, Moon, Share2, Sun } from "lucide-react";
 import { WelcomeDialog } from "@/components/WelcomeDialog";
-import { OmniStudioDialog } from "@/components/OmniStudioDialog";
 import { FloatingAiAssistant } from "@/components/FloatingAiAssistant";
 import { openAiAssistant } from "@/lib/aiAssistantEvents";
-import { FloatingScratchpad } from "@/components/FloatingScratchpad";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { GlobalCommandPalette } from "@/components/GlobalCommandPalette";
 import { AtheneumLogo, AthenAiLogo } from "@/components/AtheneumLogo";
-import { DeviceThemeSelector } from "@/components/DeviceThemeSelector";
 import { MyVaultStashDialog } from "@/components/MyVaultStashDialog";
-import { StudyMusicPlayer } from "@/components/StudyMusicPlayer";
+import { KeyboardShortcutsDialog } from "@/components/KeyboardShortcutsDialog";
+import { openKeyboardShortcuts } from "@/lib/keyboardShortcutEvents";
 import { openVaultStash } from "@/lib/vaultStashEvents";
-import { openMusicPlayer } from "@/lib/musicPlayerEvents";
-import { OPEN_DEVICE_THEME_EVENT } from "@/lib/deviceTheme";
+import { useDeviceTheme } from "@/lib/deviceTheme";
+import { useFeatureFlags } from "@/lib/featureFlags";
+import { cn } from "@/lib/utils";
 
-export function AppShell({ children }: { children: ReactNode }) {
-  const [deviceThemeOpen, setDeviceThemeOpen] = useState(false);
-
-  useEffect(() => {
-    const handleOpenTheme = () => setDeviceThemeOpen(true);
-    window.addEventListener(OPEN_DEVICE_THEME_EVENT, handleOpenTheme);
-    return () => window.removeEventListener(OPEN_DEVICE_THEME_EVENT, handleOpenTheme);
-  }, []);
+export function AppShell({
+  children,
+  variant = "default",
+}: {
+  children: ReactNode;
+  variant?: "default" | "studio";
+}) {
+  const { isEnabled } = useFeatureFlags();
+  const { isDark, toggleDarkMode } = useDeviceTheme();
+  const isStudio = variant === "studio";
 
   return (
-    <div className="relative min-h-screen bg-background selection:bg-primary/20 selection:text-primary overflow-x-hidden font-body">
-      {/* Gridscape Architectural Matrix Backdrop */}
-      <div
-        className="fixed inset-0 pointer-events-none z-0 gridscape-bg gridscape-mask opacity-75"
-        aria-hidden="true"
-      />
-      {/* Sub-grid radial glow */}
-      <div
-        className="fixed -top-40 left-1/2 -translate-x-1/2 w-[48rem] h-[24rem] bg-primary/10 rounded-full blur-3xl pointer-events-none z-0 animate-glow-pulse"
-        aria-hidden="true"
-      />
-
+    <div
+      className={cn(
+        "relative bg-background text-foreground selection:bg-primary/20 selection:text-primary",
+        isStudio ? "flex h-screen flex-col overflow-hidden" : "min-h-screen overflow-x-hidden",
+      )}
+    >
       <WelcomeDialog />
-      <OmniStudioDialog />
-      <DeviceThemeSelector open={deviceThemeOpen} onOpenChange={setDeviceThemeOpen} />
-      <MyVaultStashDialog />
+      {isEnabled("google_drive") && <MyVaultStashDialog />}
+      <KeyboardShortcutsDialog />
 
-      <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/85 backdrop-blur-md transition-all duration-200">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6">
-          {/* Left section: Logo & Primary Nav Tabs */}
-          <div className="flex items-center gap-2.5 sm:gap-5 min-w-0 shrink">
+      {/* Top Bar Contract: Single-line Atelier wordmark + hairline nav links + utility controls */}
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-background/95 backdrop-blur-sm shrink-0">
+        <div
+          className={cn(
+            "mx-auto flex h-13 items-center justify-between gap-4 px-4 sm:px-6",
+            isStudio ? "max-w-none" : "max-w-6xl",
+          )}
+        >
+          {/* Left Zone: Single-line Wordmark + Editorial Nav */}
+          <div className="flex items-center gap-6 min-w-0">
             <Link
-              to="/dashboard"
-              className="flex items-center gap-2.5 group lossless-press shrink-0"
+              to="/viewer"
+              search={{
+                path: undefined,
+                url: undefined,
+                name: undefined,
+                subjectId: undefined,
+                token: undefined,
+              }}
+              className="flex items-center gap-2 shrink-0 whitespace-nowrap group"
             >
-              <span className="relative flex items-center justify-center group-hover:scale-105 transition-transform duration-300 shrink-0">
-                <AtheneumLogo size={28} />
-                <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-background" />
+              <AtheneumLogo size={24} />
+              <span className="font-serif font-semibold text-lg tracking-tight text-foreground group-hover:text-primary transition-colors">
+                Atheneum
               </span>
-              <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-heading font-bold text-base sm:text-lg tracking-tight leading-none text-foreground group-hover:text-primary transition-colors">
-                    Atheneum
-                  </span>
-                  {/* Playful Gen-Z Sticker Badge */}
-                  <span className="hidden sm:inline-flex transform -rotate-2 px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-emerald-400 text-black shadow-[1.5px_1.5px_0px_rgba(0,0,0,1)] border border-black uppercase tracking-wider">
-                    LOCKED IN ⚡
-                  </span>
-                </div>
-                <span className="gridscape-coord text-[8px] sm:text-[9px] text-muted-foreground/80 mt-0.5 hidden xs:block">
-                  VAULT // 0.8 GEN-Z
-                </span>
-              </div>
             </Link>
 
-            {/* Segmented Primary Navigation: Show logo on initial, show particular option name only on hover */}
-            <nav className="flex items-center gap-1 rounded-lg bg-muted/60 p-0.5 sm:p-1 border border-border/60 shrink-0 font-subhead">
+            <nav className="flex items-center gap-1 sm:gap-4 text-xs font-medium">
+              <Link
+                to="/viewer"
+                search={{
+                  path: undefined,
+                  url: undefined,
+                  name: undefined,
+                  subjectId: undefined,
+                  token: undefined,
+                }}
+                className="flex items-center gap-1.5 h-13 px-2 border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+                activeProps={{
+                  className: "!border-primary !text-foreground font-semibold",
+                }}
+                title="Atelier PDF Reader"
+              >
+                <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="hidden sm:inline">Atelier Reader</span>
+              </Link>
+
               <Link
                 to="/dashboard"
                 activeOptions={{ exact: true }}
-                className="group flex items-center justify-center h-8 w-8 hover:w-auto p-0 hover:px-2.5 rounded-md text-xs font-semibold text-muted-foreground hover:text-foreground transition-all duration-300 select-none whitespace-nowrap cursor-pointer hover:bg-background/80"
+                className="flex items-center gap-1.5 h-13 px-2 border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
                 activeProps={{
-                  className:
-                    "!bg-background !text-foreground shadow-2xs font-bold border border-border/60",
+                  className: "!border-primary !text-foreground font-semibold",
                 }}
-                title="Studies Vault"
+                title="Subjects & Coursework"
               >
-                <Compass className="h-4 w-4 text-primary shrink-0 transition-transform duration-200 group-hover:scale-110" />
-                <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 group-hover:max-w-28 group-hover:opacity-100 group-hover:ml-1.5 transition-all duration-300 ease-out font-medium">
-                  Studies
-                </span>
+                <BookOpen className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="hidden sm:inline">Studies</span>
               </Link>
 
               <Link
-                to="/shared"
-                className="group flex items-center justify-center h-8 w-8 hover:w-auto p-0 hover:px-2.5 rounded-md text-xs font-semibold text-muted-foreground hover:text-foreground transition-all duration-300 select-none whitespace-nowrap cursor-pointer hover:bg-background/80"
+                to="/documents"
+                className="flex items-center gap-1.5 h-13 px-2 border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
                 activeProps={{
-                  className:
-                    "!bg-background !text-foreground shadow-2xs font-bold border border-border/60",
+                  className: "!border-primary !text-foreground font-semibold",
                 }}
-                title="Shared Library"
+                title="PC Document Vault"
               >
-                <Share2 className="h-4 w-4 text-amber-500 shrink-0 transition-transform duration-200 group-hover:scale-110" />
-                <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 group-hover:max-w-32 group-hover:opacity-100 group-hover:ml-1.5 transition-all duration-300 ease-out font-medium">
-                  Shared Library
-                </span>
+                <FolderArchive className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="hidden md:inline">Vault</span>
               </Link>
+
+              {isEnabled("shared_library") && (
+                <Link
+                  to="/shared"
+                  className="flex items-center gap-1.5 h-13 px-2 border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+                  activeProps={{
+                    className: "!border-primary !text-foreground font-semibold",
+                  }}
+                  title="Shared Library"
+                >
+                  <Share2 className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <span className="hidden lg:inline">Shared</span>
+                </Link>
+              )}
             </nav>
           </div>
 
-          {/* Center/Right section: Search, AthenAI, Notifications & Profile */}
-          <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 shrink-0">
-            {/* Global Command Palette Spotlight Search (Ctrl+K) */}
+          {/* Right Zone: Search, AthenAI, Theme Toggle, Shortcuts, Profile */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <GlobalCommandPalette />
 
-            {/* Quick AthenAI Trigger Button in Header: Logo on initial, reveals name only on hover */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => openAiAssistant()}
-              className="group h-8 w-8 hover:w-auto p-0 hover:px-2.5 text-xs text-muted-foreground hover:text-foreground border-border/70 bg-card/60 hover:bg-card hover:border-primary/40 transition-all duration-300 shrink-0 inline-flex items-center justify-center shadow-2xs rounded-lg"
-              title="Open AthenAI Study Intelligence"
-            >
-              <AthenAiLogo
-                size={16}
-                className="shrink-0 group-hover:scale-110 transition-transform"
-              />
-              <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 group-hover:max-w-24 group-hover:opacity-100 group-hover:ml-1.5 transition-all duration-300 ease-out font-semibold">
-                AthenAI
-              </span>
-            </Button>
+            {isEnabled("ai_tutor") && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openAiAssistant()}
+                className="h-8 px-2.5 text-xs text-foreground border-border bg-card hover:border-primary/50 transition-colors shrink-0 inline-flex items-center gap-1.5 rounded-md whitespace-nowrap"
+                title="Open AthenAI Study Assistant"
+              >
+                <AthenAiLogo size={14} className="shrink-0" />
+                <span className="hidden md:inline font-medium">AthenAI</span>
+              </Button>
+            )}
 
-            {/* Notifications */}
             <Button
-              asChild
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-lg shrink-0 border border-transparent hover:border-border/60"
+              onClick={toggleDarkMode}
+              className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md shrink-0"
+              title={
+                isDark ? "Switch to Atelier Paper (Light)" : "Switch to Atelier Charcoal (Dark)"
+              }
+              aria-label="Toggle Atelier theme"
             >
-              <Link
-                to="/settings/notifications"
-                aria-label="Notification settings"
-                title="Notifications"
-              >
-                <Bell className="h-3.5 w-3.5" aria-hidden />
-              </Link>
+              {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </Button>
 
-            {/* Scholar Profile Menu */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => openKeyboardShortcuts()}
+              className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md shrink-0 hidden sm:inline-flex"
+              title="Keyboard Shortcuts (?)"
+              aria-label="Keyboard Shortcuts"
+            >
+              <Keyboard className="h-3.5 w-3.5" aria-hidden />
+            </Button>
+
             <div className="shrink-0">
               <ProfileMenu />
             </div>
@@ -153,64 +174,69 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 animate-lossless-reveal">
-        {children}
-      </main>
+      {isStudio ? (
+        <main className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden">
+          {children}
+        </main>
+      ) : (
+        <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+          {children}
+        </main>
+      )}
 
-      {/* Study Scratchpad Sliding Drawer (Bottom-Left) */}
-      <FloatingScratchpad />
+      {isEnabled("ai_tutor") && <FloatingAiAssistant />}
 
-      {/* AthenAI Sliding Drawer (Bottom-Right) */}
-      <FloatingAiAssistant />
-
-      {/* Background Music & Ambient Soundscapes (Bottom Floating Beats / Drawer) */}
-      <StudyMusicPlayer />
-
-      <footer className="relative z-10 border-t border-border/80 bg-background/50 backdrop-blur-xs py-8 mt-16">
-        <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Cpu className="h-3.5 w-3.5 text-primary/70" />
-            <span className="font-subhead">
-              Atheneum — Precision Study Management & Architecture
+      {!isStudio && (
+        <footer className="relative z-10 border-t border-border bg-background/80 py-7 mt-16">
+          <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted-foreground">
+            <span className="font-serif">
+              Atheneum — Minimal Study Workspace &amp; Atelier PDF Reader
             </span>
-            <span className="inline-block transform rotate-1 px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-pink-500 text-white shadow-[1px_1px_0px_rgba(0,0,0,1)] border border-black uppercase">
-              100% YOUR DATA ✨
-            </span>
+            <div className="flex items-center gap-3 text-xs flex-wrap">
+              <Link
+                to="/how-to-use"
+                className="text-foreground hover:text-primary transition-colors"
+              >
+                Guide
+              </Link>
+              <span>·</span>
+              <Link
+                to="/viewer"
+                search={{
+                  path: undefined,
+                  url: undefined,
+                  name: undefined,
+                  subjectId: undefined,
+                  token: undefined,
+                }}
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Atelier Reader
+              </Link>
+              {isEnabled("google_drive") && (
+                <>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={() => openVaultStash()}
+                    className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    PC Vault
+                  </button>
+                </>
+              )}
+              <span>·</span>
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              >
+                {isDark ? "Paper Light" : "Charcoal Dark"}
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2.5 gridscape-coord text-[10px] flex-wrap">
-            <Link
-              to="/how-to-use"
-              className="text-primary font-bold hover:underline cursor-pointer"
-            >
-              CORE WORK &amp; HOW TO USE
-            </Link>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => openMusicPlayer()}
-              className="text-teal-600 dark:text-teal-400 font-semibold hover:underline cursor-pointer"
-            >
-              BACKGROUND BEATS 🎧
-            </button>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => openVaultStash()}
-              className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
-            >
-              MY VAULT STASH
-            </button>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => setDeviceThemeOpen(true)}
-              className="text-muted-foreground hover:text-foreground font-semibold hover:underline cursor-pointer"
-            >
-              DEVICE THEMES
-            </button>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      )}
     </div>
   );
 }

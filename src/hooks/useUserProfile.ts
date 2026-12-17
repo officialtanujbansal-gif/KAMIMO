@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
 import { useDocuments, formatBytes } from "@/lib/documents";
 import { useSubjects, useAllMaterials } from "@/lib/atheneum";
@@ -15,7 +14,7 @@ export type ProfileData = {
 export const userProfileKey = (userId?: string) => ["user-profile", userId] as const;
 
 export function useUserProfile() {
-  const { user, session, loading: authLoading } = useAuth();
+  const { user, session, loading: authLoading, updateDisplayName } = useAuth();
   const queryClient = useQueryClient();
   const documentsQuery = useDocuments();
   const subjectsQuery = useSubjects();
@@ -25,51 +24,21 @@ export function useUserProfile() {
     queryKey: userProfileKey(user?.id),
     queryFn: async (): Promise<ProfileData | null> => {
       if (!user?.id) return null;
-      try {
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", user.id)
-          .maybeSingle();
-
-        if (data && !error) {
-          return {
-            id: user.id,
-            display_name: data.display_name || user.displayName || "Scholar",
-            email: user.email || undefined,
-            created_at: data.created_at || undefined,
-          };
-        }
-
-        const fallbackData: ProfileData = {
-          id: user.id,
-          email: user.email || undefined,
-          display_name: user.displayName || user.email?.split("@")[0] || "Scholar",
-          created_at: new Date().toISOString(),
-        };
-
-        // Try upserting profile to Supabase profiles table
+      let storedName = user.displayName;
+      if (typeof window !== "undefined") {
         try {
-          await supabase.from("profiles").upsert(
-            {
-              id: user.id,
-              display_name: fallbackData.display_name,
-            },
-            { onConflict: "id" },
-          );
+          const saved = localStorage.getItem(`atheneum_display_name_${user.id}`);
+          if (saved?.trim()) storedName = saved.trim();
         } catch {
           // ignore
         }
-
-        return fallbackData;
-      } catch (err) {
-        console.warn("[UserProfile] fetch notice:", err);
-        return {
-          id: user.id,
-          display_name: user.displayName || "Scholar",
-          email: user.email || undefined,
-        };
       }
+      return {
+        id: user.id,
+        email: user.email || undefined,
+        display_name: storedName || user.email?.split("@")[0] || "Local Scholar",
+        created_at: new Date().toISOString(),
+      };
     },
     enabled: Boolean(user?.id),
   });
@@ -79,13 +48,9 @@ export function useUserProfile() {
         .split("@")[0]!
         .replace(/[._-]/g, " ")
         .replace(/\b\w/g, (c) => c.toUpperCase())
-    : "Scholar";
+    : "Local Scholar";
 
-  const customName =
-    profileQuery.data?.display_name ||
-    user?.displayName ||
-    (user?.user_metadata?.display_name as string | undefined);
-
+  const customName = profileQuery.data?.display_name || user?.displayName;
   const displayName = customName?.trim() ? customName.trim() : emailFallbackName;
 
   const documentList = documentsQuery.data ?? [];
@@ -101,36 +66,9 @@ export function useUserProfile() {
       if (!user?.id) throw new Error("User is not signed in");
       const cleaned = newUsername.trim();
       if (!cleaned || cleaned.length < 2) {
-        throw new Error("Username must be at least 2 characters");
+        throw new Error("Display name must be at least 2 characters");
       }
-
-      // Update Supabase Auth user metadata
-      try {
-        await supabase.auth.updateUser({
-          data: {
-            display_name: cleaned,
-            full_name: cleaned,
-          },
-        });
-      } catch (authError) {
-        console.warn("[Auth] user profile update note:", authError);
-      }
-
-      if (!user?.id) return cleaned;
-
-      // Update Supabase profiles table
-      try {
-        await supabase.from("profiles").upsert(
-          {
-            id: user.id,
-            display_name: cleaned,
-          },
-          { onConflict: "id" },
-        );
-      } catch (err) {
-        console.warn("[Supabase] profile upsert note:", err);
-      }
-
+      await updateDisplayName(cleaned);
       return cleaned;
     },
     onSuccess: (newUsername) => {

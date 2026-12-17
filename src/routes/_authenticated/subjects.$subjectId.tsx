@@ -1,17 +1,26 @@
 import { useState, useEffect, useMemo } from "react";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { AddMaterialDialog } from "@/components/AddMaterialDialog";
 import { EditSubjectDialog } from "@/components/EditSubjectDialog";
 import { SubjectPlaylistHero } from "@/components/SubjectPlaylistHero";
 import { MaterialCard } from "@/components/MaterialCard";
 import { IntegratedStudyWorkspace } from "@/components/IntegratedStudyWorkspace";
-import { SubjectShareDialog } from "@/components/SubjectShareDialog";
+import { DocumentBody, ViewerSpinner } from "@/components/DocumentViewer";
+import { ShareDialog } from "@/components/ShareDialog";
 import { BackButton } from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { InlineEdit } from "@/components/InlineEdit";
 import {
   type Material,
@@ -20,48 +29,66 @@ import {
   useCreateMaterial,
   useDeleteSubject,
   useMaterials,
+  useReorderMaterials,
   useSubject,
   useUpdateSubject,
 } from "@/lib/atheneum";
 import { applyPrivateUserStateToMaterials } from "@/lib/userPrivateState";
-import { uploadDocumentFile } from "@/lib/documents";
-import { storedFileUrl } from "@/lib/viewer";
+import {
+  resolveDocumentResource,
+  uploadDocument,
+  registerPickedGoogleDriveFile,
+} from "@/lib/documents";
+import { docKind, storagePathFromUrl } from "@/lib/viewer";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { inferSubjectCategory } from "@/lib/subjectCategories";
 import {
   getPublishedSubjectMeta,
   getRetrievedSubject,
   isSubjectRetrieved,
-  recordRecentAccess,
   lookupSharedSubject,
+  evaluateUserSubjectAccess,
+  recordRecentAccess,
   addRetrievedSubject,
   recordCollaboratorAccess,
-  evaluateUserSubjectAccess,
   getSubjectCollaborators,
   type SharedSubjectRecord,
 } from "@/lib/sharedLibrary";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAuth } from "@/hooks/useAuth";
-import { useGoogleDrive } from "@/lib/google-drive";
+import { useGoogleDrive, openGoogleDrivePicker, requestGoogleDriveToken } from "@/lib/google-drive";
 import {
-  ArrowLeft,
   Plus,
-  UploadCloud,
   Loader2,
   Pencil,
   Trash2,
   Share2,
-  Shield,
-  BookOpen,
   Users,
-  Crown,
   UserX,
   Cloud,
+  FolderOpen,
+  ArrowUpDown,
+  BookOpen,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
+type MaterialSortMode = "curated" | "title" | "recent";
+
 interface SubjectRouteSearchParams {
   shared?: string;
+  token?: string;
 }
 
 export const Route = createFileRoute("/_authenticated/subjects/$subjectId")({
@@ -69,6 +96,7 @@ export const Route = createFileRoute("/_authenticated/subjects/$subjectId")({
   validateSearch: (search: Record<string, unknown>): SubjectRouteSearchParams => {
     return {
       shared: typeof search.shared === "string" ? search.shared : undefined,
+      token: typeof search.token === "string" ? search.token : undefined,
     };
   },
   head: () => ({
@@ -94,81 +122,140 @@ function SubjectDetail() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { displayName, email } = useUserProfile();
+  const drive = useGoogleDrive();
 
   const dbSubject = useSubject(subjectId);
   const dbMaterials = useMaterials(subjectId);
   const updateSubject = useUpdateSubject();
   const removeSubject = useDeleteSubject();
   const createMaterial = useCreateMaterial(subjectId);
+  const reorderMaterials = useReorderMaterials();
 
   const [editSubjectOpen, setEditSubjectOpen] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [isPickingFromDrive, setIsPickingFromDrive] = useState(false);
+  const [materialSort, setMaterialSort] = useState<MaterialSortMode>("curated");
 
-  // Fallback to retrieved shared record if viewed as receiver or external
   const retrievedRecord = useMemo(() => getRetrievedSubject(subjectId), [subjectId]);
   const publishedRecord = useMemo(() => getPublishedSubjectMeta(subjectId), [subjectId]);
   const [fetchedSharedRecord, setFetchedSharedRecord] = useState<SharedSubjectRecord | null>(null);
   const [isFetchingShared, setIsFetchingShared] = useState(false);
 
+  // Resolve shared subject record locally if opened via share code/token or shared library
   useEffect(() => {
-    if (!dbSubject.data && !retrievedRecord && subjectId) {
-      setIsFetchingShared(true);
-      lookupSharedSubject(subjectId)
-        .then((rec) => {
-          if (rec) {
-            setFetchedSharedRecord(rec);
-            addRetrievedSubject(rec);
-          }
-        })
-        .finally(() => {
-          setIsFetchingShared(false);
-        });
+    if (!subjectId || dbSubject.data) return;
+    let cancelled = false;
+    setIsFetchingShared(true);
+
+    lookupSharedSubject(searchParams.token || subjectId)
+      .then((rec) => {
+        if (cancelled) return;
+        if (rec) {
+          setFetchedSharedRecord(rec);
+          addRetrievedSubject(rec);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setIsFetchingShared(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [subjectId, searchParams.token, dbSubject.data]);
+
+  // Signal study session start to trigger default focus playlist
+  useEffect(() => {
+    if (typeof window !== "undefined" && subjectId) {
+      window.dispatchEvent(
+        new CustomEvent("atheneum:session:start", {
+          detail: { subjectId },
+        }),
+      );
     }
-  }, [dbSubject.data, retrievedRecord, subjectId]);
+  }, [subjectId]);
+
+  const sharedCandidate = fetchedSharedRecord || retrievedRecord || publishedRecord;
+
+  const accessEvaluation = useMemo(() => {
+    if (dbSubject.data && (!user?.id || dbSubject.data.user_id === user.id || !sharedCandidate)) {
+      return {
+        isOwner: true,
+        hasAccess: true,
+        isRevoked: false,
+        role: "editor" as const,
+        isReadOnly: false,
+      };
+    }
+    if (sharedCandidate) {
+      const evaluated = evaluateUserSubjectAccess(sharedCandidate, {
+        id: user?.id,
+        email: user?.email || email,
+        displayName,
+      });
+      if (!evaluated.isOwner && !evaluated.isRevoked && !evaluated.hasAccess) {
+        return {
+          isOwner: false,
+          hasAccess: true,
+          isRevoked: false,
+          role: sharedCandidate.defaultAccessRole || ("viewer" as const),
+          isReadOnly: (sharedCandidate.defaultAccessRole || "viewer") === "viewer",
+        };
+      }
+      return evaluated;
+    }
+    return {
+      isOwner: Boolean(dbSubject.data),
+      hasAccess: Boolean(dbSubject.data),
+      isRevoked: false,
+      role: "viewer" as const,
+      isReadOnly: !dbSubject.data,
+    };
+  }, [dbSubject.data, sharedCandidate, user?.id, user?.email, email, displayName]);
 
   const activeSubject: Subject | null = useMemo(() => {
+    if (accessEvaluation.isRevoked && !accessEvaluation.isOwner) {
+      return null;
+    }
     if (dbSubject.data) return dbSubject.data;
-    const shared = retrievedRecord || fetchedSharedRecord || publishedRecord;
-    if (shared) {
+    if (sharedCandidate) {
       return {
-        id: shared.id,
-        user_id: shared.ownerId,
-        name: shared.name,
-        description: shared.description,
-        color: shared.color,
-        created_at: shared.sharedAt,
+        id: sharedCandidate.id,
+        user_id: sharedCandidate.ownerId,
+        name: sharedCandidate.name,
+        description: sharedCandidate.description,
+        color: sharedCandidate.color,
+        created_at: sharedCandidate.sharedAt,
       };
     }
     return null;
-  }, [dbSubject.data, retrievedRecord, fetchedSharedRecord, publishedRecord]);
+  }, [dbSubject.data, sharedCandidate, accessEvaluation.isRevoked, accessEvaluation.isOwner]);
 
-  // Determine if receiver
   const isReceiver = useMemo(() => {
-    if (searchParams.shared === "1") return true;
+    if (dbSubject.data && accessEvaluation.isOwner) return false;
+    if (searchParams.shared === "1" || Boolean(searchParams.token)) return true;
     if (isSubjectRetrieved(subjectId)) return true;
     if (fetchedSharedRecord) return true;
     if (activeSubject && user?.id && activeSubject.user_id !== user.id) return true;
     return false;
-  }, [searchParams.shared, subjectId, fetchedSharedRecord, activeSubject, user?.id]);
+  }, [
+    dbSubject.data,
+    accessEvaluation.isOwner,
+    searchParams.shared,
+    searchParams.token,
+    subjectId,
+    fetchedSharedRecord,
+    activeSubject,
+    user?.id,
+  ]);
 
-  // Evaluate dynamic access role and revoked status
-  const currentRecord = retrievedRecord || fetchedSharedRecord || publishedRecord;
-  const accessEvaluation = useMemo(() => {
-    return evaluateUserSubjectAccess(currentRecord, {
-      id: user?.id,
-      email: user?.email || email,
-      displayName: displayName || undefined,
-    });
-  }, [currentRecord, user?.id, user?.email, email, displayName]);
-
-  // Collaborator count for owner's view
   const collaboratorsCount = useMemo(() => {
     if (!subjectId) return 0;
     const list = getSubjectCollaborators(subjectId);
     return list.filter((c) => c.status !== "revoked").length;
   }, [subjectId]);
 
-  // Automatically record collaborator access if user is viewing a shared subject
   useEffect(() => {
     if (isReceiver && subjectId && (user?.id || user?.email || displayName)) {
       recordCollaboratorAccess(subjectId, {
@@ -183,11 +270,11 @@ function SubjectDetail() {
     accessEvaluation.isReadOnly || (isReceiver && accessEvaluation.role === "viewer");
 
   const ownerName = useMemo(() => {
-    if (retrievedRecord?.ownerName) return retrievedRecord.ownerName;
     if (fetchedSharedRecord?.ownerName) return fetchedSharedRecord.ownerName;
+    if (retrievedRecord?.ownerName) return retrievedRecord.ownerName;
     if (publishedRecord?.ownerName) return publishedRecord.ownerName;
     return displayName || "Scholar";
-  }, [retrievedRecord, fetchedSharedRecord, publishedRecord, displayName]);
+  }, [fetchedSharedRecord, retrievedRecord, publishedRecord, displayName]);
 
   // Reorderable materials state
   const rawMaterials = useMemo(() => {
@@ -220,21 +307,31 @@ function SubjectDetail() {
   }, [rawMaterials]);
 
   const items = orderedItems.length > 0 ? orderedItems : rawMaterials;
-  const videoMaterials = items.filter(
+  const sortedItems = useMemo(() => {
+    if (materialSort === "title") {
+      return [...items].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+    }
+    if (materialSort === "recent") {
+      return [...items].sort((a, b) => {
+        const tA = new Date(a.updated_at || a.created_at || 0).getTime();
+        const tB = new Date(b.updated_at || b.created_at || 0).getTime();
+        return tB - tA;
+      });
+    }
+    return items;
+  }, [items, materialSort]);
+
+  const videoMaterials = sortedItems.filter(
     (m) =>
       m.kind === "video" ||
       m.kind === "playlist" ||
       Boolean(m.playlist_id) ||
       Boolean(m.youtube_id),
   );
-  const documents = items.filter((m) => m.kind === "document");
-  const nonVideoMaterials = items.filter(
-    (m) => m.kind !== "video" && m.kind !== "playlist" && !m.playlist_id && !m.youtube_id,
-  );
+  const documents = sortedItems.filter((m) => m.kind === "document");
   const progress = subjectProgress(items);
 
   const category = inferSubjectCategory(activeSubject?.name || "", activeSubject?.description);
-  const CategoryIcon = category.Icon;
 
   // Drag and drop reordering handlers (Owner only)
   const handleDragStart = (id: string) => {
@@ -256,8 +353,16 @@ function SubjectDetail() {
     setOrderedItems(next);
   };
 
-  const handleDragEnd = () => {
+  const handleDragEnd = async () => {
     setDraggedId(null);
+    if (orderedItems.length > 0 && !isReadOnly) {
+      const updates = orderedItems.map((item, idx) => ({ id: item.id, position: idx }));
+      try {
+        await reorderMaterials.mutateAsync(updates);
+      } catch (err) {
+        console.warn("[handleDragEnd] Reordering persist notice:", err);
+      }
+    }
   };
 
   // External file drop handler for quick upload (Owner only)
@@ -265,7 +370,7 @@ function SubjectDetail() {
     e.preventDefault();
     setIsDragOverDropzone(false);
     if (isReadOnly) {
-      toast.error("External shared matrices are strictly read-only.");
+      toast.error("External shared subjects are read-only.");
       return;
     }
 
@@ -274,31 +379,60 @@ function SubjectDetail() {
 
     setIsUploadingDropped(true);
     toast.loading(
-      `Uploading to your Drive... (${droppedFiles.length} file${droppedFiles.length > 1 ? "s" : ""})`,
+      `Saving to PC Vault... (${droppedFiles.length} file${droppedFiles.length > 1 ? "s" : ""})`,
       { id: "drop-upload" },
     );
 
     try {
       for (const file of droppedFiles) {
-        const path = await uploadDocumentFile(file);
+        const [doc] = await uploadDocument(file, { subjectId });
+        if (doc) {
+          await createMaterial.mutateAsync({
+            kind: "document",
+            title: file.name,
+            url: doc.id,
+            youtube_id: null,
+            playlist_id: null,
+          });
+        }
+      }
+      toast.success(`Saved to your PC Vault and added to ${activeSubject?.name || "subject"}`, {
+        id: "drop-upload",
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save dropped files", {
+        id: "drop-upload",
+      });
+    } finally {
+      setIsUploadingDropped(false);
+    }
+  };
+
+  const handlePickFromDrive = async () => {
+    if (isReadOnly) return;
+    setIsPickingFromDrive(true);
+    try {
+      const token = await requestGoogleDriveToken("", user?.email || email || undefined);
+      const picked = await openGoogleDrivePicker({ token, multiSelect: true });
+      if (picked.length === 0) return;
+
+      for (const file of picked) {
+        const doc = await registerPickedGoogleDriveFile(file, subjectId);
         await createMaterial.mutateAsync({
           kind: "document",
-          title: file.name,
-          url: path.startsWith("http") ? path : storedFileUrl(path),
+          title: doc.name,
+          url: doc.id,
           youtube_id: null,
           playlist_id: null,
         });
       }
       toast.success(
-        `Uploaded to your Google Drive Vault and added to ${activeSubject?.name || "subject"}`,
-        { id: "drop-upload" },
+        `Linked ${picked.length} ${picked.length === 1 ? "file" : "files"} from Google Drive.`,
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to upload dropped files", {
-        id: "drop-upload",
-      });
+      toast.error(err instanceof Error ? err.message : "Could not open Google Drive Picker");
     } finally {
-      setIsUploadingDropped(false);
+      setIsPickingFromDrive(false);
     }
   };
 
@@ -310,18 +444,18 @@ function SubjectDetail() {
     );
   }
 
-  // Handle Revoked Access Case
-  if (accessEvaluation.isRevoked && isReceiver) {
+  // Handle Revoked Access Immediately
+  if (accessEvaluation.isRevoked && !accessEvaluation.isOwner) {
     return (
       <AppShell>
-        <div className="max-w-xl mx-auto my-12 rounded-2xl border border-red-500/30 bg-red-500/5 p-8 text-center shadow-lg">
+        <div className="max-w-xl mx-auto my-12 rounded-2xl border border-red-500/30 bg-red-500/5 p-8 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-600 border border-red-500/20 mb-4">
             <UserX className="h-6 w-6" />
           </div>
-          <h2 className="text-xl font-bold text-foreground">Access Revoked</h2>
+          <h2 className="font-serif text-xl font-semibold text-foreground">Access Revoked</h2>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            The owner of this subject matrix (<strong>{ownerName}</strong>) has revoked your access
-            permissions. You cannot view or study these materials.
+            The owner of this shared subject ({ownerName}) has revoked or restricted your access
+            permissions.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Button asChild variant="outline">
@@ -352,7 +486,7 @@ function SubjectDetail() {
 
   return (
     <AppShell>
-      {/* Top Breadcrumb & Status Badges */}
+      {/* Top Breadcrumb & Ownership Status */}
       <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
         <BackButton
           label={isReceiver ? "Back to Shared Library" : "Back to Studies"}
@@ -360,53 +494,40 @@ function SubjectDetail() {
           className="mb-0"
         />
 
-        {/* Access Status & Role Badge */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
           {isReceiver ? (
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-amber-500/30 bg-amber-500/10 text-xs font-medium text-amber-700 dark:text-amber-300 shadow-2xs">
-              <Shield className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-              <span>
-                Shared by <strong>{ownerName}</strong>
-              </span>
-              <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-[10px] font-mono font-semibold uppercase">
-                {accessEvaluation.role}
-              </span>
-            </div>
+            <span>
+              Shared by <strong className="text-foreground">{ownerName}</strong> ·{" "}
+              <span className="uppercase">{accessEvaluation.role}</span>
+            </span>
           ) : (
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                <Crown className="h-3 w-3 text-amber-500" />
-                <span>Subject Owner</span>
-              </span>
+            <span className="flex items-center gap-2">
+              <span>Owner</span>
               {collaboratorsCount > 0 && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-primary/20 bg-primary/10 text-[11px] font-medium text-primary font-mono">
-                  <Users className="h-3 w-3" />
-                  <span>
-                    {collaboratorsCount} {collaboratorsCount === 1 ? "user" : "users"}
+                <>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <Users className="h-3 w-3" />
+                    {collaboratorsCount}{" "}
+                    {collaboratorsCount === 1 ? "collaborator" : "collaborators"}
                   </span>
-                </span>
+                </>
               )}
-            </div>
+            </span>
           )}
         </div>
       </div>
 
       <section className="border-b pb-8">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
           <span
-            className="h-3 w-3 rounded-full shrink-0"
+            className="h-2.5 w-2.5 rounded-full shrink-0"
             style={{ backgroundColor: activeSubject.color }}
             aria-hidden
           />
-          <p className="eyebrow">{isReceiver ? "Peer Study Matrix" : "Course of study"}</p>
-
-          {/* Category Tag */}
-          <span
-            className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full font-medium border ${category.badgeBg} ${category.badgeBorder} ${category.badgeText}`}
-          >
-            <CategoryIcon className="h-3 w-3" />
-            <span>{category.name}</span>
-          </span>
+          <p className="eyebrow">{isReceiver ? "Shared Subject" : "Course of study"}</p>
+          <span className="text-muted-foreground/50">·</span>
+          <span className="font-mono text-[11px] text-muted-foreground">{category.name}</span>
         </div>
 
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
@@ -451,19 +572,41 @@ function SubjectDetail() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Open in Full Atelier PDF Studio */}
+            <Button
+              asChild
+              variant="outline"
+              size="default"
+              className="gap-1.5 border-border hover:border-primary/50"
+            >
+              <Link
+                to="/viewer"
+                search={{
+                  path: documents[0]
+                    ? storagePathFromUrl(documents[0].url) || documents[0].url
+                    : undefined,
+                  name: documents[0]?.title,
+                  subjectId,
+                }}
+              >
+                <BookOpen className="h-4 w-4 text-primary" />
+                <span>Atelier PDF</span>
+              </Link>
+            </Button>
+
             {/* Share & Access Management Button */}
             <Button
               variant="outline"
               size="default"
               onClick={() => setShareDialogOpen(true)}
-              className="shadow-2xs gap-1.5 border-border/80"
+              className="gap-1.5 border-border"
             >
-              <Share2 className="h-4 w-4 text-amber-500" />
+              <Share2 className="h-4 w-4 text-primary" />
               <span>{isReceiver ? "Share Link" : "Share & Access"}</span>
               {!isReceiver && collaboratorsCount > 0 && (
-                <span className="ml-1 h-4 px-1.5 rounded-full text-[10px] bg-primary/15 text-primary font-mono font-bold inline-flex items-center">
-                  {collaboratorsCount}
+                <span className="font-mono text-[11px] text-primary tabular-nums">
+                  · {collaboratorsCount}
                 </span>
               )}
             </Button>
@@ -471,18 +614,53 @@ function SubjectDetail() {
             {/* Owner-only controls: Edit Subject and Add Material */}
             {!isReadOnly && (
               <>
-                <Button
-                  variant="outline"
-                  size="default"
-                  onClick={() => setEditSubjectOpen(true)}
-                  className="shadow-2xs"
-                >
+                <Button variant="outline" size="default" onClick={() => setEditSubjectOpen(true)}>
                   <Pencil className="mr-2 h-4 w-4" /> Edit
                 </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="default"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" /> Delete
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete subject “{activeSubject.name}”?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will permanently delete this subject and all {items.length} study{" "}
+                        {items.length === 1 ? "material" : "materials"} associated with it. This
+                        action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        onClick={async () => {
+                          try {
+                            await removeSubject.mutateAsync(subjectId);
+                            toast.success("Subject deleted");
+                            void navigate({ to: "/dashboard" });
+                          } catch (err) {
+                            toast.error(
+                              err instanceof Error ? err.message : "Failed to delete subject",
+                            );
+                          }
+                        }}
+                      >
+                        Delete subject
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
                 <AddMaterialDialog
                   subjectId={subjectId}
                   trigger={
-                    <Button size="default" className="shadow-scholar">
+                    <Button size="default">
                       <Plus className="mr-2 h-4 w-4" /> Add material
                     </Button>
                   }
@@ -503,17 +681,18 @@ function SubjectDetail() {
           />
         )}
 
-        <SubjectShareDialog
+        <ShareDialog
           open={shareDialogOpen}
           onOpenChange={setShareDialogOpen}
-          subjectId={subjectId}
-          subjectName={activeSubject.name}
+          resourceType="subject"
+          resourceId={subjectId}
+          resourceTitle={activeSubject.name}
         />
 
         <div className="mt-6 max-w-md space-y-2">
           <Progress value={progress.percent} className="h-2" />
           <p className="text-sm text-muted-foreground">
-            {progress.done} of {progress.total} materials completed · {progress.percent}%
+            {progress.watched} of {progress.total} materials completed · {progress.percent}%
           </p>
         </div>
       </section>
@@ -558,51 +737,104 @@ function SubjectDetail() {
             {isUploadingDropped ? (
               <div className="flex items-center gap-2 text-primary font-medium">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Uploading to your Drive… (saving directly to Atheneum Vault)</span>
+                <span>Saving directly to your Local PC Vault…</span>
               </div>
             ) : (
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <div className="flex items-center gap-1.5 font-medium text-foreground">
                   <Cloud className="h-4 w-4 text-primary" />
-                  <span>Storage: Connected to Google Drive</span>
+                  <span>
+                    {drive.isConnected && drive.activeProvider === "google_drive"
+                      ? `PC Vault + Google Drive (${drive.account?.emailAddress || "Atheneum folder"})`
+                      : "Storage: Local PC Vault"}
+                  </span>
                 </div>
+                {drive.quotaWarning && (
+                  <span className="text-amber-600 dark:text-amber-400 font-medium">
+                    · {drive.quotaWarning}
+                  </span>
+                )}
                 <span className="hidden sm:inline text-muted-foreground/40">·</span>
                 <span>
-                  <strong>Drag and drop files here</strong> (PDF, Word, Excel, PPTX, Text) to upload
-                  directly to your personal Drive Vault
+                  <strong>Drop PDF or study files here</strong> (PDF, Word, Excel, PPTX, Text)
                 </span>
+                <span className="hidden sm:inline text-muted-foreground/40">·</span>
+                {drive.isConnected ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isPickingFromDrive}
+                    onClick={() => void handlePickFromDrive()}
+                    className="h-7 px-2.5 text-xs gap-1.5"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    <span>{isPickingFromDrive ? "Opening Picker…" : "Pick from Google Drive"}</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={drive.isLoading}
+                    onClick={() =>
+                      void drive.connect(user?.email || email || undefined).then(() => {
+                        toast.success("Google Drive connected to Atheneum!");
+                      })
+                    }
+                    className="h-7 px-2.5 text-xs gap-1.5"
+                  >
+                    <Cloud className="h-3.5 w-3.5" />
+                    <span>Connect Google Drive</span>
+                  </Button>
+                )}
               </div>
             )}
           </div>
         </div>
       )}
 
-      <Tabs defaultValue="all" className="mt-8">
+      <Tabs
+        defaultValue={
+          videoMaterials.length > 0 ? "videos" : documents.length > 0 ? "documents" : "all"
+        }
+        className="mt-8"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
-            <TabsTrigger value="all">
-              {videoMaterials.length > 0 ? "Course Materials" : "All Materials"} (
-              {videoMaterials.length > 0 ? nonVideoMaterials.length : items.length})
-            </TabsTrigger>
+            <TabsTrigger value="videos">Videos ({videoMaterials.length})</TabsTrigger>
             <TabsTrigger value="documents">Documents ({documents.length})</TabsTrigger>
+            <TabsTrigger value="reader">Atelier PDF ({documents.length})</TabsTrigger>
+            <TabsTrigger value="all">All ({items.length})</TabsTrigger>
           </TabsList>
 
-          {items.length > 1 && !isReadOnly && (
-            <span className="text-[11px] text-muted-foreground">
-              Tip: Drag cards by their handle (⋮⋮) to reorder
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {items.length > 1 && !isReadOnly && materialSort === "curated" && (
+              <span className="text-[11px] text-muted-foreground">Drag cards (⋮⋮) to reorder</span>
+            )}
+
+            <Select
+              value={materialSort}
+              onValueChange={(v) => setMaterialSort(v as MaterialSortMode)}
+            >
+              <SelectTrigger className="h-8 w-[148px] text-xs bg-card border-border/80">
+                <ArrowUpDown className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Sort items" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="curated">Curated Order</SelectItem>
+                <SelectItem value="title">Title (A–Z)</SelectItem>
+                <SelectItem value="recent">Newest First</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
-        <TabsContent value="all" className="mt-6">
+        <TabsContent value="videos" className="mt-6">
           <MaterialGrid
-            items={videoMaterials.length > 0 ? nonVideoMaterials : items}
-            readOnly={isReadOnly}
-            empty={
-              isReadOnly
-                ? "No course documents published in this shared curriculum."
-                : "No study documents added yet. Use 'Add material' or drop files above."
-            }
+            items={videoMaterials}
+            readOnly={isReadOnly || materialSort !== "curated"}
+            empty="No video lectures or playlists added to this subject yet. Use 'Add material' above."
             onDragStart={handleDragStart}
             onDragOverItem={handleDragOverItem}
             onDragEnd={handleDragEnd}
@@ -612,8 +844,32 @@ function SubjectDetail() {
         <TabsContent value="documents" className="mt-6">
           <MaterialGrid
             items={documents}
-            readOnly={isReadOnly}
-            empty="No documents attached to this subject."
+            readOnly={isReadOnly || materialSort !== "curated"}
+            empty="No documents attached to this subject yet. Drop files above or use 'Add material'."
+            onDragStart={handleDragStart}
+            onDragOverItem={handleDragOverItem}
+            onDragEnd={handleDragEnd}
+          />
+        </TabsContent>
+
+        <TabsContent value="reader" className="mt-6">
+          <SubjectAtelierPdfPane
+            subjectId={subjectId}
+            subjectName={activeSubject.name}
+            documents={documents}
+            shareToken={searchParams.token}
+          />
+        </TabsContent>
+
+        <TabsContent value="all" className="mt-6">
+          <MaterialGrid
+            items={sortedItems}
+            readOnly={isReadOnly || materialSort !== "curated"}
+            empty={
+              isReadOnly
+                ? "No course materials published in this shared curriculum."
+                : "No study materials added yet. Use 'Add material' or drop files above."
+            }
             onDragStart={handleDragStart}
             onDragOverItem={handleDragOverItem}
             onDragEnd={handleDragEnd}
@@ -621,6 +877,127 @@ function SubjectDetail() {
         </TabsContent>
       </Tabs>
     </AppShell>
+  );
+}
+
+function SubjectAtelierPdfPane({
+  subjectId,
+  subjectName,
+  documents,
+  shareToken,
+}: {
+  subjectId: string;
+  subjectName: string;
+  documents: Material[];
+  shareToken?: string;
+}) {
+  const [selectedId, setSelectedId] = useState<string>(() => documents[0]?.id ?? "");
+
+  useEffect(() => {
+    if (!documents.some((d) => d.id === selectedId)) {
+      setSelectedId(documents[0]?.id ?? "");
+    }
+  }, [documents, selectedId]);
+
+  const activeDoc = documents.find((d) => d.id === selectedId) || documents[0];
+  const storedPath = activeDoc ? storagePathFromUrl(activeDoc.url) || activeDoc.url : "";
+
+  const resolvedQuery = useQuery({
+    queryKey: ["subject-inline-doc", activeDoc?.id, storedPath, shareToken],
+    queryFn: () => resolveDocumentResource(storedPath, activeDoc?.title || "Document", shareToken),
+    enabled: Boolean(activeDoc && storedPath),
+    staleTime: 10 * 60 * 1000,
+  });
+
+  if (documents.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center space-y-3">
+        <BookOpen className="mx-auto h-8 w-8 text-primary/70" />
+        <h3 className="font-serif text-lg font-medium text-foreground">
+          No PDFs or Documents in {subjectName} Yet
+        </h3>
+        <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
+          Drop PDFs above, upload files to this subject, or launch the full Atelier PDF Studio to
+          read directly from your computer.
+        </p>
+        <div className="pt-1">
+          <Button asChild size="sm" className="gap-1.5 text-xs">
+            <Link to="/viewer" search={{ subjectId }}>
+              <FolderOpen className="h-3.5 w-3.5" /> Open Atelier PDF Studio
+            </Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <BookOpen className="h-4 w-4 text-primary shrink-0" />
+          <Select value={activeDoc?.id} onValueChange={setSelectedId}>
+            <SelectTrigger className="h-8 max-w-sm text-xs bg-background">
+              <SelectValue placeholder="Choose a document to read" />
+            </SelectTrigger>
+            <SelectContent>
+              {documents.map((doc) => (
+                <SelectItem key={doc.id} value={doc.id}>
+                  {doc.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {activeDoc && (
+          <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5">
+            <Link
+              to="/viewer"
+              search={{
+                path: storedPath,
+                name: activeDoc.title,
+                subjectId,
+                token: shareToken,
+              }}
+            >
+              <ExternalLink className="h-3.5 w-3.5 text-primary" />
+              <span>Open Full Studio</span>
+            </Link>
+          </Button>
+        )}
+      </div>
+
+      {resolvedQuery.isLoading ? (
+        <ViewerSpinner label="Opening document in Atelier…" name={activeDoc?.title} />
+      ) : resolvedQuery.data ? (
+        <DocumentBody
+          src={resolvedQuery.data.viewUrl}
+          name={activeDoc?.title || "Document"}
+          kind={docKind(resolvedQuery.data.filename || activeDoc?.title || "pdf")}
+          subjectName={subjectName}
+        />
+      ) : (
+        <div className="rounded-xl border border-border bg-card p-8 text-center space-y-3">
+          <p className="text-sm text-foreground font-serif">
+            Attach or open “{activeDoc?.title}” in the full Atelier PDF Studio.
+          </p>
+          <Button asChild size="sm" className="text-xs gap-1.5">
+            <Link
+              to="/viewer"
+              search={{
+                path: storedPath,
+                name: activeDoc?.title,
+                subjectId,
+                token: shareToken,
+              }}
+            >
+              <ExternalLink className="h-3.5 w-3.5" /> Open in Atelier PDF Studio
+            </Link>
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 

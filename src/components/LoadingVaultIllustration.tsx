@@ -421,30 +421,30 @@ export function LoadingVaultIllustration({
             </svg>
           </span>
           <span>TH</span>
-          {/* Stylized E with 3 blue horizontal bars */}
+          {/* Stylized E with 3 bronze bars */}
           <span className="inline-flex flex-col justify-center gap-[3.5px] px-0.5">
-            <span className="h-[3.2px] w-4 rounded-full bg-blue-500" />
-            <span className="h-[3.2px] w-3 rounded-full bg-blue-500" />
-            <span className="h-[3.2px] w-4 rounded-full bg-blue-500" />
+            <span className="h-[3.2px] w-4 rounded-sm bg-primary" />
+            <span className="h-[3.2px] w-3 rounded-sm bg-primary" />
+            <span className="h-[3.2px] w-4 rounded-sm bg-primary" />
           </span>
           <span>NEUM</span>
         </div>
 
         {/* Subtitle */}
         <div className="flex items-center gap-2 mt-1.5 text-[10px] sm:text-xs tracking-[0.28em] uppercase text-muted-foreground font-semibold">
-          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-          <span className="h-px w-8 bg-blue-500/60" />
+          <span className="h-1.5 w-1.5 rounded-sm bg-primary" />
+          <span className="h-px w-8 bg-primary/50" />
           <span className="text-foreground/85">Personal Study Vault</span>
-          <span className="h-px w-8 bg-blue-500/60" />
-          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+          <span className="h-px w-8 bg-primary/50" />
+          <span className="h-1.5 w-1.5 rounded-sm bg-primary" />
         </div>
 
-        {/* WITH Athen AI Pill */}
+        {/* WITH Athen AI Tag */}
         <div className="flex items-center gap-2 mt-2.5">
           <span className="text-[10px] tracking-widest uppercase font-bold text-muted-foreground">
             WITH
           </span>
-          <div className="flex items-center gap-1.5 rounded-md bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 px-3 py-0.5 text-xs font-semibold text-white shadow-xs border border-blue-500/40">
+          <div className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-0.5 text-xs font-semibold text-primary-foreground shadow-xs border border-primary/40">
             <span>Athen AI</span>
           </div>
         </div>
@@ -455,9 +455,9 @@ export function LoadingVaultIllustration({
         <div className="grid grid-cols-4 gap-3 sm:gap-6 mt-6 sm:mt-8 w-full max-w-md px-2">
           {/* Pillar 1: ORGANIZE */}
           <div className="flex flex-col items-center text-center group">
-            <div className="relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-2xl border border-border/80 bg-card p-2.5 shadow-xs transition-transform group-hover:scale-105">
-              <div className="absolute inset-0 rounded-2xl bg-blue-500/10 pointer-events-none" />
-              <BookMarked className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600 dark:text-blue-400" />
+            <div className="relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl border border-border bg-card p-2.5 shadow-xs transition-transform group-hover:scale-105">
+              <div className="absolute inset-0 rounded-xl bg-primary/10 pointer-events-none" />
+              <BookMarked className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
             </div>
             <span className="mt-1.5 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase text-muted-foreground">
               ORGANIZE
@@ -466,9 +466,9 @@ export function LoadingVaultIllustration({
 
           {/* Pillar 2: SECURE */}
           <div className="flex flex-col items-center text-center group">
-            <div className="relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-2xl border border-border/80 bg-card p-2.5 shadow-xs transition-transform group-hover:scale-105">
-              <div className="absolute inset-0 rounded-2xl bg-indigo-500/10 pointer-events-none" />
-              <ShieldCheck className="h-5 w-5 sm:h-6 sm:w-6 text-indigo-600 dark:text-indigo-400" />
+            <div className="relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl border border-border bg-card p-2.5 shadow-xs transition-transform group-hover:scale-105">
+              <div className="absolute inset-0 rounded-xl bg-primary/10 pointer-events-none" />
+              <ShieldCheck className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
             </div>
             <span className="mt-1.5 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase text-muted-foreground">
               SECURE
@@ -477,9 +477,9 @@ export function LoadingVaultIllustration({
 
           {/* Pillar 3: FOCUS */}
           <div className="flex flex-col items-center text-center group">
-            <div className="relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-2xl border border-border/80 bg-card p-2.5 shadow-xs transition-transform group-hover:scale-105">
-              <div className="absolute inset-0 rounded-2xl bg-cyan-500/10 pointer-events-none" />
-              <Target className="h-5 w-5 sm:h-6 sm:w-6 text-cyan-600 dark:text-cyan-400" />
+            <div className="relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl border border-border bg-card p-2.5 shadow-xs transition-transform group-hover:scale-105">
+              <div className="absolute inset-0 rounded-xl bg-primary/10 pointer-events-none" />
+              <Target className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
             </div>
             <span className="mt-1.5 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase text-muted-foreground">
               FOCUS
@@ -488,9 +488,9 @@ export function LoadingVaultIllustration({
 
           {/* Pillar 4: ACHIEVE */}
           <div className="flex flex-col items-center text-center group">
-            <div className="relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-2xl border border-border/80 bg-card p-2.5 shadow-xs transition-transform group-hover:scale-105">
-              <div className="absolute inset-0 rounded-2xl bg-purple-500/10 pointer-events-none" />
-              <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6 text-purple-600 dark:text-purple-400" />
+            <div className="relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl border border-border bg-card p-2.5 shadow-xs transition-transform group-hover:scale-105">
+              <div className="absolute inset-0 rounded-xl bg-primary/10 pointer-events-none" />
+              <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
             </div>
             <span className="mt-1.5 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase text-muted-foreground">
               ACHIEVE

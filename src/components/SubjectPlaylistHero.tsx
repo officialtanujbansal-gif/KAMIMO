@@ -28,7 +28,6 @@ import {
   Clock,
   Sparkles,
   Layers,
-  FileEdit,
   RotateCcw,
   Radio,
   Bookmark,
@@ -40,8 +39,10 @@ import {
   AlertCircle,
   Trash2,
   X,
+  Share2,
 } from "lucide-react";
-import { openStudyScratchpad } from "@/lib/scratchpadEvents";
+import { openAiAssistant } from "@/lib/aiAssistantEvents";
+import { useFeatureFlags } from "@/lib/featureFlags";
 import {
   updateVideoTelemetry,
   getVideoTelemetry,
@@ -86,16 +87,31 @@ export function SubjectPlaylistHero({
     );
   }, [playlists, videos]);
 
+  const { isEnabled } = useFeatureFlags();
   const [selectedPlaylistIndex, setSelectedPlaylistIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [useIframeFallback, setUseIframeFallback] = useState(false);
-  const [showQueue, setShowQueue] = useState(false);
+  const [showQueue, setShowQueue] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [playbackTime, setPlaybackTime] = useState<{ current: number; duration: number }>({
     current: 0,
     duration: 0,
   });
+
+  const handleShareCurrent = () => {
+    const videoUrl = singleYoutubeId
+      ? `https://www.youtube.com/watch?v=${singleYoutubeId}`
+      : playlistId
+        ? `https://www.youtube.com/playlist?list=${playlistId}`
+        : window.location.href;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(videoUrl);
+      toast.success("Lecture link copied to clipboard!");
+    } else {
+      toast.info(`Lecture link: ${videoUrl}`);
+    }
+  };
 
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -373,6 +389,27 @@ export function SubjectPlaylistHero({
                 const current = player.getCurrentTime() || 0;
                 const duration = player.getDuration() || 0;
                 const isPl = event.data === window.YT?.PlayerState.PLAYING;
+
+                // Notify background music player to pause when lecture starts
+                if (isPl) {
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(
+                      new CustomEvent("atheneum:lecture:play", {
+                        detail: {
+                          title: currentVideo?.title || activeMaterial.title || "Lecture Video",
+                        },
+                      }),
+                    );
+                  }
+                } else if (
+                  event.data === window.YT?.PlayerState.PAUSED ||
+                  event.data === window.YT?.PlayerState.ENDED
+                ) {
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("atheneum:lecture:pause"));
+                  }
+                }
+
                 updateVideoTelemetry({
                   subjectId: effectiveSubjectId,
                   subjectName,
@@ -449,11 +486,7 @@ export function SubjectPlaylistHero({
   const bestThumbnail =
     playlistData?.thumbnail ||
     items[0]?.thumbnail ||
-    (singleYoutubeId
-      ? `https://i.ytimg.com/vi/${singleYoutubeId}/hqdefault.jpg`
-      : playlistId
-        ? `https://i.ytimg.com/vi_webp/${playlistId}/hqdefault.webp`
-        : "");
+    (singleYoutubeId ? `https://i.ytimg.com/vi/${singleYoutubeId}/hqdefault.jpg` : "");
 
   const displayTitle = playlistData?.title || activeMaterial.title;
   const channelName = playlistData?.channelTitle;
@@ -490,13 +523,13 @@ export function SubjectPlaylistHero({
   return (
     <div
       id="subject-playlist-hero"
-      className="relative mt-6 overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card/95 to-muted/40 shadow-scholar transition-all duration-300"
+      className="relative mt-6 overflow-hidden rounded-xl border border-border bg-card transition-all duration-300"
     >
       {/* Accent strip */}
       <div
-        className="h-1.5 w-full bg-gradient-to-r"
+        className="h-1 w-full"
         style={{
-          backgroundImage: `linear-gradient(90deg, ${subjectColor}, #3b82f6, #06b6d4)`,
+          backgroundColor: subjectColor || "#2563EB",
         }}
       />
 
@@ -523,6 +556,7 @@ export function SubjectPlaylistHero({
                     setSelectedPlaylistIndex(idx);
                     setActiveVideoId(null);
                     setIsPlaying(false);
+                    setUseIframeFallback(false);
                   }}
                   className="px-3 py-1 text-xs truncate max-w-[200px]"
                 >
@@ -610,17 +644,23 @@ export function SubjectPlaylistHero({
                   aria-label={`Play video: ${displayTitle}`}
                   className="relative h-full w-full overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <img
-                    src={bestThumbnail}
-                    alt={`Thumbnail for ${displayTitle}`}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    loading="eager"
-                    onError={(e) => {
-                      if (singleYoutubeId) {
-                        e.currentTarget.src = `https://i.ytimg.com/vi/${singleYoutubeId}/hqdefault.jpg`;
-                      }
-                    }}
-                  />
+                  {bestThumbnail ? (
+                    <img
+                      src={bestThumbnail}
+                      alt={`Thumbnail for ${displayTitle}`}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      loading="eager"
+                      onError={(e) => {
+                        if (singleYoutubeId) {
+                          e.currentTarget.src = `https://i.ytimg.com/vi/${singleYoutubeId}/hqdefault.jpg`;
+                        }
+                      }}
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-[#1A1A1D]">
+                      <ListVideo className="h-12 w-12 text-[#F3F2EE]/45" />
+                    </div>
+                  )}
 
                   {/* Gradient Overlay */}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent transition-opacity group-hover:opacity-90" />
@@ -673,10 +713,10 @@ export function SubjectPlaylistHero({
                     </Badge>
                   )}
                   {isPlaying && (
-                    <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[11px] gap-1 font-mono">
-                      <Radio className="h-3 w-3 animate-pulse" />
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
+                      <Radio className="h-3 w-3" />
                       Live Playback
-                    </Badge>
+                    </span>
                   )}
                 </div>
 
@@ -773,7 +813,6 @@ export function SubjectPlaylistHero({
                     setUseIframeFallback(true);
                   }
                 }}
-                className="shadow-scholar"
               >
                 <Play className="mr-2 h-4 w-4 fill-current" />
                 {isPlaying ? "Now Playing" : isPlaylistKind ? "Play Playlist" : "Play Lecture"}
@@ -798,46 +837,40 @@ export function SubjectPlaylistHero({
                 </Button>
               )}
 
-              {/* Open Study Scratchpad Drawer Button */}
+              {/* One AI Help Button */}
+              {isEnabled("ai_tutor") && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  onClick={() =>
+                    openAiAssistant({
+                      subject: subjectName,
+                      subjectId: effectiveSubjectId,
+                      materialId: activeMaterial?.id,
+                      initialQuestion: `Summarize the core concepts in this lecture: "${currentVideo?.title || displayTitle}"`,
+                    })
+                  }
+                  className="border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary gap-2"
+                  title="Ask AthenAI Tutor about this lecture"
+                >
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  <span>Ask AthenAI</span>
+                </Button>
+              )}
+
+              {/* One Share Button */}
               <Button
                 type="button"
                 variant="outline"
                 size="default"
-                onClick={() =>
-                  openStudyScratchpad({
-                    subjectId: effectiveSubjectId,
-                    subjectName,
-                    mediaTitle: currentVideo?.title || displayTitle,
-                  })
-                }
+                onClick={handleShareCurrent}
                 className="border-border/80 bg-card hover:bg-muted gap-2 text-foreground"
-                title="Open Study Scratchpad Notes & Live Telemetry"
+                title="Share this lecture"
               >
-                <FileEdit className="h-4 w-4 text-amber-500" />
-                <span>Study Scratchpad</span>
+                <Share2 className="h-4 w-4 text-sky-500" />
+                <span>Share</span>
               </Button>
-
-              {playlistId ? (
-                <Button asChild variant="ghost" size="default" className="text-xs">
-                  <Link
-                    to="/playlist"
-                    search={{ list: playlistId, title: displayTitle }}
-                    target="_blank"
-                  >
-                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open in New Tab
-                  </Link>
-                </Button>
-              ) : singleYoutubeId ? (
-                <Button asChild variant="ghost" size="default" className="text-xs">
-                  <a
-                    href={`https://www.youtube.com/watch?v=${singleYoutubeId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open on YouTube
-                  </a>
-                </Button>
-              ) : null}
 
               {!readOnly && activeMaterial && (
                 <Button
@@ -857,7 +890,7 @@ export function SubjectPlaylistHero({
         </div>
 
         {/* Collapsible Full Playlist Video Queue */}
-        {showQueue && (
+        {showQueue && isPlaylistKind && (
           <div className="mt-6 border-t pt-5">
             <div className="mb-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>

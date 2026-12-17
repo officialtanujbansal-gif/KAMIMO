@@ -4,9 +4,11 @@ import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
+import firebaseRulesPlugin from "@firebase/eslint-plugin-security-rules";
 
 export default tseslint.config(
   { ignores: ["dist", ".output", ".vinxi"] },
+  firebaseRulesPlugin.configs["flat/recommended"],
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],
@@ -42,5 +44,8 @@ export default tseslint.config(
       "react-refresh/only-export-components": "off",
     },
   },
-  eslintPluginPrettier,
+  {
+    ...eslintPluginPrettier,
+    files: ["**/*.{ts,tsx,js,mjs,cjs}"],
+  },
 );

@@ -3,7 +3,6 @@ import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router"
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -29,23 +28,19 @@ import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAuth } from "@/hooks/useAuth";
 import { BackButton } from "@/components/BackButton";
 import {
-  Share2,
   BookOpen,
   Search,
-  Shield,
-  Layers,
   ArrowRight,
   Trash2,
   Copy,
   Loader2,
-  CheckCircle2,
   MoreVertical,
   DownloadCloud,
-  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 
 interface SharedSearchParams {
+  token?: string;
   retrieve?: string;
   code?: string;
   id?: string;
@@ -56,6 +51,7 @@ export const Route = createFileRoute("/_authenticated/shared")({
   ssr: false,
   validateSearch: (search: Record<string, unknown>): SharedSearchParams => {
     return {
+      token: typeof search.token === "string" ? search.token : undefined,
       retrieve: typeof search.retrieve === "string" ? search.retrieve : undefined,
       code: typeof search.code === "string" ? search.code : undefined,
       id: typeof search.id === "string" ? search.id : undefined,
@@ -68,7 +64,7 @@ export const Route = createFileRoute("/_authenticated/shared")({
       {
         name: "description",
         content:
-          "Retrieve and study peer-shared curricula, lecture matrices, and academic materials.",
+          "Retrieve and study shared curricula, lecture playlists, and academic reading lists on your PC.",
       },
     ],
   }),
@@ -113,7 +109,6 @@ function SharedLibraryPage() {
 
         addRetrievedSubject(record);
 
-        // Record user as collaborator on this subject
         recordCollaboratorAccess(record.id, {
           userId: user?.id,
           userName: displayName || user?.email?.split("@")[0] || "Peer Scholar",
@@ -122,7 +117,7 @@ function SharedLibraryPage() {
 
         refreshList();
         setRetrieveInput("");
-        toast.success(`Successfully retrieved "${record.name}" shared by ${record.ownerName}!`);
+        toast.success(`Saved "${record.name}" shared by ${record.ownerName} to your PC library.`);
       } catch {
         toast.error("Unable to retrieve subject. Please check the link and try again.");
       } finally {
@@ -132,15 +127,20 @@ function SharedLibraryPage() {
     [retrieveInput, refreshList, user?.id, user?.email, email, displayName],
   );
 
-  // Handle auto-retrieval from URL search params (e.g. ?retrieve=SHR-XYZ or ?code=XYZ)
+  // Handle auto-retrieval from URL search params
   useEffect(() => {
     const codeToRetrieve =
-      searchParams.retrieve || searchParams.code || searchParams.id || searchParams.subjectId;
+      searchParams.token ||
+      searchParams.retrieve ||
+      searchParams.code ||
+      searchParams.id ||
+      searchParams.subjectId;
     if (codeToRetrieve) {
       setRetrieveInput(codeToRetrieve);
-      handleRetrieveSubject(codeToRetrieve);
+      void handleRetrieveSubject(codeToRetrieve);
     }
   }, [
+    searchParams.token,
     searchParams.retrieve,
     searchParams.code,
     searchParams.id,
@@ -168,7 +168,6 @@ function SharedLibraryPage() {
     }
   };
 
-  // Filter items
   const filteredItems = useMemo(() => {
     return retrievedList.filter((item) => {
       const category = inferSubjectCategory(item.name, item.description);
@@ -203,53 +202,37 @@ function SharedLibraryPage() {
     <AppShell>
       <BackButton label="Back to Studies" fallback="/dashboard" />
       {/* Header Banner */}
-      <section className="mb-6 relative overflow-hidden rounded-2xl border border-border/80 bg-card p-6 sm:p-8 shadow-xs">
-        <div className="absolute inset-0 gridscape-bg-dense opacity-30 pointer-events-none" />
-
-        <div className="relative z-10">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="gridscape-coord text-[11px] text-primary font-semibold">
-              [ SEC // 05-COMMUNITY // ATHENEUM-SHARED ]
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-              <Share2 className="h-3 w-3" />
-              <span>Peer Curricula & Matrices</span>
-            </span>
+      <section className="mb-6 rounded-2xl border border-border/80 bg-card p-6 sm:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow">Peer Study Packs</p>
+            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
+              Shared Library
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground leading-relaxed">
+              Retrieve and study shared curricula, lecture playlists, and reading materials. Saved
+              shared subjects remain stored locally on your PC for quick reference.
+            </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mt-2">
-            <div>
-              <h1 className="font-sans text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
-                Shared Library
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm sm:text-base text-muted-foreground leading-relaxed">
-                Retrieve and study external peer-shared curricula, lecture matrices, and academic
-                materials. All retrieved content is kept in strictly read-only mode to preserve
-                authorial integrity.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="gridscape-coord text-xs text-muted-foreground">
-                {retrievedList.length} RETRIEVED MATRICES
-              </span>
-            </div>
-          </div>
+          <span className="font-mono text-xs text-muted-foreground tabular-nums shrink-0">
+            {retrievedList.length} SAVED PACKS
+          </span>
         </div>
       </section>
 
-      {/* Prominent Retrieve Shared Subject Box */}
-      <section className="mb-8 rounded-2xl border border-border/80 bg-card/90 p-5 sm:p-6 shadow-xs">
-        <div className="flex items-center gap-2 mb-3">
+      {/* Retrieve Shared Subject Box */}
+      <section className="mb-8 rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
+        <div className="flex items-center gap-2.5 mb-3">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
             <DownloadCloud className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-sans font-bold text-base text-foreground leading-tight">
+            <h2 className="font-serif font-semibold text-base text-foreground leading-tight">
               Retrieve Shared Subject
             </h2>
             <p className="text-xs text-muted-foreground">
-              Paste a Share Link or Subject ID to populate it in your Shared Library view.
+              Paste a share link or subject code to add it to your local library.
             </p>
           </div>
         </div>
@@ -257,7 +240,7 @@ function SharedLibraryPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            handleRetrieveSubject();
+            void handleRetrieveSubject();
           }}
           className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
         >
@@ -266,7 +249,7 @@ function SharedLibraryPage() {
               id="retrieve-shared-subject-input"
               value={retrieveInput}
               onChange={(e) => setRetrieveInput(e.target.value)}
-              placeholder="Paste Share Link or Subject ID (e.g. SHR-MAT123 or https://.../shared?retrieve=...)"
+              placeholder="Paste Share Link or Subject Code (e.g. SHR-MAT123)"
               className="h-11 bg-background font-mono text-xs sm:text-sm pl-3 pr-8 border-border/80"
               disabled={isRetrieving}
             />
@@ -274,7 +257,7 @@ function SharedLibraryPage() {
           <Button
             type="submit"
             disabled={isRetrieving || !retrieveInput.trim()}
-            className="h-11 px-5 font-semibold text-xs sm:text-sm shadow-scholar gap-2 shrink-0 lossless-press"
+            className="h-11 px-5 font-semibold text-xs sm:text-sm gap-2 shrink-0"
           >
             {isRetrieving ? (
               <>
@@ -298,22 +281,22 @@ function SharedLibraryPage() {
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search retrieved subjects, authors, or topics…"
+            placeholder="Search shared subjects, authors, or topics…"
             className="pl-9 h-10 bg-card border-border/80"
           />
         </div>
 
-        {/* Category Pills */}
+        {/* Category Filter Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           {categoriesList.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap border ${
                 selectedCategory === cat
-                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                  : "bg-card border border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted"
+                  ? "bg-primary text-primary-foreground border-primary font-semibold"
+                  : "bg-card border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted"
               }`}
             >
               {cat}
@@ -322,28 +305,27 @@ function SharedLibraryPage() {
         </div>
       </div>
 
-      {/* Shared Matrices Grid */}
+      {/* Shared Subjects Grid */}
       {filteredItems.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border/80 bg-card/50 p-12 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary mb-3">
             <BookOpen className="h-6 w-6" />
           </div>
-          <h3 className="font-sans font-bold text-lg text-foreground">
+          <h3 className="font-serif font-semibold text-lg text-foreground">
             {retrievedList.length === 0
               ? "No retrieved shared subjects yet"
               : "No subjects match your search"}
           </h3>
           <p className="mt-1.5 text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
             {retrievedList.length === 0
-              ? "Paste a share link or code in the field above to add external peer courses and lecture matrices to your view."
-              : "Try adjusting your search terms or category filter to locate retrieved subjects."}
+              ? "Paste a share link or code in the field above to add shared courses and reading lists to your view."
+              : "Try adjusting your search terms or category filter."}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredItems.map((item) => {
             const category = inferSubjectCategory(item.name, item.description);
-            const CategoryIcon = category.Icon;
             const materialsCount = item.materials?.length ?? 0;
             const progress = subjectProgress(item.materials ?? []);
 
@@ -359,7 +341,7 @@ function SharedLibraryPage() {
                 role="button"
                 tabIndex={0}
                 onClick={() => {
-                  navigate({
+                  void navigate({
                     to: "/subjects/$subjectId",
                     params: { subjectId: item.id },
                     search: { shared: "1" },
@@ -368,58 +350,37 @@ function SharedLibraryPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    navigate({
+                    void navigate({
                       to: "/subjects/$subjectId",
                       params: { subjectId: item.id },
                       search: { shared: "1" },
                     });
                   }
                 }}
-                className="lossless-card group relative flex flex-col justify-between overflow-hidden border-border/80 bg-card p-0 shadow-xs hover:shadow-md transition-all cursor-pointer select-none"
+                className="group relative flex flex-col justify-between overflow-hidden border-border/80 bg-card p-0 hover:border-primary/50 transition-colors cursor-pointer select-none"
               >
-                {/* Accent Color Band */}
-                <span
-                  className="absolute inset-y-0 left-0 w-1.5 transition-all group-hover:w-2 z-10"
-                  style={{ backgroundColor: item.color }}
-                />
-
                 <CardHeader className="p-5 pb-3">
-                  {/* Top Distinct Owner & Access Role Badge */}
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-[11px] font-medium text-amber-700 dark:text-amber-300 shadow-2xs">
-                      <Shield className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                      <span>
-                        Shared by{" "}
-                        <strong className="font-semibold">{item.ownerName || "Scholar"}</strong>
-                      </span>
+                  <div className="flex items-center justify-between gap-2 mb-2 text-[11px] font-mono text-muted-foreground">
+                    <span className="flex items-center gap-1.5 truncate">
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: item.color || "#2563EB" }}
+                      />
+                      <span className="truncate">{category.name}</span>
+                      <span>·</span>
+                      <span className="tabular-nums">{materialsCount} items</span>
                     </span>
-
                     <span
-                      className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-mono font-semibold uppercase border ${
-                        access.isRevoked
-                          ? "bg-red-500/10 border-red-500/30 text-red-600"
-                          : "bg-muted/60 border-border/80 text-muted-foreground"
+                      className={`uppercase text-[10px] font-semibold ${
+                        access.isRevoked ? "text-destructive" : "text-primary"
                       }`}
                     >
                       {access.isRevoked ? "Revoked" : access.role}
                     </span>
                   </div>
 
-                  {/* Category Pill */}
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium border ${category.badgeBg} ${category.badgeBorder} ${category.badgeText}`}
-                    >
-                      <CategoryIcon className="h-3 w-3" />
-                      <span>{category.name}</span>
-                    </span>
-                    <span className="text-[10px] text-muted-foreground font-mono">
-                      {materialsCount} materials
-                    </span>
-                  </div>
-
                   <h3
-                    className="font-sans font-bold text-lg tracking-tight text-foreground group-hover:text-primary transition-colors line-clamp-1"
+                    className="font-serif font-semibold text-lg tracking-tight text-foreground group-hover:text-primary transition-colors line-clamp-1"
                     title={item.name}
                   >
                     {item.name}
@@ -434,23 +395,24 @@ function SharedLibraryPage() {
                       No description provided
                     </p>
                   )}
+
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    Shared by{" "}
+                    <strong className="text-foreground">{item.ownerName || "Scholar"}</strong>
+                  </p>
                 </CardHeader>
 
                 <CardContent className="p-5 pt-0 space-y-3">
-                  {/* Progress info */}
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span className="gridscape-coord text-[10px]">
-                        {progress.done} OF {progress.total} LECTURES / DOCS
+                    <div className="flex items-center justify-between text-xs text-muted-foreground font-mono tabular-nums">
+                      <span className="text-[11px]">
+                        {progress.watched} of {progress.total} items completed
                       </span>
-                      <span className="font-mono text-xs font-semibold text-foreground">
-                        {progress.percent}%
-                      </span>
+                      <span className="font-semibold text-foreground">{progress.percent}%</span>
                     </div>
                     <Progress value={progress.percent} className="h-1.5" />
                   </div>
 
-                  {/* Card Actions Footer */}
                   <div className="flex items-center justify-between pt-2 border-t border-border/60">
                     <Button
                       variant="ghost"
@@ -458,14 +420,14 @@ function SharedLibraryPage() {
                       className="h-8 text-xs font-medium text-primary hover:text-primary px-2 gap-1"
                       onClick={(e) => {
                         e.stopPropagation();
-                        navigate({
+                        void navigate({
                           to: "/subjects/$subjectId",
                           params: { subjectId: item.id },
                           search: { shared: "1" },
                         });
                       }}
                     >
-                      <span>Study Matrix</span>
+                      <span>Open Subject</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Button>
 
@@ -482,7 +444,7 @@ function SharedLibraryPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-48">
-                          <DropdownMenuItem onClick={() => handleCopyLink(item)}>
+                          <DropdownMenuItem onClick={() => void handleCopyLink(item)}>
                             <Copy className="mr-2 h-4 w-4 text-muted-foreground" />
                             <span>Copy share link</span>
                           </DropdownMenuItem>

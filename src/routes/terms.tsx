@@ -26,28 +26,18 @@ export const Route = createFileRoute("/terms")({
 function TermsOfServicePage() {
   return (
     <div className="relative min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
-      {/* Gridscape Backdrop */}
-      <div
-        className="fixed inset-0 pointer-events-none z-0 gridscape-bg gridscape-mask opacity-80"
-        aria-hidden="true"
-      />
-      <div
-        className="fixed top-20 left-1/2 -translate-x-1/2 w-[42rem] h-[20rem] bg-primary/10 rounded-full blur-3xl pointer-events-none z-0 animate-glow-pulse"
-        aria-hidden="true"
-      />
-
-      <header className="relative z-10 border-b border-border/80 bg-background/80 backdrop-blur-md">
+      <header className="relative z-10 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 group lossless-press">
-            <span className="flex items-center justify-center group-hover:scale-105 transition-transform duration-300 shrink-0">
+          <Link to="/" className="flex items-center gap-3 group">
+            <span className="flex items-center justify-center shrink-0">
               <AtheneumLogo size={32} />
             </span>
             <div className="flex flex-col">
-              <span className="font-sans font-bold text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
+              <span className="font-serif font-bold text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
                 Atheneum
               </span>
-              <span className="gridscape-coord text-[9px] text-muted-foreground/70 tracking-wider">
-                PERSONAL STUDY VAULT
+              <span className="font-mono text-[10px] text-muted-foreground tracking-wider uppercase">
+                Personal Study Vault
               </span>
             </div>
           </Link>
@@ -57,7 +47,7 @@ function TermsOfServicePage() {
                 <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Home
               </Link>
             </Button>
-            <Button asChild size="sm" className="lossless-press text-xs h-8.5">
+            <Button asChild size="sm" className="text-xs h-8.5">
               <Link to="/auth">Sign in</Link>
             </Button>
           </div>
@@ -66,12 +56,12 @@ function TermsOfServicePage() {
 
       <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <BackButton label="Back to previous" fallback="/" />
-        <div className="space-y-4 border-b border-border/80 pb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border/80 bg-card text-[11px] gridscape-coord text-muted-foreground shadow-2xs">
-            <Scale className="h-3.5 w-3.5 text-primary" />
-            <span>TERMS & CONDITIONS OF USE</span>
+        <div className="space-y-4 border-b border-border pb-8">
+          <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-primary">
+            <Scale className="h-3.5 w-3.5" />
+            <span>Terms &amp; Conditions of Use</span>
           </div>
-          <h1 className="font-sans text-3xl sm:text-5xl font-bold tracking-tight text-foreground">
+          <h1 className="font-serif text-3xl sm:text-5xl font-bold tracking-tight text-foreground">
             Terms of Service
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -178,7 +168,25 @@ function TermsOfServicePage() {
               right to modify features, update performance metrics, and enhance security as
               educational needs evolve.
             </p>
-            <p className="mt-4">
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-1.5 text-xs text-muted-foreground mt-4">
+              <p>
+                <strong>Service Operator:</strong>{" "}
+                <span className="font-mono text-foreground">[BUSINESS_NAME]</span>
+              </p>
+              <p>
+                <strong>Principal Address:</strong>{" "}
+                <span className="font-mono text-foreground">[BUSINESS_ADDRESS]</span>
+              </p>
+              <p>
+                <strong>Legal Notices &amp; Inquiries:</strong>{" "}
+                <span className="font-mono text-foreground">[CONTACT_EMAIL]</span>
+              </p>
+              <p>
+                <strong>Governing Law &amp; Jurisdiction:</strong>{" "}
+                <span className="font-mono text-foreground">[GOVERNING_LAW]</span>
+              </p>
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">
               For any questions regarding these Terms of Service, please visit our{" "}
               <Link
                 to="/contact"
@@ -194,13 +202,16 @@ function TermsOfServicePage() {
 
       <footer className="relative z-10 border-t border-border/80 py-10 bg-background/60 backdrop-blur-xs">
         <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted-foreground">
-          <p>Atheneum — Gridscape Precision Study Management.</p>
+          <p>© {new Date().getFullYear()} Atheneum by [BUSINESS_NAME]. All rights reserved.</p>
           <div className="flex items-center gap-4 text-xs">
             <Link to="/privacy" className="hover:text-foreground transition-colors">
               Privacy Policy
             </Link>
             <Link to="/terms" className="hover:text-foreground transition-colors">
               Terms of Service
+            </Link>
+            <Link to="/cookies" className="hover:text-foreground transition-colors">
+              Cookie Notice
             </Link>
             <Link to="/contact" className="hover:text-foreground transition-colors">
               Contact

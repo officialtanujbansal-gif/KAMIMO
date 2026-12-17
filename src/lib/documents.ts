@@ -1,84 +1,137 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { getActiveUserId } from "./userPrivateState";
 import { getAllLocalFiles, getLocalFile, removeLocalFile, saveLocalFile } from "./file-store";
-import { uploadFileToGoogleDrive } from "./google-drive";
+import { uploadFileToGoogleDrive, getLocalActiveStorageProvider } from "./google-drive";
+import {
+  deleteFileFromConnectedPcFolder,
+  readFileFromConnectedPcFolder,
+  syncVaultSnapshotToPcFolder,
+  writeFileToConnectedPcFolder,
+} from "./pcStorage";
 
 export type DocumentRow = {
   id: string;
   user_id: string;
+  subject_id?: string | null;
   name: string;
   file_type: string;
   size_bytes: number;
   storage_path: string;
+  storage_provider?: "atheneum" | "google_drive";
+  drive_file_id?: string | null;
+  status?: "available" | "unavailable" | "processing";
   created_at: string;
   updated_at?: string;
 };
 
+export const MAX_DOCUMENT_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB local PC storage
+
+export const ALLOWED_EXTENSIONS = new Set([
+  "pdf",
+  "docx",
+  "doc",
+  "pptx",
+  "ppt",
+  "xlsx",
+  "xls",
+  "csv",
+  "tsv",
+  "txt",
+  "md",
+  "markdown",
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+  "svg",
+  "gif",
+  "bmp",
+]);
+
+export function validateDocumentFile(file: File): { valid: boolean; error?: string } {
+  if (file.size > MAX_DOCUMENT_SIZE_BYTES) {
+    return {
+      valid: false,
+      error: `“${file.name}” exceeds the 50 MB limit (${formatBytes(file.size)}).`,
+    };
+  }
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  if (!ALLOWED_EXTENSIONS.has(ext)) {
+    return {
+      valid: false,
+      error: `“${file.name}” has an unsupported type (.${ext || "unknown"}). Allowed: PDF, Word, PowerPoint, Excel, CSV, Text, Markdown, and Images.`,
+    };
+  }
+  return { valid: true };
+}
+
 export const documentsKey = ["documents"] as const;
 
-// Local storage metadata caching for offline and instant load
-function getLocalDocMetadata(userId: string): DocumentRow[] {
+export type DocumentSortMode = "recent" | "name" | "size" | "type";
+
+export function sortDocuments(
+  docs: DocumentRow[],
+  mode: DocumentSortMode = "recent",
+): DocumentRow[] {
+  return [...docs].sort((a, b) => {
+    if (mode === "name") {
+      return (a.name || "").localeCompare(b.name || "");
+    }
+    if (mode === "size") {
+      const diff = (b.size_bytes || 0) - (a.size_bytes || 0);
+      if (diff !== 0) return diff;
+      return (a.name || "").localeCompare(b.name || "");
+    }
+    if (mode === "type") {
+      const extA = (a.name.split(".").pop() || a.file_type || "").toLowerCase();
+      const extB = (b.name.split(".").pop() || b.file_type || "").toLowerCase();
+      const cmp = extA.localeCompare(extB);
+      if (cmp !== 0) return cmp;
+      return (a.name || "").localeCompare(b.name || "");
+    }
+    const tA = new Date(a.updated_at || a.created_at || 0).getTime();
+    const tB = new Date(b.updated_at || b.created_at || 0).getTime();
+    if (tB !== tA) return tB - tA;
+    return (a.name || "").localeCompare(b.name || "");
+  });
+}
+
+// Local storage metadata caching strictly on user's PC per userId
+export function getLocalDocMetadata(userId: string): DocumentRow[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(`atheneum_docs_${userId}`);
-    return raw ? (JSON.parse(raw) as DocumentRow[]) : [];
+    const parsed = raw ? (JSON.parse(raw) as DocumentRow[]) : [];
+    return Array.isArray(parsed) ? sortDocuments(parsed) : [];
   } catch {
     return [];
   }
 }
 
-function saveLocalDocMetadata(userId: string, docs: DocumentRow[]) {
+export function saveLocalDocMetadata(userId: string, docs: DocumentRow[]) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(`atheneum_docs_${userId}`, JSON.stringify(docs));
+    const sorted = sortDocuments(docs);
+    localStorage.setItem(`atheneum_docs_${userId}`, JSON.stringify(sorted));
+    void syncVaultSnapshotToPcFolder(userId);
   } catch {
-    // ignore
+    // ignore storage quota errors
   }
 }
 
-export function useDocuments() {
+export function useDocuments(subjectId?: string | null, sortMode: DocumentSortMode = "recent") {
   const currentUid = getActiveUserId();
   return useQuery({
-    queryKey: ["documents", currentUid],
+    queryKey: ["documents", currentUid, subjectId || "all", sortMode],
     queryFn: async (): Promise<DocumentRow[]> => {
       const userId = getActiveUserId();
       if (!userId) return [];
 
       const localCached = getLocalDocMetadata(userId);
-
-      try {
-        const { data, error } = await supabase
-          .from("documents")
-          .select("*")
-          .eq("user_id", userId)
-          .order("created_at", { ascending: false });
-
-        if (error) {
-          console.warn("[Documents] supabase fetch warning:", error);
-          return localCached;
-        }
-
-        if (data) {
-          const list: DocumentRow[] = data.map((d) => ({
-            id: d.id,
-            user_id: d.user_id || userId,
-            name: d.name || "Untitled Document",
-            file_type: d.file_type || "application/pdf",
-            size_bytes: Number(d.size_bytes || 0),
-            storage_path: d.storage_path || "",
-            created_at: d.created_at || new Date().toISOString(),
-            updated_at: d.updated_at || undefined,
-          }));
-
-          saveLocalDocMetadata(userId, list);
-          return list;
-        }
-      } catch (err) {
-        console.warn("[Documents] supabase fetch notice:", err);
-      }
-
-      return localCached;
+      const filtered = subjectId
+        ? localCached.filter((d) => d.subject_id === subjectId)
+        : localCached;
+      return sortDocuments(filtered, sortMode);
     },
   });
 }
@@ -88,123 +141,214 @@ export function cleanStoragePath(pathOrUrl: string): string {
   if (cleaned.startsWith("storage:")) {
     cleaned = cleaned.slice("storage:".length);
   }
-  const supabaseMatch = /\/storage\/v1\/object\/(?:public|sign)\/documents\/(.+?)(?:\?.*)?$/.exec(
-    cleaned,
-  );
-  if (supabaseMatch && supabaseMatch[1]) {
-    cleaned = decodeURIComponent(supabaseMatch[1]);
-  }
   return cleaned;
 }
 
+export type UploadDocumentOptions = {
+  subjectId?: string | null;
+  onProgress?: (progress: { loaded: number; total: number; percent: number }) => void;
+  onFileSuccess?: (doc: DocumentRow, index: number) => void;
+  onFileError?: (error: Error, file: File, index: number) => void;
+};
+
 /**
- * Direct-to-Cloud Upload:
- * Uploads physical file to personal Google Drive or saves directly in local IndexedDB vault.
- * Stores the generated metadata record in Supabase documents table and local cache.
+ * Saves uploaded files directly into the user's PC storage:
+ *   - IndexedDB binary vault (`saveLocalFile`)
+ *   - Connected PC folder (if linked via File System Access API)
+ *   - Optionally Google Drive if the user has connected Drive
+ *   - Sorted local metadata registry (`atheneum_docs_${userId}`)
  */
-export async function uploadDocumentFile(file: File): Promise<string> {
+export async function uploadDocument(
+  fileOrFiles: File | File[],
+  options?: UploadDocumentOptions,
+): Promise<DocumentRow[]> {
+  const files = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles];
+  if (files.length === 0) return [];
+
   const userId = getActiveUserId();
+  const results: DocumentRow[] = [];
+  const errors: Array<{ file: string; message: string }> = [];
 
-  let finalStorageUrl = "";
-  let documentName = file.name;
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i]!;
 
-  try {
-    // 1. Upload to personal Google Drive (Atheneum Vault)
-    const driveResult = await uploadFileToGoogleDrive(file);
-    finalStorageUrl = driveResult.webViewLink;
-    documentName = driveResult.name || file.name;
-  } catch (driveErr) {
-    console.warn(
-      "Google Drive direct upload not completed, falling back to local vault:",
-      driveErr,
-    );
-    // Fallback: local store path
+    const validation = validateDocumentFile(file);
+    if (!validation.valid) {
+      const err = new Error(validation.error || `Invalid file ${file.name}`);
+      errors.push({ file: file.name, message: err.message });
+      options?.onFileError?.(err, file, i);
+      if (files.length === 1) throw err;
+      continue;
+    }
+
+    let activeProvider: "atheneum" | "google_drive" = getLocalActiveStorageProvider(userId);
+    let driveFileId: string | null = null;
+    let documentName = file.name;
     const safeName = file.name.replace(/[^\w.-]+/g, "_");
-    finalStorageUrl = `drive:vault/${userId}/${Date.now()}-${safeName}`;
-    await saveLocalFile(finalStorageUrl, file, file.name);
+    const docId = `doc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    let finalStorageUrl = `vault/${userId}/${Date.now()}-${safeName}`;
+
+    if (activeProvider === "google_drive") {
+      try {
+        const driveResult = await uploadFileToGoogleDrive(file);
+        driveFileId = driveResult.id;
+        finalStorageUrl =
+          driveResult.webViewLink || `https://drive.google.com/file/d/${driveResult.id}/view`;
+        documentName = driveResult.name || file.name;
+      } catch (driveErr) {
+        console.warn("Google Drive upload notice, saving on PC storage:", driveErr);
+        activeProvider = "atheneum";
+      }
+    }
+
+    // Always persist physical file on the user's PC (IndexedDB + linked PC folder)
+    await saveLocalFile(finalStorageUrl, file, documentName);
+    await saveLocalFile(docId, file, documentName);
+    if (driveFileId) {
+      await saveLocalFile(driveFileId, file, documentName);
+    }
+    await saveLocalFile(file.name, file, documentName);
+    await writeFileToConnectedPcFolder(docId, documentName, file);
+
+    const now = new Date().toISOString();
+    const newDocRecord: DocumentRow = {
+      id: docId,
+      user_id: userId,
+      subject_id: options?.subjectId || null,
+      name: documentName,
+      file_type: file.type || "application/pdf",
+      size_bytes: file.size,
+      storage_path: finalStorageUrl,
+      storage_provider: activeProvider,
+      drive_file_id: driveFileId,
+      status: "available",
+      created_at: now,
+      updated_at: now,
+    };
+
+    const cached = getLocalDocMetadata(userId);
+    saveLocalDocMetadata(userId, [newDocRecord, ...cached]);
+
+    results.push(newDocRecord);
+    options?.onFileSuccess?.(newDocRecord, i);
+    options?.onProgress?.({
+      loaded: i + 1,
+      total: files.length,
+      percent: Math.round(((i + 1) / files.length) * 100),
+    });
   }
 
-  // 2. Cache locally in IndexedDB for instant reader rendering
-  await saveLocalFile(finalStorageUrl, file, documentName);
-  await saveLocalFile(file.name, file, documentName);
+  if (results.length === 0 && errors.length > 0) {
+    throw new Error(errors.map((e) => `${e.file}: ${e.message}`).join("\n"));
+  }
 
+  return results;
+}
+
+export function useUploadDocuments(defaultOptions?: UploadDocumentOptions) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      input:
+        | File[]
+        | {
+            files: File[];
+            subjectId?: string | null;
+            onProgress?: (progress: { loaded: number; total: number; percent: number }) => void;
+          },
+    ) => {
+      const files = Array.isArray(input) ? input : input.files;
+      const opts: UploadDocumentOptions = {
+        ...defaultOptions,
+        ...(Array.isArray(input)
+          ? {}
+          : { subjectId: input.subjectId, onProgress: input.onProgress }),
+      };
+      return await uploadDocument(files, opts);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: documentsKey });
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
+    },
+  });
+}
+
+export async function uploadDocumentFile(
+  file: File,
+  options?: UploadDocumentOptions,
+): Promise<string> {
+  const [doc] = await uploadDocument(file, options);
+  if (!doc) throw new Error("Upload did not produce a document record");
+  return doc.id;
+}
+
+export async function registerPickedGoogleDriveFile(
+  pickedFile: {
+    id: string;
+    name: string;
+    mimeType?: string;
+    sizeBytes?: number;
+    url?: string;
+  },
+  subjectId?: string | null,
+): Promise<DocumentRow> {
+  const userId = getActiveUserId();
+  const sizeBytes = Math.max(0, Number(pickedFile.sizeBytes || 0));
   const docId = `doc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const storageUrl = pickedFile.url || `https://drive.google.com/file/d/${pickedFile.id}/view`;
+  const now = new Date().toISOString();
+
   const newDocRecord: DocumentRow = {
     id: docId,
     user_id: userId,
-    name: documentName,
-    file_type: file.type || "application/pdf",
-    size_bytes: file.size,
-    storage_path: finalStorageUrl,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    subject_id: subjectId || null,
+    name: pickedFile.name || "Google Drive File",
+    file_type: pickedFile.mimeType || "application/pdf",
+    size_bytes: sizeBytes,
+    storage_path: storageUrl,
+    storage_provider: "google_drive",
+    drive_file_id: pickedFile.id,
+    status: "available",
+    created_at: now,
+    updated_at: now,
   };
 
-  // Update local storage cache immediately
   const cached = getLocalDocMetadata(userId);
   saveLocalDocMetadata(userId, [newDocRecord, ...cached]);
-
-  // 3. Record metadata node in Supabase
-  try {
-    await supabase.from("documents").insert({
-      id: docId,
-      user_id: userId,
-      name: documentName,
-      file_type: newDocRecord.file_type,
-      size_bytes: newDocRecord.size_bytes,
-      storage_path: finalStorageUrl,
-      created_at: newDocRecord.created_at,
-      updated_at: newDocRecord.updated_at,
-    });
-  } catch (err) {
-    console.warn("[Documents] supabase insert notice:", err);
-  }
-
-  return finalStorageUrl;
+  return newDocRecord;
 }
 
-export function useUploadDocuments() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (files: File[]) => {
-      for (const file of files) {
-        await uploadDocumentFile(file);
-      }
-      return files.length;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: documentsKey }),
-  });
+export async function deleteDocument(docItem: DocumentRow): Promise<void> {
+  const userId = getActiveUserId();
+
+  const cached = getLocalDocMetadata(userId);
+  saveLocalDocMetadata(
+    userId,
+    cached.filter((d) => d.id !== docItem.id),
+  );
+
+  try {
+    const cleanPath = cleanStoragePath(docItem.storage_path);
+    await removeLocalFile(cleanPath);
+    await removeLocalFile(docItem.storage_path);
+    await removeLocalFile(docItem.id);
+    await deleteFileFromConnectedPcFolder(docItem.id, docItem.name);
+  } catch (fileErr) {
+    console.warn(`[deleteDocument] Physical file cleanup notice:`, fileErr);
+  }
 }
 
 export function useDeleteDocument() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (docItem: DocumentRow) => {
-      const userId = getActiveUserId();
-      const cleanPath = cleanStoragePath(docItem.storage_path);
-      await removeLocalFile(cleanPath);
-
-      // Remove from local cache
-      const cached = getLocalDocMetadata(userId);
-      saveLocalDocMetadata(
-        userId,
-        cached.filter((d) => d.id !== docItem.id),
-      );
-
-      try {
-        await supabase.from("documents").delete().eq("id", docItem.id);
-      } catch (err) {
-        console.warn("[Documents] delete error note:", err);
-      }
+    mutationFn: (docItem: DocumentRow) => deleteDocument(docItem),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: documentsKey });
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: documentsKey }),
   });
 }
 
-/**
- * Resolves a storage path or external URL to a viewable resource URL.
- * Automatically checks local IndexedDB cache and external Google Drive / HTTPS links.
- */
 export type ResolvedDocumentResource = {
   viewUrl: string;
   downloadUrl?: string;
@@ -218,24 +362,70 @@ export type ResolvedDocumentResource = {
 /**
  * Resolves a storage path or external URL to a viewable resource URL.
  * Checks:
- * 1. Fast In-Memory & IndexedDB storage (with extensive alias & fuzzy matching)
- * 2. Supabase Storage bucket download
- * 3. External HTTP/HTTPS URLs (including Google Drive & Docs links)
- * 4. Supabase documents & materials metadata lookup
+ * 1. Local PC metadata registry & blob/data URLs
+ * 2. Fast In-Memory & IndexedDB storage
+ * 3. Connected PC Vault Folder (File System Access API)
+ * 4. External HTTP/HTTPS URLs (including Google Drive & Docs links)
  */
 export async function resolveDocumentResource(
   pathOrUrl: string,
   docName?: string,
+  _shareToken?: string,
 ): Promise<ResolvedDocumentResource> {
   const raw = (pathOrUrl || "").trim();
   let clean = cleanStoragePath(raw);
 
-  // If prefixed with drive:http(s), unwrap it
   if (clean.startsWith("drive:http://") || clean.startsWith("drive:https://")) {
     clean = clean.slice("drive:".length);
   }
 
-  // If already a blob or data URL
+  const currentUserId = getActiveUserId();
+  const cachedDocs = getLocalDocMetadata(currentUserId);
+  const matchedDocById = cachedDocs.find((d) => d.id === clean || d.id === raw);
+  if (matchedDocById) {
+    // Check IndexedDB by docId first
+    const byIdBlob = await getLocalFile(matchedDocById.id);
+    if (byIdBlob && byIdBlob.size > 0) {
+      const blobUrl = URL.createObjectURL(byIdBlob);
+      return {
+        viewUrl: blobUrl,
+        downloadUrl: blobUrl,
+        blob: byIdBlob,
+        isBlob: true,
+        filename: docName || matchedDocById.name,
+      };
+    }
+
+    // Check linked PC folder
+    const pcFolderBlob = await readFileFromConnectedPcFolder(
+      matchedDocById.id,
+      matchedDocById.name,
+    );
+    if (pcFolderBlob && pcFolderBlob.size > 0) {
+      await saveLocalFile(
+        matchedDocById.storage_path || matchedDocById.id,
+        pcFolderBlob,
+        matchedDocById.name,
+      );
+      const blobUrl = URL.createObjectURL(pcFolderBlob);
+      return {
+        viewUrl: blobUrl,
+        downloadUrl: blobUrl,
+        blob: pcFolderBlob,
+        isBlob: true,
+        filename: docName || matchedDocById.name,
+      };
+    }
+
+    if (
+      matchedDocById.storage_path &&
+      matchedDocById.storage_path !== clean &&
+      matchedDocById.storage_path !== raw
+    ) {
+      return resolveDocumentResource(matchedDocById.storage_path, docName || matchedDocById.name);
+    }
+  }
+
   if (clean.startsWith("blob:") || clean.startsWith("data:")) {
     return { viewUrl: clean, downloadUrl: clean, isBlob: true, filename: docName || "document" };
   }
@@ -279,8 +469,8 @@ export async function resolveDocumentResource(
           filename: docName || filename,
         };
       }
-    } catch (err) {
-      console.warn(`Local cache check failed for key [${candidate}]:`, err);
+    } catch {
+      // continue
     }
   }
 
@@ -317,7 +507,21 @@ export async function resolveDocumentResource(
     // continue
   }
 
-  // 3. If full external URL
+  // 3. Check connected PC folder directly by filename
+  const pcBlob = await readFileFromConnectedPcFolder(clean, docName || filename);
+  if (pcBlob && pcBlob.size > 0) {
+    await saveLocalFile(clean, pcBlob, docName || filename);
+    const blobUrl = URL.createObjectURL(pcBlob);
+    return {
+      viewUrl: blobUrl,
+      downloadUrl: blobUrl,
+      blob: pcBlob,
+      isBlob: true,
+      filename: docName || filename,
+    };
+  }
+
+  // 4. External HTTP / HTTPS URL
   if (
     clean.startsWith("http://") ||
     clean.startsWith("https://") ||
@@ -333,12 +537,8 @@ export async function resolveDocumentResource(
     };
   }
 
-  // 4. If it looks like a Google Drive or Supabase public URL without protocol
-  if (
-    clean.includes("drive.google.com") ||
-    clean.includes("docs.google.com") ||
-    clean.includes(".supabase.co")
-  ) {
+  // 5. Google Drive URL without protocol
+  if (clean.includes("drive.google.com") || clean.includes("docs.google.com")) {
     const url = `https://${clean.replace(/^https?:\/\//, "")}`;
     return {
       viewUrl: url,
@@ -348,65 +548,11 @@ export async function resolveDocumentResource(
     };
   }
 
-  // 5. Try downloading from Supabase Storage "documents" bucket
-  try {
-    const cleanStorageKey = clean
-      .replace(/^storage:/, "")
-      .replace(/^vault\//, "")
-      .replace(/^documents\//, "");
-
-    const { data: downloadedBlob, error: dlErr } = await supabase.storage
-      .from("documents")
-      .download(cleanStorageKey);
-
-    if (!dlErr && downloadedBlob && downloadedBlob.size > 0) {
-      await saveLocalFile(clean, downloadedBlob, docName || filename);
-      const blobUrl = URL.createObjectURL(downloadedBlob);
-      return {
-        viewUrl: blobUrl,
-        downloadUrl: blobUrl,
-        blob: downloadedBlob,
-        isBlob: true,
-        filename: docName || filename,
-      };
-    }
-  } catch (supabaseErr) {
-    console.warn("Supabase storage bucket download notice:", supabaseErr);
-  }
-
-  // 6. Check if metadata exists in Supabase documents table with another storage_path or URL
-  try {
-    const { data: matchedDoc } = await supabase
-      .from("documents")
-      .select("*")
-      .or(`storage_path.eq.${clean},storage_path.eq.${raw},name.eq.${docName || filename}`)
-      .limit(1)
-      .maybeSingle();
-
-    if (matchedDoc && matchedDoc.storage_path) {
-      const subPath = matchedDoc.storage_path;
-      if (subPath !== clean && subPath !== raw) {
-        // Recursive check once with the alternative path
-        if (subPath.startsWith("http://") || subPath.startsWith("https://")) {
-          return {
-            viewUrl: subPath,
-            downloadUrl: subPath,
-            isBlob: false,
-            filename: matchedDoc.name || docName || filename,
-          };
-        }
-      }
-    }
-  } catch {
-    // continue
-  }
-
   throw new Error(
-    "Unable to locate or load this document in local vault. The file may need to be uploaded again, or you can open it in a Google tab.",
+    "This file is not in your PC vault yet. Use 'Open PDF from PC' to load it directly from your computer.",
   );
 }
 
-/** Legacy helper: returns a viewable URL */
 export async function documentUrl(storagePath: string): Promise<string> {
   const res = await resolveDocumentResource(storagePath);
   return res.viewUrl;

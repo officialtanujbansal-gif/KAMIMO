@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Slider } from "@/components/ui/slider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Dialog,
@@ -32,6 +30,8 @@ import { pdfjsLib } from "@/lib/pdfWorker";
 import { AcademicDocumentSkeleton } from "@/components/AcademicDocumentSkeleton";
 import { openAiAssistant } from "@/lib/aiAssistantEvents";
 import { updateDocumentTelemetry } from "@/lib/sessionTelemetry";
+import { getActiveUserId } from "@/lib/userPrivateState";
+import { syncVaultSnapshotToPcFolder } from "@/lib/pcStorage";
 import {
   BookOpen,
   Check,
@@ -46,12 +46,12 @@ import {
   FileCode,
   FileSpreadsheet,
   FileText,
+  FolderOpen,
   Globe,
   GraduationCap,
-  Info,
+  HardDrive,
   Key,
   Layers,
-  ListFilter,
   Loader2,
   Lock,
   Maximize2,
@@ -65,12 +65,10 @@ import {
   RotateCw,
   Rows,
   Search,
-  Settings,
-  ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
   Square,
   Sun,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -93,7 +91,14 @@ export interface SecureDocumentViewerProps {
   subjectName?: string;
   className?: string;
   initialViewMode?: "canvas" | "embed";
+  allowDownload?: boolean;
+  hideEmbeddedNotes?: boolean;
   onDownload?: () => void;
+  onOpenLocalFile?: () => void;
+  onSaveCopyToPc?: () => void;
+  onSaveToLibrary?: () => void;
+  onExtractedPageText?: (text: string, pageNumber: number) => void;
+  onPageChange?: (page: number, totalPages: number) => void;
 }
 
 type PdfPageProxy = {
@@ -258,16 +263,22 @@ export function SecureDocumentViewer({
   subjectName,
   className,
   initialViewMode,
+  allowDownload = true,
+  hideEmbeddedNotes = false,
   onDownload,
+  onOpenLocalFile,
+  onSaveCopyToPc,
+  onSaveToLibrary,
+  onExtractedPageText,
+  onPageChange,
 }: SecureDocumentViewerProps) {
   const docTitle = title || name || "Scholarly Manuscript";
-  const { embedUrl, originalTarget, isGoogleDoc, googleType, isDirectPdf, isLocalOrBlob } = useMemo(
+  const { embedUrl, originalTarget, isGoogleDoc, googleType, isDirectPdf } = useMemo(
     () => resolveSecureDocSource(src, docTitle, docType),
     [src, docTitle, docType],
   );
 
-  // View engine: PDFs default to pure HTML5 Canvas (immune to Chrome plugin blocks).
-  // Google Docs/Drive defaults to Google Preview Embed.
+  // View engine: PDFs default to pure HTML5 Canvas.
   const [viewEngine, setViewEngine] = useState<"canvas" | "embed">(() => {
     if (isGoogleDoc) return "embed";
     if (initialViewMode) return initialViewMode;
@@ -283,16 +294,17 @@ export function SecureDocumentViewer({
     }
   }, [isGoogleDoc, isDirectPdf, initialViewMode]);
 
-  // UI state
-  const [readingTheme, setReadingTheme] = useState<ReadingTheme>("parchment");
+  // UI state (default Atelier reading surface synced with site theme)
+  const [readingTheme, setReadingTheme] = useState<ReadingTheme>(() => {
+    if (typeof document !== "undefined" && document.documentElement.classList.contains("dark")) {
+      return "nocturnal";
+    }
+    return "parchment";
+  });
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("continuous");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [showThumbnails, setShowThumbnails] = useState(false);
-  const [showSearch, setShowSearch] = useState(false);
-  const [showShortcuts, setShowShortcuts] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [notes, setNotes] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
   // PDF Document State
@@ -315,32 +327,125 @@ export function SecureDocumentViewer({
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [isFrameLoading, setIsFrameLoading] = useState(true);
   const [frameLoadFailed, setFrameLoadFailed] = useState(false);
+  const [showFindBar, setShowFindBar] = useState(false);
+  const [findQuery, setFindQuery] = useState("");
+  const [findMatches, setFindMatches] = useState<number[]>([]);
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+  const [isSearchingPdf, setIsSearchingPdf] = useState(false);
+  const [currentPageText, setCurrentPageText] = useState("");
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
+  const pageTextCacheRef = useRef<Map<number, string>>(new Map());
 
-  // Load persisted marginalia notes
-  const notesStorageKey = `atheneum_notes_${encodeURIComponent(originalTarget || src)}`;
+  // Stable PC key (prefer document name/title when src is ephemeral blob: URL)
+  const stableDocKey = useMemo(() => {
+    const base = originalTarget.startsWith("blob:") ? docTitle : originalTarget || docTitle;
+    return encodeURIComponent(base);
+  }, [originalTarget, docTitle]);
+
+  const notesStorageKey = `atheneum_marginalia_${stableDocKey}`;
+  const legacyNotesKey = `atheneum_notes_${encodeURIComponent(originalTarget || src)}`;
+  const pagePosStorageKey = `atheneum_doc_pos_${stableDocKey}`;
+  const [notes, setNotes] = useState("");
+
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(notesStorageKey);
-      if (saved) setNotes(saved);
+      const saved =
+        localStorage.getItem(notesStorageKey) ?? localStorage.getItem(legacyNotesKey) ?? "";
+      setNotes(saved);
     } catch {
-      // ignore
+      setNotes("");
     }
-  }, [notesStorageKey]);
+  }, [notesStorageKey, legacyNotesKey]);
 
   const handleSaveNotes = (val: string) => {
     setNotes(val);
     try {
       localStorage.setItem(notesStorageKey, val);
+      void syncVaultSnapshotToPcFolder(getActiveUserId());
     } catch {
       // ignore
     }
   };
 
-  // Sync document page mark telemetry
+  // Restore saved reading page when PDF finishes loading
+  const restoredForDocRef = useRef<string | null>(null);
   useEffect(() => {
+    if (!pdfDoc || restoredForDocRef.current === stableDocKey) return;
+    restoredForDocRef.current = stableDocKey;
+    try {
+      const savedPageRaw = localStorage.getItem(pagePosStorageKey);
+      const savedPage = savedPageRaw ? Number.parseInt(savedPageRaw, 10) : 1;
+      if (savedPage > 1 && savedPage <= pdfDoc.numPages) {
+        setCurrentPage(savedPage);
+        setPageInput(String(savedPage));
+        if (layoutMode === "continuous") {
+          window.setTimeout(() => {
+            const pageEl = document.getElementById(`pdf-page-wrapper-${savedPage}`);
+            pageEl?.scrollIntoView({ behavior: "auto", block: "start" });
+          }, 150);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [pdfDoc, stableDocKey, pagePosStorageKey, layoutMode]);
+
+  // Reset page text cache when document changes
+  useEffect(() => {
+    pageTextCacheRef.current = new Map();
+    setFindMatches([]);
+    setActiveMatchIdx(0);
+    setCurrentPageText("");
+  }, [pdfDoc]);
+
+  // Extract active page text for AthenAI & search grounding
+  useEffect(() => {
+    if (!pdfDoc || viewEngine !== "canvas") return;
+    let cancelled = false;
+
+    const cached = pageTextCacheRef.current.get(currentPage);
+    if (cached !== undefined) {
+      setCurrentPageText(cached);
+      onExtractedPageText?.(cached, currentPage);
+      return;
+    }
+
+    (async () => {
+      try {
+        const p = await pdfDoc.getPage(currentPage);
+        const content = await p.getTextContent();
+        const extracted = content.items
+          .map((item) => item.str || "")
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (!cancelled) {
+          pageTextCacheRef.current.set(currentPage, extracted);
+          setCurrentPageText(extracted);
+          onExtractedPageText?.(extracted, currentPage);
+        }
+      } catch {
+        // ignore extraction errors
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pdfDoc, currentPage, viewEngine, onExtractedPageText]);
+
+  // Persist current page to PC storage + telemetry
+  useEffect(() => {
+    if (pdfDoc && currentPage >= 1) {
+      try {
+        localStorage.setItem(pagePosStorageKey, String(currentPage));
+      } catch {
+        // ignore
+      }
+      onPageChange?.(currentPage, numPages || pdfDoc.numPages || 1);
+    }
     if (docTitle) {
       updateDocumentTelemetry({
         subjectName,
@@ -349,7 +454,7 @@ export function SecureDocumentViewer({
         totalPages: numPages || 1,
       });
     }
-  }, [docTitle, subjectName, currentPage, numPages]);
+  }, [pdfDoc, pagePosStorageKey, docTitle, subjectName, currentPage, numPages, onPageChange]);
 
   // Fullscreen listener
   useEffect(() => {
@@ -638,6 +743,54 @@ export function SecureDocumentViewer({
     }
   };
 
+  // In-PDF Find Text Search across all pages
+  const runPdfTextSearch = useCallback(
+    async (query: string) => {
+      const q = query.trim().toLowerCase();
+      if (!pdfDoc || !q) {
+        setFindMatches([]);
+        setActiveMatchIdx(0);
+        return;
+      }
+      setIsSearchingPdf(true);
+      try {
+        const matchedPages: number[] = [];
+        for (let i = 1; i <= pdfDoc.numPages; i += 1) {
+          let txt = pageTextCacheRef.current.get(i);
+          if (txt === undefined) {
+            const p = await pdfDoc.getPage(i);
+            const content = await p.getTextContent();
+            txt = content.items
+              .map((item) => item.str || "")
+              .join(" ")
+              .replace(/\s+/g, " ")
+              .trim();
+            pageTextCacheRef.current.set(i, txt);
+          }
+          if (txt.toLowerCase().includes(q)) {
+            matchedPages.push(i);
+          }
+        }
+        setFindMatches(matchedPages);
+        setActiveMatchIdx(0);
+        if (matchedPages.length > 0 && matchedPages[0]) {
+          handlePageChange(matchedPages[0]);
+        }
+      } finally {
+        setIsSearchingPdf(false);
+      }
+    },
+    [pdfDoc, handlePageChange],
+  );
+
+  const cycleFindMatch = (delta: number) => {
+    if (findMatches.length === 0) return;
+    const nextIdx = (activeMatchIdx + delta + findMatches.length) % findMatches.length;
+    setActiveMatchIdx(nextIdx);
+    const target = findMatches[nextIdx];
+    if (target) handlePageChange(target);
+  };
+
   // Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -679,9 +832,6 @@ export function SecureDocumentViewer({
       } else if (e.key.toLowerCase() === "t") {
         e.preventDefault();
         setShowThumbnails((v) => !v);
-      } else if (e.key === "?") {
-        e.preventDefault();
-        setShowShortcuts((v) => !v);
       }
     };
 
@@ -706,31 +856,31 @@ export function SecureDocumentViewer({
           return {
             label: "Google Doc",
             icon: FileText,
-            color: "text-blue-600 dark:text-blue-400",
+            color: "text-primary",
           };
         case "spreadsheet":
           return {
             label: "Google Sheet",
             icon: FileSpreadsheet,
-            color: "text-emerald-600 dark:text-emerald-400",
+            color: "text-emerald-700 dark:text-emerald-400",
           };
         case "presentation":
           return {
             label: "Google Slides",
             icon: Presentation,
-            color: "text-amber-600 dark:text-amber-400",
+            color: "text-primary",
           };
         case "form":
           return {
             label: "Google Form",
             icon: FileText,
-            color: "text-purple-600 dark:text-purple-400",
+            color: "text-primary",
           };
         default:
           return {
             label: "Google Drive",
             icon: Globe,
-            color: "text-sky-600 dark:text-sky-400",
+            color: "text-primary",
           };
       }
     }
@@ -749,11 +899,11 @@ export function SecureDocumentViewer({
     };
   }, [isGoogleDoc, googleType, isDirectPdf, docType, originalTarget]);
 
-  // Reading Theme Styling
+  // Atelier Reading Desk Surface Styling
   const themeClasses = {
-    parchment: "bg-parchment/30 text-ink dark:bg-card/70",
-    daylight: "bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100",
-    nocturnal: "bg-stone-900 text-stone-100 dark:bg-stone-950 dark:text-stone-200",
+    parchment: "bg-[#EFECE6] text-[#141416] dark:bg-[#0D0D0F] dark:text-[#F3F2EE]",
+    daylight: "bg-[#F9F8F6] text-[#141416] dark:bg-[#121214] dark:text-[#F3F2EE]",
+    nocturnal: "bg-[#0D0D0F] text-[#F3F2EE]",
   }[readingTheme];
 
   const effectiveFallbackUrl =
@@ -768,7 +918,7 @@ export function SecureDocumentViewer({
       <div
         ref={containerRef}
         className={cn(
-          "relative flex flex-col w-full overflow-hidden rounded-xl border border-border/80 bg-card shadow-scholar transition-all",
+          "relative flex flex-col w-full overflow-hidden rounded-xl border border-border bg-card transition-all",
           isFullscreen
             ? "fixed inset-0 z-50 h-screen rounded-none border-0 p-3 bg-background"
             : "h-[84vh]",
@@ -776,77 +926,40 @@ export function SecureDocumentViewer({
         )}
       >
         {/* ========================================================== */}
-        {/* 1. Header Toolbar: Academic Identity & Reader Settings     */}
+        {/* 1. Header Toolbar: Atelier PDF Controls & PC Actions       */}
         {/* ========================================================== */}
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-parchment/70 px-3 py-2 text-xs backdrop-blur dark:bg-card/80 shrink-0">
-          {/* Left Section: Document Metadata & Security Badge */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex items-center gap-1.5 rounded-md border border-border/60 bg-background/90 px-2.5 py-1 shadow-xs">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2 text-xs shrink-0">
+          {/* Left Section: Document Title & Kind */}
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1">
               <badgeLabel.icon className={cn("h-3.5 w-3.5 shrink-0", badgeLabel.color)} />
               <span className="font-serif font-medium text-foreground truncate max-w-[140px] sm:max-w-[240px]">
                 {docTitle}
               </span>
             </div>
 
-            <Badge
-              variant="outline"
-              className="hidden sm:inline-flex border-gilt/40 bg-gilt/10 text-gilt font-sans text-[10px] uppercase tracking-wider px-1.5 py-0"
-            >
+            <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               {badgeLabel.label}
-            </Badge>
+            </span>
 
-            {/* In-Memory Security Protocol & API Inspector */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="flex items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300 cursor-pointer transition-colors"
-                  title="Zero-API Native Isolation Architecture"
-                >
-                  <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                  <span className="hidden md:inline">Zero-API In-Memory</span>
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-84 p-4 font-sans text-xs" align="start">
-                <div className="flex items-center gap-2 font-serif text-sm font-semibold text-foreground mb-1">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  <span>Atheneum Pure In-Memory Pipeline</span>
-                </div>
-                <p className="text-muted-foreground leading-relaxed">
-                  Documents are rendered natively inside the browser using HTML5 Canvas &
-                  WebAssembly without Chrome plugin dependencies or required external paid APIs.
-                </p>
-
-                <div className="mt-3 space-y-1.5 rounded-lg bg-muted/40 p-2.5 text-[11px]">
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span>Rendering Engine:</span>
-                    <span className="font-mono text-emerald-600 font-medium">
-                      {isDirectPdf ? "HTML5 Canvas (PDF.js)" : "Google Preview Gateway"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span>Chrome Plugin Status:</span>
-                    <span className="font-mono text-emerald-600">Bypassed (Zero Block)</span>
-                  </div>
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span>Required External API:</span>
-                    <span className="font-mono text-foreground">None (100% Free & Local)</span>
-                  </div>
-                </div>
-
-                <div className="mt-3 border-t pt-2 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>Optional Adobe / Google APIs</span>
-                  <ApiInfoDialog />
-                </div>
-              </PopoverContent>
-            </Popover>
+            {onOpenLocalFile && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onOpenLocalFile}
+                className="h-7 px-2 text-[11px] gap-1.5 bg-background hover:border-primary/40"
+              >
+                <FolderOpen className="h-3 w-3 text-primary" />
+                <span className="hidden md:inline">Open PDF from PC</span>
+              </Button>
+            )}
           </div>
 
           {/* Right Section: Tool Controls */}
           <div className="flex items-center gap-1.5 flex-wrap">
             {/* View Engine Selector (If PDF) */}
             {isDirectPdf && (
-              <div className="flex items-center rounded-lg border border-border/60 bg-muted/30 p-0.5">
+              <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5">
                 <Button
                   variant={viewEngine === "canvas" ? "secondary" : "ghost"}
                   size="sm"
@@ -868,26 +981,58 @@ export function SecureDocumentViewer({
               </div>
             )}
 
+            {onSaveCopyToPc && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={onSaveCopyToPc}
+                    className="h-7 gap-1.5 px-2 text-[11px] bg-background hover:border-primary/40"
+                  >
+                    <HardDrive className="h-3 w-3 text-primary" />
+                    <span className="hidden lg:inline">Save Copy to PC</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Save a copy directly to your PC</TooltipContent>
+              </Tooltip>
+            )}
+
+            {onSaveToLibrary && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onSaveToLibrary}
+                className="h-7 gap-1 px-2 text-[11px] border-primary/40 text-primary bg-primary/5 hover:bg-primary/10"
+              >
+                <BookOpen className="h-3 w-3" />
+                <span className="hidden xl:inline">Save to Subject</span>
+              </Button>
+            )}
+
             {/* Ask AI Tutor in Floating Popup */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-7 gap-1.5 px-2.5 text-xs border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 shadow-xs"
+                  className="h-7 gap-1.5 px-2.5 text-xs border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
                   onClick={() =>
                     openAiAssistant({
                       documentName: docTitle,
                       subject: subjectName,
-                      initialQuestion: `Summarize the main concepts in ${docTitle}`,
+                      screenText: currentPageText
+                        ? `[Page ${currentPage} of ${docTitle}]\n${currentPageText.slice(0, 3000)}`
+                        : undefined,
+                      initialQuestion: `Summarize page ${currentPage} of ${docTitle}`,
                     })
                   }
                 >
                   <GraduationCap className="h-3.5 w-3.5 text-primary" />
-                  <span className="hidden sm:inline font-medium">Ask AI Tutor</span>
+                  <span className="hidden sm:inline font-medium">Ask AthenAI</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Open AI Tutor with on-screen document access</TooltipContent>
+              <TooltipContent>Open AthenAI grounded in current page text</TooltipContent>
             </Tooltip>
 
             {/* Reading Atmosphere Theme Picker */}
@@ -897,21 +1042,19 @@ export function SecureDocumentViewer({
                   <PopoverTrigger asChild>
                     <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
                       {readingTheme === "parchment" && (
-                        <Sparkles className="h-3.5 w-3.5 text-gilt" />
+                        <Sparkles className="h-3.5 w-3.5 text-primary" />
                       )}
-                      {readingTheme === "daylight" && (
-                        <Sun className="h-3.5 w-3.5 text-amber-500" />
-                      )}
+                      {readingTheme === "daylight" && <Sun className="h-3.5 w-3.5 text-primary" />}
                       {readingTheme === "nocturnal" && (
-                        <Moon className="h-3.5 w-3.5 text-indigo-400" />
+                        <Moon className="h-3.5 w-3.5 text-primary" />
                       )}
                     </Button>
                   </PopoverTrigger>
                 </TooltipTrigger>
                 <TooltipContent>Reading Atmosphere</TooltipContent>
               </Tooltip>
-              <PopoverContent className="w-48 p-2 font-sans" align="end">
-                <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+              <PopoverContent className="w-52 p-2 font-sans" align="end">
+                <p className="px-2 py-1 text-[10px] font-mono text-muted-foreground uppercase tracking-wider">
                   Atmosphere
                 </p>
                 <div className="space-y-1">
@@ -926,10 +1069,10 @@ export function SecureDocumentViewer({
                     )}
                   >
                     <span className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#f4ece1] border border-amber-300" />
-                      Parchment Study
+                      <span className="h-2.5 w-2.5 rounded-xs bg-[#EFECE6] border border-[#2563EB]/60" />
+                      Atelier Paper
                     </span>
-                    {readingTheme === "parchment" && <Check className="h-3.5 w-3.5" />}
+                    {readingTheme === "parchment" && <Check className="h-3.5 w-3.5 text-primary" />}
                   </button>
                   <button
                     type="button"
@@ -942,10 +1085,10 @@ export function SecureDocumentViewer({
                     )}
                   >
                     <span className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full bg-white border border-slate-300" />
-                      Daylight White
+                      <span className="h-2.5 w-2.5 rounded-xs bg-[#FFFFFF] border border-[#E2DFD7]" />
+                      Crisp Daylight
                     </span>
-                    {readingTheme === "daylight" && <Check className="h-3.5 w-3.5" />}
+                    {readingTheme === "daylight" && <Check className="h-3.5 w-3.5 text-primary" />}
                   </button>
                   <button
                     type="button"
@@ -958,10 +1101,10 @@ export function SecureDocumentViewer({
                     )}
                   >
                     <span className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full bg-slate-900 border border-slate-700" />
-                      Nocturnal Vault
+                      <span className="h-2.5 w-2.5 rounded-xs bg-[#121214] border border-[#2D2D32]" />
+                      Atelier Charcoal
                     </span>
-                    {readingTheme === "nocturnal" && <Check className="h-3.5 w-3.5" />}
+                    {readingTheme === "nocturnal" && <Check className="h-3.5 w-3.5 text-primary" />}
                   </button>
                 </div>
               </PopoverContent>
@@ -975,21 +1118,23 @@ export function SecureDocumentViewer({
               url={originalTarget}
             />
 
-            {/* Scholar Marginalia Toggle */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={showNotes ? "secondary" : "ghost"}
-                  size="sm"
-                  className={cn("h-7 px-2 text-xs", showNotes && "bg-primary/10 text-primary")}
-                  onClick={() => setShowNotes((v) => !v)}
-                >
-                  <PenTool className="mr-1 h-3 w-3" />
-                  <span className="hidden sm:inline">Marginalia</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Study Notes & Marginalia</TooltipContent>
-            </Tooltip>
+            {/* Scholar Marginalia Toggle (hidden when Studio drawer owns marginalia) */}
+            {!hideEmbeddedNotes && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant={showNotes ? "secondary" : "ghost"}
+                    size="sm"
+                    className={cn("h-7 px-2 text-xs", showNotes && "bg-primary/10 text-primary")}
+                    onClick={() => setShowNotes((v) => !v)}
+                  >
+                    <PenTool className="mr-1 h-3 w-3" />
+                    <span className="hidden sm:inline">Marginalia</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Study Notes & Marginalia</TooltipContent>
+              </Tooltip>
+            )}
 
             {/* Reload View */}
             <Tooltip>
@@ -1011,8 +1156,8 @@ export function SecureDocumentViewer({
               <TooltipContent>Refresh view</TooltipContent>
             </Tooltip>
 
-            {/* External Original Link */}
-            {effectiveFallbackUrl && (
+            {/* External Original Link (only if download/external access allowed) */}
+            {allowDownload && effectiveFallbackUrl && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button asChild variant="ghost" size="sm" className="h-7 w-7 p-0">
@@ -1025,32 +1170,34 @@ export function SecureDocumentViewer({
               </Tooltip>
             )}
 
-            {/* Download */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 w-7 p-0"
-                  onClick={() => {
-                    if (onDownload) {
-                      onDownload();
-                    } else if (originalTarget) {
-                      const a = document.createElement("a");
-                      a.href = originalTarget;
-                      a.download = docTitle.replace(/[^a-zA-Z0-9.-]/g, "_");
-                      document.body.appendChild(a);
-                      a.click();
-                      document.body.removeChild(a);
-                      toast.success("Download started");
-                    }
-                  }}
-                >
-                  <Download className="h-3.5 w-3.5 text-muted-foreground" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Download file</TooltipContent>
-            </Tooltip>
+            {/* Download (only if allowed by owner share policy) */}
+            {allowDownload && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0"
+                    onClick={() => {
+                      if (onDownload) {
+                        onDownload();
+                      } else if (originalTarget) {
+                        const a = document.createElement("a");
+                        a.href = originalTarget;
+                        a.download = docTitle.replace(/[^a-zA-Z0-9.-]/g, "_");
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        toast.success("Download started");
+                      }
+                    }}
+                  >
+                    <Download className="h-3.5 w-3.5 text-muted-foreground" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Download file</TooltipContent>
+              </Tooltip>
+            )}
 
             {/* Print */}
             <Tooltip>
@@ -1238,6 +1385,85 @@ export function SecureDocumentViewer({
               >
                 <RotateCw className="h-3 w-3" />
               </Button>
+
+              <Button
+                variant={showFindBar ? "secondary" : "ghost"}
+                size="sm"
+                className={cn("h-6 px-2 text-[11px]", showFindBar && "bg-primary/10 text-primary")}
+                onClick={() => setShowFindBar((v) => !v)}
+                title="Find text inside PDF"
+              >
+                <Search className="mr-1 h-3 w-3" />
+                <span className="hidden md:inline">Find</span>
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Optional In-PDF Search Bar */}
+        {isDirectPdf && viewEngine === "canvas" && showFindBar && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1.5 text-xs shrink-0">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runPdfTextSearch(findQuery);
+              }}
+              className="flex items-center gap-1.5 flex-1 max-w-md"
+            >
+              <Search className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              <Input
+                value={findQuery}
+                onChange={(e) => setFindQuery(e.target.value)}
+                placeholder="Find keyword or quote in PDF…"
+                className="h-7 text-xs bg-card"
+                autoFocus
+              />
+              <Button type="submit" size="sm" variant="outline" className="h-7 px-2.5 text-xs">
+                {isSearchingPdf ? <Loader2 className="h-3 w-3 animate-spin" /> : "Find"}
+              </Button>
+            </form>
+
+            <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground tabular-nums">
+              {findMatches.length > 0 ? (
+                <>
+                  <span>
+                    Match {activeMatchIdx + 1} of {findMatches.length} (p.
+                    {findMatches[activeMatchIdx]})
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0"
+                    onClick={() => cycleFindMatch(-1)}
+                    aria-label="Previous match"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0"
+                    onClick={() => cycleFindMatch(1)}
+                    aria-label="Next match"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              ) : findQuery.trim() && !isSearchingPdf ? (
+                <span>No matching pages</span>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 w-6 p-0"
+                onClick={() => setShowFindBar(false)}
+                aria-label="Close find bar"
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
             </div>
           </div>
         )}
@@ -1311,8 +1537,8 @@ export function SecureDocumentViewer({
                     pageCount={layoutMode === "continuous" ? 2 : 1}
                   />
                 ) : isPasswordProtected ? (
-                  <div className="flex flex-col items-center justify-center p-8 text-center max-w-md my-auto rounded-xl border bg-card/90 shadow-scholar">
-                    <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-3">
+                  <div className="flex flex-col items-center justify-center p-8 text-center max-w-md my-auto rounded-xl border border-border bg-card">
+                    <div className="h-12 w-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3">
                       <Lock className="h-6 w-6" />
                     </div>
                     <h3 className="font-serif text-lg font-semibold mb-1 text-foreground">
@@ -1346,7 +1572,7 @@ export function SecureDocumentViewer({
                           type="submit"
                           size="sm"
                           disabled={isUnlocking}
-                          className="flex-1 bg-primary text-primary-foreground shadow-xs text-xs"
+                          className="flex-1 bg-primary text-primary-foreground text-xs"
                         >
                           {isUnlocking ? (
                             <>
@@ -1377,8 +1603,8 @@ export function SecureDocumentViewer({
                     </form>
                   </div>
                 ) : pdfError ? (
-                  <div className="flex flex-col items-center justify-center p-8 text-center max-w-lg my-auto rounded-xl border bg-card/90 shadow-scholar">
-                    <div className="h-12 w-12 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
+                  <div className="flex flex-col items-center justify-center p-8 text-center max-w-lg my-auto rounded-xl border border-border bg-card">
+                    <div className="h-12 w-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3">
                       <BookOpen className="h-6 w-6" />
                     </div>
                     <h3 className="font-serif text-lg font-semibold mb-1 text-foreground">
@@ -1570,16 +1796,14 @@ export function SecureDocumentViewer({
           </div>
 
           {/* Scholar Marginalia Drawer */}
-          {showNotes && (
-            <aside className="w-72 sm:w-80 shrink-0 border-l border-border/70 bg-card p-3.5 flex flex-col gap-2.5 transition-all">
-              <div className="flex items-center justify-between border-b border-border/60 pb-2">
+          {showNotes && !hideEmbeddedNotes && (
+            <aside className="w-72 sm:w-80 shrink-0 border-l border-border bg-card p-3.5 flex flex-col gap-2.5 transition-all">
+              <div className="flex items-center justify-between border-b border-border pb-2">
                 <div className="flex items-center gap-1.5 font-serif text-sm font-medium">
                   <PenTool className="h-3.5 w-3.5 text-primary" />
                   <span>Scholar Marginalia</span>
                 </div>
-                <Badge variant="outline" className="text-[10px] uppercase font-sans">
-                  Auto-Saved
-                </Badge>
+                <span className="font-mono text-[10px] text-primary">· Auto-saved</span>
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Jot notes, citations, and observations for this document:
@@ -1588,10 +1812,10 @@ export function SecureDocumentViewer({
                 value={notes}
                 onChange={(e) => handleSaveNotes(e.target.value)}
                 placeholder="Write study notes or key quotes here…"
-                className="flex-1 min-h-[160px] resize-none font-sans text-xs bg-muted/20 focus:bg-background"
+                className="flex-1 min-h-[160px] resize-none font-sans text-xs bg-background"
               />
               <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1">
-                <span>Stored securely in local session</span>
+                <span>Saved locally on your PC</span>
                 {notes.trim() && (
                   <Button
                     variant="ghost"
@@ -1611,22 +1835,22 @@ export function SecureDocumentViewer({
         </div>
 
         {/* ========================================================== */}
-        {/* 4. Academic Footer Metadata Status Bar                     */}
+        {/* 4. Atelier PDF Status Bar                                  */}
         {/* ========================================================== */}
-        <footer className="flex items-center justify-between border-t border-border/60 bg-parchment/50 px-3 py-1.5 text-[11px] text-muted-foreground dark:bg-card/60 shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="font-serif italic">Atheneum Scholarly Reader</span>
-            <span>•</span>
+        <footer className="flex items-center justify-between border-t border-border bg-card px-3 py-1.5 text-[11px] text-muted-foreground shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-serif italic">Atelier PDF Studio</span>
+            <span>·</span>
             <span className="truncate max-w-[200px]">{docTitle}</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 tabular-nums">
             {isDirectPdf && viewEngine === "canvas" && (
-              <span>
+              <span className="font-mono">
                 Page {currentPage} of {numPages || 1}
               </span>
             )}
-            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-              <Lock className="h-2.5 w-2.5" /> Zero-API Canvas Render
+            <span className="hidden sm:flex items-center gap-1 text-primary">
+              <HardDrive className="h-3 w-3" /> Saved on PC
             </span>
           </div>
         </footer>
@@ -1820,19 +2044,19 @@ function PdfPageCanvas({
       ) : (
         <>
           {!rendered && (
-            <div className="absolute inset-0 flex flex-col justify-between p-6 bg-parchment/40 dark:bg-card/40 animate-pulse pointer-events-none min-h-[300px]">
-              <div className="flex justify-between items-center opacity-40">
-                <div className="h-2 w-16 bg-muted-foreground/30 rounded-full" />
-                <div className="h-2 w-8 bg-muted-foreground/30 rounded-full" />
+            <div className="absolute inset-0 flex flex-col justify-between p-6 bg-[#F9F8F6] dark:bg-[#1A1A1D] pointer-events-none min-h-[300px]">
+              <div className="flex justify-between items-center opacity-50">
+                <div className="h-2 w-16 bg-border rounded-xs" />
+                <div className="h-2 w-8 bg-border rounded-xs" />
               </div>
-              <div className="space-y-2 opacity-30 my-auto">
-                <div className="h-2.5 w-3/4 bg-muted-foreground/30 rounded-full" />
-                <div className="h-2 w-full bg-muted-foreground/30 rounded-full" />
-                <div className="h-2 w-5/6 bg-muted-foreground/30 rounded-full" />
-                <div className="h-2 w-4/5 bg-muted-foreground/30 rounded-full" />
+              <div className="space-y-2.5 opacity-40 my-auto">
+                <div className="h-2.5 w-3/4 bg-border rounded-xs" />
+                <div className="h-2 w-full bg-border rounded-xs" />
+                <div className="h-2 w-5/6 bg-border rounded-xs" />
+                <div className="h-2 w-4/5 bg-border rounded-xs" />
               </div>
-              <div className="flex justify-between items-center opacity-30 text-[9px] font-serif text-muted-foreground">
-                <span>Atheneum Manuscript</span>
+              <div className="flex justify-between items-center opacity-50 text-[9px] font-mono text-muted-foreground">
+                <span>Atelier Manuscript</span>
                 <span>Folio {pageNumber}</span>
               </div>
             </div>
@@ -1977,60 +2201,6 @@ function CitationDialog({
             <pre className="rounded-md border bg-muted/40 p-2.5 font-mono text-[11px] leading-relaxed text-foreground select-all overflow-x-auto">
               {bibtex}
             </pre>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Subcomponent: API Architecture & Optional External Keys Info
- * ------------------------------------------------------------------ */
-
-function ApiInfoDialog() {
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <button type="button" className="text-primary hover:underline font-medium cursor-pointer">
-          View details
-        </button>
-      </DialogTrigger>
-      <DialogContent className="max-w-md font-sans">
-        <DialogHeader>
-          <DialogTitle className="font-serif text-lg flex items-center gap-2">
-            <Key className="h-4 w-4 text-primary" />
-            <span>PDF Engine & API Architecture</span>
-          </DialogTitle>
-          <DialogDescription>
-            Overview of the in-app document viewing architecture and optional integrations.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3 text-xs leading-relaxed text-muted-foreground pt-2">
-          <div className="rounded-lg border bg-emerald-500/10 border-emerald-500/20 p-3 text-emerald-950 dark:text-emerald-200">
-            <div className="font-semibold text-emerald-800 dark:text-emerald-300 mb-1 flex items-center gap-1.5">
-              <Check className="h-4 w-4" />
-              <span>Current Status: Zero API Required</span>
-            </div>
-            <p>
-              Your PDF documents are parsed in-memory using PDF.js and WebAssembly. No external API
-              keys or subscriptions (Adobe, Google Cloud, AWS) are required for standard academic
-              reading, zooming, or printing.
-            </p>
-          </div>
-
-          <div className="space-y-2 pt-1">
-            <h4 className="font-semibold text-foreground">Optional Integrations (Not Required):</h4>
-            <ul className="list-disc pl-4 space-y-1.5">
-              <li>
-                <strong className="text-foreground">Adobe PDF Embed API</strong>: For enterprise
-                Liquid Mode, comments, and form filling. Uses a free Adobe Client ID.
-              </li>
-              <li>
-                <strong className="text-foreground">Google Workspace OAuth</strong>: For real-time
-                co-authoring of private Google Docs/Sheets without public link sharing.
-              </li>
-            </ul>
           </div>
         </div>
       </DialogContent>

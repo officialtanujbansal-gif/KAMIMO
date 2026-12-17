@@ -13,8 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCreateMaterial } from "@/lib/atheneum";
-import { uploadDocumentFile } from "@/lib/documents";
-import { isViewableDocumentName, storedFileUrl } from "@/lib/viewer";
+import { uploadDocument } from "@/lib/documents";
+import { isViewableDocumentName } from "@/lib/viewer";
 import { isGoogleDriveUrl, parseYouTubeUrl, fetchYouTubeMetadata } from "@/lib/youtube";
 import { Sparkles, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -90,11 +90,12 @@ export function AddMaterialDialog({
           return;
         }
         setUploading(true);
-        const path = await uploadDocumentFile(file);
+        const [doc] = await uploadDocument(file, { subjectId });
+        if (!doc) throw new Error("Upload failed to produce a document record.");
         await create.mutateAsync({
           kind: "document",
           title: cleanTitle || file.name,
-          url: path.startsWith("http") ? path : storedFileUrl(path),
+          url: doc.id,
           youtube_id: null,
           playlist_id: null,
         });

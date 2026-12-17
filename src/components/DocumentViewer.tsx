@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
@@ -59,7 +58,7 @@ export function ViewerSpinner({
   name?: string;
 }) {
   return (
-    <div className="rounded-xl border bg-card/60 overflow-hidden shadow-scholar">
+    <div className="rounded-xl border border-border bg-card overflow-hidden">
       <AcademicDocumentSkeleton
         title={name}
         statusMessage={label}
@@ -151,7 +150,7 @@ export function EmbedFrame({
   const googleTabUrl = googleViewerTabUrl(fallbackUrl || effectiveSrc, title);
 
   return (
-    <div className="relative flex flex-col h-[82vh] w-full overflow-hidden rounded-xl border bg-card shadow-scholar">
+    <div className="relative flex flex-col h-[82vh] w-full overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
           <Globe className="h-3.5 w-3.5" />
@@ -664,7 +663,7 @@ export function LegacyPdfViewer({ src, name }: { src: string; name: string }) {
           </div>
         </div>
 
-        <div className="relative h-[82vh] w-full overflow-hidden rounded-xl border bg-card shadow-scholar">
+        <div className="relative h-[82vh] w-full overflow-hidden rounded-xl border border-border bg-card">
           <SecureDocumentViewer src={src} name={name} docType="pdf" initialViewMode="canvas" />
         </div>
       </div>
@@ -963,12 +962,12 @@ export function LegacyPdfViewer({ src, name }: { src: string; name: string }) {
         <div
           ref={containerRef}
           className={cn(
-            "relative overflow-auto rounded-xl border bg-muted/40 p-4 shadow-scholar flex flex-col items-center justify-start",
+            "relative overflow-auto rounded-xl border border-border bg-muted/40 p-4 flex flex-col items-center justify-start",
             isFullscreen ? "h-full" : "min-h-[50vh] max-h-[80vh]",
           )}
         >
           {loadingPage && (
-            <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded-full bg-background/90 px-3 py-1 text-xs shadow">
+            <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded-md border border-border bg-background/95 px-3 py-1 text-xs">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
               <span>Rendering page {page}…</span>
             </div>
@@ -1177,8 +1176,8 @@ export function DocxViewer({
   if (error && !html) {
     const googleTabUrl = googleViewerTabUrl(src, name);
     return (
-      <div className="flex flex-col items-center justify-center p-8 sm:p-12 text-center rounded-xl border bg-card shadow-scholar max-w-lg mx-auto my-6">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary mb-4">
+      <div className="flex flex-col items-center justify-center p-8 sm:p-12 text-center rounded-xl border border-border bg-card max-w-lg mx-auto my-6">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-primary/10 text-primary mb-4">
           <FileText className="h-7 w-7" />
         </div>
         <h3 className="font-serif text-xl font-semibold mb-2 text-foreground">{name}</h3>
@@ -1195,7 +1194,7 @@ export function DocxViewer({
             <Button
               asChild
               size="default"
-              className="shadow-scholar gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
+              className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               <a href={src} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-4 w-4" /> Open Source in New Tab
@@ -1206,9 +1205,7 @@ export function DocxViewer({
             asChild
             size="default"
             variant={isPublicUrl(src) ? "secondary" : "default"}
-            className={
-              isPublicUrl(src) ? "gap-2" : "shadow-scholar gap-2 bg-primary hover:bg-primary/90"
-            }
+            className={isPublicUrl(src) ? "gap-2" : "gap-2 bg-primary hover:bg-primary/90"}
           >
             <a href={googleTabUrl} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="h-4 w-4" /> Open in Google Tab
@@ -1318,11 +1315,11 @@ export function DocxViewer({
               className={cn(
                 "px-2 py-1 text-[11px] font-medium rounded-md transition-colors",
                 theme === "parchment"
-                  ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100 shadow-xs"
+                  ? "bg-[#EFECE6] text-[#141416] border border-[#E2DFD7]"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              Sepia
+              Paper
             </button>
             <button
               type="button"
@@ -1330,11 +1327,11 @@ export function DocxViewer({
               className={cn(
                 "px-2 py-1 text-[11px] font-medium rounded-md transition-colors",
                 theme === "night"
-                  ? "bg-slate-900 text-slate-100 shadow-xs"
+                  ? "bg-[#1A1A1D] text-[#F3F2EE] border border-[#2D2D32]"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              Night
+              Charcoal
             </button>
           </div>
 
@@ -1406,11 +1403,11 @@ export function DocxViewer({
       {/* Rendered Document Body */}
       <div
         className={cn(
-          "max-h-[80vh] overflow-auto rounded-xl border p-8 sm:p-14 shadow-scholar transition-colors",
-          theme === "standard" && "bg-card text-foreground",
+          "max-h-[80vh] overflow-auto rounded-xl border p-8 sm:p-14 transition-colors",
+          theme === "standard" && "bg-card text-foreground border-border",
           theme === "parchment" &&
-            "bg-[#faf6ed] dark:bg-[#1a1713] text-[#3d3326] dark:text-[#f0e6d2] border-amber-900/20",
-          theme === "night" && "bg-[#111318] text-[#e1e4ea] border-slate-800",
+            "bg-[#F9F8F6] dark:bg-[#1A1A1D] text-[#141416] dark:text-[#F3F2EE] border-border",
+          theme === "night" && "bg-[#121214] text-[#F3F2EE] border-[#2D2D32]",
         )}
       >
         <article
@@ -1481,13 +1478,13 @@ export function OfficeViewer({
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-center p-12 text-center rounded-xl border bg-card shadow-scholar">
+        <div className="flex flex-col items-center justify-center p-12 text-center rounded-xl border border-border bg-card">
           {isExcel ? (
-            <FileSpreadsheet className="h-16 w-16 text-emerald-600 mb-4 animate-pulse" />
+            <FileSpreadsheet className="h-14 w-14 text-primary mb-4" />
           ) : isPpt ? (
-            <FileText className="h-16 w-16 text-amber-600 mb-4 animate-pulse" />
+            <FileText className="h-14 w-14 text-primary mb-4" />
           ) : (
-            <Globe className="h-16 w-16 text-primary mb-4 animate-pulse" />
+            <Globe className="h-14 w-14 text-primary mb-4" />
           )}
           <h3 className="font-serif text-xl font-medium mb-2">{name}</h3>
           <p className="text-muted-foreground text-sm max-w-md mb-6">
@@ -1508,21 +1505,21 @@ export function OfficeViewer({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/80 p-2.5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-2.5">
         <div className="flex items-center gap-2">
           {isExcel ? (
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+            <FileSpreadsheet className="h-4 w-4 text-primary" />
           ) : isPpt ? (
-            <FileText className="h-4 w-4 text-amber-600" />
+            <FileText className="h-4 w-4 text-primary" />
           ) : (
             <Globe className="h-4 w-4 text-primary" />
           )}
           <span className="text-xs font-medium">
             {isExcel ? "Spreadsheet Preview" : isPpt ? "Presentation Slides" : "Office Document"}
           </span>
-          <Badge variant="outline" className="text-[10px] uppercase tracking-wider">
-            {kind || "Office"}
-          </Badge>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+            · {kind || "Office"}
+          </span>
         </div>
 
         <Tabs
@@ -1634,7 +1631,7 @@ export function CsvViewer({ src, name }: { src: string; name: string }) {
         </div>
       </div>
 
-      <div className="max-h-[75vh] overflow-auto rounded-xl border bg-card shadow-scholar">
+      <div className="max-h-[75vh] overflow-auto rounded-xl border border-border bg-card">
         <table className="w-full text-left text-xs border-collapse">
           <thead className="sticky top-0 z-10 bg-muted/90 backdrop-blur border-b">
             <tr>
@@ -1702,7 +1699,7 @@ export function TextViewer({ src }: { src: string }) {
   if (error) {
     const googleTabUrl = googleViewerTabUrl(src, "Document");
     return (
-      <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-center text-sm text-muted-foreground max-w-lg mx-auto my-6 shadow-scholar">
+      <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-center text-sm text-muted-foreground max-w-lg mx-auto my-6">
         <p className="font-serif text-lg font-semibold text-foreground mb-2">
           Unable to Read Plain Text
         </p>
@@ -1793,7 +1790,7 @@ export function TextViewer({ src }: { src: string }) {
         </div>
       </div>
 
-      <div className="max-h-[78vh] overflow-auto rounded-xl border bg-card p-6 shadow-scholar">
+      <div className="max-h-[78vh] overflow-auto rounded-xl border border-border bg-card p-6">
         <pre
           className="font-mono whitespace-pre-wrap leading-relaxed select-text"
           style={{ fontSize: `${fontSize}px` }}
@@ -1816,7 +1813,7 @@ export function ImageViewer({ src, name }: { src: string; name: string }) {
 
   if (hasError) {
     return (
-      <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-center text-sm text-muted-foreground max-w-lg mx-auto my-6 shadow-scholar">
+      <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-center text-sm text-muted-foreground max-w-lg mx-auto my-6">
         <p className="font-serif text-lg font-semibold text-foreground mb-2">
           Image Not Loading In-App
         </p>
@@ -1879,7 +1876,7 @@ export function ImageViewer({ src, name }: { src: string; name: string }) {
         </Button>
       </div>
 
-      <div className="flex max-h-[78vh] min-h-[50vh] items-center justify-center overflow-auto rounded-xl border bg-muted/30 p-6 shadow-scholar">
+      <div className="flex max-h-[78vh] min-h-[50vh] items-center justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-6">
         <img
           src={src}
           alt={name}
@@ -1896,7 +1893,33 @@ export function ImageViewer({ src, name }: { src: string; name: string }) {
  * Master Document Body Renderer (Routes to right viewer)
  * ------------------------------------------------------------------ */
 
-export function DocumentBody({ src, name, kind }: { src: string; name: string; kind?: DocKind }) {
+export function DocumentBody({
+  src,
+  name,
+  kind,
+  subjectName,
+  className,
+  allowDownload = true,
+  hideEmbeddedNotes = false,
+  onOpenLocalFile,
+  onSaveCopyToPc,
+  onSaveToLibrary,
+  onExtractedPageText,
+  onPageChange,
+}: {
+  src: string;
+  name: string;
+  kind?: DocKind;
+  subjectName?: string;
+  className?: string;
+  allowDownload?: boolean;
+  hideEmbeddedNotes?: boolean;
+  onOpenLocalFile?: () => void;
+  onSaveCopyToPc?: () => void;
+  onSaveToLibrary?: () => void;
+  onExtractedPageText?: (text: string, pageNumber: number) => void;
+  onPageChange?: (page: number, totalPages: number) => void;
+}) {
   const isGoogle = isGoogleDriveUrl(src);
   const nameKind = docKind(name);
   const srcKind = docKind(src);
@@ -1915,8 +1938,17 @@ export function DocumentBody({ src, name, kind }: { src: string; name: string; k
         src={src}
         name={name}
         docType={resolved}
+        subjectName={subjectName}
+        className={className}
         initialViewMode="embed"
-        fallbackUrl={src}
+        allowDownload={allowDownload}
+        hideEmbeddedNotes={hideEmbeddedNotes}
+        fallbackUrl={allowDownload ? src : undefined}
+        onOpenLocalFile={onOpenLocalFile}
+        onSaveCopyToPc={onSaveCopyToPc}
+        onSaveToLibrary={onSaveToLibrary}
+        onExtractedPageText={onExtractedPageText}
+        onPageChange={onPageChange}
       />
     );
   }
@@ -1925,7 +1957,23 @@ export function DocumentBody({ src, name, kind }: { src: string; name: string; k
     resolved === "pdf" || name.toLowerCase().endsWith(".pdf") || src.toLowerCase().includes(".pdf");
 
   if (isPdf)
-    return <SecureDocumentViewer src={src} name={name} docType="pdf" initialViewMode="canvas" />;
+    return (
+      <SecureDocumentViewer
+        src={src}
+        name={name}
+        docType="pdf"
+        subjectName={subjectName}
+        className={className}
+        initialViewMode="canvas"
+        allowDownload={allowDownload}
+        hideEmbeddedNotes={hideEmbeddedNotes}
+        onOpenLocalFile={onOpenLocalFile}
+        onSaveCopyToPc={onSaveCopyToPc}
+        onSaveToLibrary={onSaveToLibrary}
+        onExtractedPageText={onExtractedPageText}
+        onPageChange={onPageChange}
+      />
+    );
   if (resolved === "docx")
     return (
       <DocxViewer
@@ -1946,7 +1994,16 @@ export function DocumentBody({ src, name, kind }: { src: string; name: string; k
       src={src}
       name={name}
       docType={resolved}
-      fallbackUrl={isPublicUrl(src) ? src : undefined}
+      subjectName={subjectName}
+      className={className}
+      allowDownload={allowDownload}
+      hideEmbeddedNotes={hideEmbeddedNotes}
+      fallbackUrl={allowDownload && isPublicUrl(src) ? src : undefined}
+      onOpenLocalFile={onOpenLocalFile}
+      onSaveCopyToPc={onSaveCopyToPc}
+      onSaveToLibrary={onSaveToLibrary}
+      onExtractedPageText={onExtractedPageText}
+      onPageChange={onPageChange}
     />
   );
 }
