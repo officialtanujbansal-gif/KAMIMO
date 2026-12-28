@@ -1,0 +1,27 @@
+{
+  "name": "kamimo",
+  "productName": "Kamimo",
+  "version": "1.0.0",
+  "description": "Kamimo - your personal study vault",
+  "author": "Tanuj Bansal",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "bundle": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "dist": "node build.mjs && electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "build": {
+    "appId": "com.tanujbansal.kamimo",
+    "productName": "Kamimo",
+    "asar": false,
+    "files": ["main.cjs", "icon.png", "server-dist/**", "dist/**", "!node_modules/**"],
+    "win": { "target": "nsis", "icon": "icon.png" },
+    "nsis": { "artifactName": "Kamimo-Setup.exe" }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "appId": "com.tanujbansal.kamimo",
+  "appName": "Kamimo",
+  "webDir": "../dist/client",
+  "backgroundColor": "#121622"
+}
