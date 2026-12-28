@@ -165,9 +165,11 @@ function PrivacyPolicyPage() {
                 Drive file ID, webView link, and associated subject ID.
               </li>
               <li>
-                <strong>Study Data:</strong> Your subjects, lecture watch percentages, timestamps,
-                marginalia notes, and notification settings are stored securely in your private
-                account database.
+                <strong>Study Data (On-Device Storage):</strong> Your subjects, lecture watch
+                percentages, timestamps, PDF annotations, marginalia notes, voice transcripts, and
+                study preferences are stored directly on your device using browser IndexedDB and
+                localStorage (plus any local folder you explicitly link). Account sign-in is used
+                solely for identity verification and session gating.
               </li>
             </ul>
           </section>
@@ -201,10 +203,9 @@ function PrivacyPolicyPage() {
                 ).
               </li>
               <li>
-                <strong>Account Deletion:</strong> You can request complete deletion of your Kamimo
-                account and all associated metadata at any time by contacting our support team. Upon
-                request, all database rows, subjects, and study logs linked to your account will be
-                permanently purged.
+                <strong>Deleting Your Data:</strong> You can clear all on-device study data at any
+                time from Settings, or request deletion of your authentication credentials by
+                contacting our support team.
               </li>
             </ul>
           </section>

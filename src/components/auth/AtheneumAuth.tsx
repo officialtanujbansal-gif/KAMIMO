@@ -280,7 +280,7 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
               </div>
 
               <div className="mt-8 pt-4 border-t border-border/70 text-[11px] text-muted-foreground">
-                PC-first storage with optional Firebase cloud sync.
+                Login verifies your identity; all study data is stored directly on your device.
               </div>
             </div>
 
@@ -298,9 +298,9 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
                 </h1>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {mode === "signin" &&
-                    "Sign in to sync across devices, or continue directly on this PC."}
+                    "Sign in to verify your scholar profile, or continue directly on this device."}
                   {mode === "register" &&
-                    "Create an account for your courses, PDFs, and study notes."}
+                    "Create an account for identity verification—your courses, PDFs, and notes stay on this device."}
                   {mode === "forgot" &&
                     "Enter your email address to receive a password reset link."}
                 </p>

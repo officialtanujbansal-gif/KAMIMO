@@ -11,7 +11,6 @@ import {
   updateProfile,
   type User as FirebaseUser,
 } from "@/lib/firebase";
-import { syncUserProfileToFirestore } from "@/lib/firestoreStore";
 import firebaseConfig from "../../firebase-applet-config.json";
 
 export interface ScholarAccount {
@@ -275,14 +274,6 @@ export async function authenticateWithEmail(
       const account = firebaseUserToScholarAccount(cred.user, "email");
       saveLocalScholarAccount(account);
       setActiveLocalSession(account);
-      if (!cred.user.isAnonymous) {
-        void syncUserProfileToFirestore({
-          uid: cred.user.uid,
-          displayName: account.displayName,
-          email: account.email || null,
-          photoURL: account.photoURL,
-        }).catch(() => undefined);
-      }
       return { user: account, isLocalFallback: false };
     } catch (err) {
       // Only fall back to local PC vault on actual network disconnection;
@@ -356,12 +347,6 @@ export async function registerWithEmail(
       };
       saveLocalScholarAccount(account);
       setActiveLocalSession(account);
-      void syncUserProfileToFirestore({
-        uid: cred.user.uid,
-        displayName: account.displayName,
-        email: account.email || null,
-        photoURL: account.photoURL,
-      }).catch(() => undefined);
       return { user: account, isLocalFallback: false };
     } catch (err) {
       if (!isFetchNetworkError(err)) {
@@ -408,12 +393,6 @@ export async function authenticateWithGoogle(): Promise<{
     const account = firebaseUserToScholarAccount(cred.user, "google");
     saveLocalScholarAccount(account);
     setActiveLocalSession(account);
-    await syncUserProfileToFirestore({
-      uid: cred.user.uid,
-      displayName: account.displayName,
-      email: account.email || null,
-      photoURL: account.photoURL,
-    }).catch(() => undefined);
     return {
       user: account,
       isLocalFallback: false,

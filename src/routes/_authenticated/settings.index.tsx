@@ -243,7 +243,7 @@ function AccountSettingsPage() {
 
     if (!auth.currentUser || auth.currentUser.isAnonymous) {
       toast.error(
-        "Password changes apply to email/password cloud accounts. Local PC Vault profiles do not require a password.",
+        "Password changes apply to verified email/password accounts. Local PC Vault profiles do not require a password.",
       );
       return;
     }
@@ -574,14 +574,14 @@ function AccountSettingsPage() {
                           {user?.provider === "google"
                             ? "Google"
                             : user?.provider === "email"
-                              ? "Cloud"
+                              ? "Verified Email"
                               : "Local PC"}
                         </Badge>
                       </div>
                       <p className="text-[11px] text-muted-foreground">
                         {user?.email
-                          ? "Primary address used for signing into Kamimo."
-                          : "Stored directly on this PC without requiring cloud credentials."}
+                          ? "Verified login identity; your subjects, PDFs, and notes are stored on this device."
+                          : "Stored directly on this device without requiring email credentials."}
                       </p>
                     </div>
                   </div>

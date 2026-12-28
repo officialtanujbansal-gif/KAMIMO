@@ -4,11 +4,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { blobToBase64, transcribeAudioWithGemini } from "@/lib/geminiClient";
 import {
-  listTranscriptionsFromFirestore,
-  saveTranscriptionToFirestore,
+  listLocalTranscriptions,
+  saveLocalTranscription,
   type StoredTranscription,
-} from "@/lib/firestoreStore";
-import { auth } from "@/lib/firebase";
+} from "@/lib/localTranscriptions";
+import { getActiveUserId } from "@/lib/userPrivateState";
 import { toast } from "sonner";
 
 export interface AudioTranscriberWidgetProps {
@@ -58,10 +58,9 @@ export function AudioTranscriberWidget({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (!compact && auth.currentUser?.emailVerified) {
-      void listTranscriptionsFromFirestore(auth.currentUser.uid)
-        .then((items) => setRecentHistory(items.slice(0, 4)))
-        .catch(() => undefined);
+    if (!compact) {
+      const userId = getActiveUserId();
+      setRecentHistory(listLocalTranscriptions(userId).slice(0, 4));
     }
   }, [compact]);
 
@@ -88,30 +87,21 @@ export function AudioTranscriberWidget({
       onTranscript(res.transcript);
       toast.success("Audio transcribed with Gemini");
 
-      if (auth.currentUser?.emailVerified && !auth.currentUser.isAnonymous) {
-        const id = `tr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await saveTranscriptionToFirestore({
-          id,
-          subjectId: subjectId ?? null,
-          title: label,
-          transcript: res.transcript,
-          mimeType: cleanMime,
-        }).catch(() => undefined);
+      const userId = getActiveUserId();
+      const id = `tr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const savedEntry = saveLocalTranscription(userId, {
+        id,
+        subjectId: subjectId ?? null,
+        title: label,
+        transcript: res.transcript,
+        mimeType: cleanMime,
+      });
 
-        if (!compact) {
-          setRecentHistory((prev) => [
-            {
-              id,
-              userId: auth.currentUser!.uid,
-              subjectId: subjectId ?? null,
-              title: label,
-              transcript: res.transcript,
-              mimeType: cleanMime,
-              createdAt: new Date().toISOString(),
-            },
-            ...prev.slice(0, 3),
-          ]);
-        }
+      if (!compact) {
+        setRecentHistory((prev) => [
+          savedEntry,
+          ...prev.filter((item) => item.id !== id).slice(0, 3),
+        ]);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not transcribe audio.";

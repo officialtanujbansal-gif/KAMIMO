@@ -2,7 +2,6 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import { setActiveUserId } from "@/lib/userPrivateState";
 import { resetAllDriveRuntimeState } from "@/lib/google-drive";
 import { auth, onAuthStateChanged, updateProfile } from "@/lib/firebase";
-import { syncUserProfileToFirestore } from "@/lib/firestoreStore";
 import {
   authenticateWithEmail,
   registerWithEmail,
@@ -32,7 +31,6 @@ export interface AtheneumUser {
 }
 
 const SCHOLAR_USER_KEY = "atheneum_scholar_profile";
-const syncedProfileKeys = new Set<string>();
 
 function isSameAtheneumUser(a: AtheneumUser | null, b: AtheneumUser | null): boolean {
   if (a === b) return true;
@@ -84,22 +82,6 @@ function handleFirebaseUserUpdate(
     } catch {
       // ignore
     }
-    if (!fbUser.isAnonymous) {
-      const syncKey = `${fbUser.uid}:${atheneumUser.displayName}:${atheneumUser.photoURL ?? ""}`;
-      if (!syncedProfileKeys.has(syncKey)) {
-        syncedProfileKeys.add(syncKey);
-        void syncUserProfileToFirestore({
-          uid: fbUser.uid,
-          displayName: atheneumUser.displayName,
-          email: atheneumUser.email,
-          photoURL: atheneumUser.photoURL,
-          studyGoalMinutes: atheneumUser.studyGoalMinutes,
-          streakDays: atheneumUser.streakDays,
-        }).catch(() => {
-          syncedProfileKeys.delete(syncKey);
-        });
-      }
-    }
     notifyAuthListeners(atheneumUser);
   } else {
     // Keep local-PC / guest sessions intact if explicitly chosen, otherwise clear session cleanly
@@ -145,10 +127,21 @@ function subscribeSharedFirebaseAuth(listener: AuthListener): () => void {
 
 function accountToAtheneumUser(account: ScholarAccount): AtheneumUser {
   let storedDisplayName = account.displayName;
+  let storedPhotoUrl = account.photoURL || null;
+  let storedStudyGoal = 120;
   if (typeof window !== "undefined") {
     try {
       const override = localStorage.getItem(`atheneum_display_name_${account.id}`);
       if (override?.trim()) storedDisplayName = override.trim();
+      const avatarOverride = localStorage.getItem(`atheneum_avatar_url_${account.id}`);
+      if (avatarOverride?.trim()) storedPhotoUrl = avatarOverride.trim();
+      const goalOverride = localStorage.getItem(`atheneum_study_goal_${account.id}`);
+      if (goalOverride) {
+        const parsedGoal = Number(goalOverride);
+        if (Number.isFinite(parsedGoal) && parsedGoal > 0) {
+          storedStudyGoal = parsedGoal;
+        }
+      }
     } catch {
       // ignore
     }
@@ -161,11 +154,11 @@ function accountToAtheneumUser(account: ScholarAccount): AtheneumUser {
     displayName:
       storedDisplayName ||
       (account.email ? account.email.split("@")[0]!.replace(/[._-]/g, " ") : "Local Scholar"),
-    photoURL: account.photoURL || null,
+    photoURL: storedPhotoUrl,
     isAnonymous: Boolean(account.isAnonymous),
     provider: account.provider,
     emailVerified: account.emailVerified,
-    studyGoalMinutes: 120,
+    studyGoalMinutes: storedStudyGoal,
     streakDays: 1,
   };
 }
@@ -350,14 +343,6 @@ export function useAuth() {
       });
       if (auth.currentUser) {
         await updateProfile(auth.currentUser, { displayName: trimmed }).catch(() => undefined);
-        if (!auth.currentUser.isAnonymous) {
-          await syncUserProfileToFirestore({
-            uid: auth.currentUser.uid,
-            displayName: trimmed,
-            email: auth.currentUser.email,
-            photoURL: auth.currentUser.photoURL,
-          }).catch(() => undefined);
-        }
       }
     },
     [user, saveUser],
@@ -366,18 +351,15 @@ export function useAuth() {
   const updateAvatar = useCallback(
     async (photoURL: string) => {
       if (!user) return;
+      try {
+        localStorage.setItem(`atheneum_avatar_url_${user.id}`, photoURL);
+      } catch {
+        // ignore
+      }
       saveUser({
         ...user,
         photoURL,
       });
-      if (auth.currentUser && !auth.currentUser.isAnonymous) {
-        await syncUserProfileToFirestore({
-          uid: auth.currentUser.uid,
-          displayName: user.displayName,
-          email: auth.currentUser.email,
-          photoURL,
-        }).catch(() => undefined);
-      }
     },
     [user, saveUser],
   );
@@ -385,19 +367,15 @@ export function useAuth() {
   const updateStudyGoal = useCallback(
     (minutes: number) => {
       if (!user) return;
+      try {
+        localStorage.setItem(`atheneum_study_goal_${user.id}`, String(minutes));
+      } catch {
+        // ignore
+      }
       saveUser({
         ...user,
         studyGoalMinutes: minutes,
       });
-      if (auth.currentUser && !auth.currentUser.isAnonymous) {
-        void syncUserProfileToFirestore({
-          uid: auth.currentUser.uid,
-          displayName: user.displayName,
-          email: auth.currentUser.email,
-          photoURL: user.photoURL,
-          studyGoalMinutes: minutes,
-        }).catch(() => undefined);
-      }
     },
     [user, saveUser],
   );

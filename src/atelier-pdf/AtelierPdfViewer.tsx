@@ -67,17 +67,6 @@ import {
   saveLocalNote,
   saveLocalPageAnnotations,
 } from "./lib/pdfLocalDb";
-import {
-  canSyncPdfToFirestore,
-  deletePdfBookmarkInFirestore,
-  deleteStudioNoteInFirestore,
-  fetchSyncedPdfStateForDoc,
-  fetchSyncedStudioNotes,
-  scheduleSyncPdfDocumentMeta,
-  scheduleSyncPdfPageAnnotations,
-  scheduleSyncStudioNote,
-  syncPdfBookmark,
-} from "./lib/pdfFirestoreSync";
 import type {
   Annotation,
   FitMode,
@@ -260,7 +249,7 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
     });
   }, []);
 
-  // Load IndexedDB library & notes on mount (+ optional Firestore notes merge)
+  // Load IndexedDB library & notes on mount (stored strictly on this device)
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -270,24 +259,12 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
       ]);
       if (cancelled) return;
       setLibraryDocs(localDocs);
-
-      let mergedNotes = localNotes;
-      if (canSyncPdfToFirestore()) {
-        const remoteNotes = await fetchSyncedStudioNotes();
-        if (!cancelled && remoteNotes.length > 0) {
-          const byId = new Map<string, StudioNote>();
-          for (const n of remoteNotes) byId.set(n.id, n);
-          for (const n of localNotes) byId.set(n.id, n);
-          mergedNotes = Array.from(byId.values()).sort((a, b) => {
-            if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-            return (b.updatedAt || 0) - (a.updatedAt || 0);
-          });
-        }
-      }
-      if (!cancelled) {
-        setNotes(mergedNotes);
-        setActiveNoteId((prev) => prev ?? mergedNotes[0]?.id ?? null);
-      }
+      const sortedNotes = [...localNotes].sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
+      setNotes(sortedNotes);
+      setActiveNoteId((prev) => prev ?? sortedNotes[0]?.id ?? null);
     })();
     return () => {
       cancelled = true;
@@ -314,7 +291,7 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
     setLibraryDocs(docs);
   }, []);
 
-  const persistActiveMeta = useCallback((patch: Partial<LibraryDocument>, syncRemote = true) => {
+  const persistActiveMeta = useCallback((patch: Partial<LibraryDocument>, _syncRemote = false) => {
     setActiveDocMeta((prev) => {
       if (!prev) return prev;
       const updated: LibraryDocument = {
@@ -323,9 +300,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
         updatedAt: patch.updatedAt ?? Date.now(),
       };
       void saveLocalDocumentMeta(updated);
-      if (syncRemote) {
-        scheduleSyncPdfDocumentMeta(updated);
-      }
       setLibraryDocs((list) => {
         const nextList = [updated, ...list.filter((d) => d.id !== updated.id)];
         return nextList.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -378,26 +352,10 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
             ? opts.preferredDocId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)
             : makeSafeDocId(opts.name.replace(/\.[^.]+$/, "")));
 
-        let nextAnns: Record<number, Annotation[]> = existingLocal?.annotations ?? {};
-        let nextBookmarks: PageBookmark[] = existingLocal?.bookmarks ?? [];
-        let nextLastPage =
+        const nextAnns: Record<number, Annotation[]> = existingLocal?.annotations ?? {};
+        const nextBookmarks: PageBookmark[] = existingLocal?.bookmarks ?? [];
+        const nextLastPage =
           existingLocal?.lastPage && existingLocal.lastPage >= 1 ? existingLocal.lastPage : 1;
-
-        // Pull any synced annotations/bookmarks from Firestore if authenticated
-        if (canSyncPdfToFirestore()) {
-          const remote = await fetchSyncedPdfStateForDoc(resolvedId);
-          if (remote) {
-            if (Object.keys(nextAnns).length === 0 && Object.keys(remote.annotations).length > 0) {
-              nextAnns = remote.annotations;
-            }
-            if (nextBookmarks.length === 0 && remote.bookmarks.length > 0) {
-              nextBookmarks = remote.bookmarks;
-            }
-            if (remote.lastPage && remote.lastPage > nextLastPage) {
-              nextLastPage = remote.lastPage;
-            }
-          }
-        }
 
         const meta: LibraryDocument = {
           id: resolvedId,
@@ -420,7 +378,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
         };
 
         await Promise.all([saveLocalDocumentBlob(resolvedId, uint8), saveLocalDocumentMeta(meta)]);
-        scheduleSyncPdfDocumentMeta(meta);
 
         setActiveDocId(resolvedId);
         setActiveDocMeta(meta);
@@ -584,9 +541,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
     (pageNum: number, nextList: Annotation[]) => {
       if (activeDocId) {
         void saveLocalPageAnnotations(activeDocId, pageNum, nextList);
-        if (activeDocMetaRef.current) {
-          scheduleSyncPdfPageAnnotations(activeDocMetaRef.current, pageNum, nextList);
-        }
       }
     },
     [activeDocId],
@@ -695,7 +649,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
         if (existing && !customLabel) {
           const next = prev.filter((b) => b.page !== targetPage);
           persistBookmarksList(next);
-          void deletePdfBookmarkInFirestore(activeDocId, existing.id);
           toast.info(`Removed bookmark on page ${targetPage}`);
           return next;
         }
@@ -712,14 +665,11 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
           (a, b) => a.page - b.page,
         );
         persistBookmarksList(next, targetPage);
-        if (activeDocMetaRef.current) {
-          void syncPdfBookmark(activeDocMetaRef.current, entry);
-        }
         toast.success(`Bookmarked page ${targetPage} as saved page`);
         return next;
       });
     },
-    [activeDocId, persistBookmarksList],
+    [persistBookmarksList],
   );
 
   const handleRenameBookmark = useCallback(
@@ -732,10 +682,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
       setBookmarks((prev) => {
         const next = prev.map((b) => (b.id === bmId ? { ...b, label: clean } : b));
         persistBookmarksList(next);
-        const updated = next.find((b) => b.id === bmId);
-        if (updated && activeDocMetaRef.current) {
-          void syncPdfBookmark(activeDocMetaRef.current, updated);
-        }
         return next;
       });
       setEditingBookmarkId(null);
@@ -750,9 +696,8 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
         persistBookmarksList(next);
         return next;
       });
-      void deletePdfBookmarkInFirestore(activeDocId, bm.id);
     },
-    [activeDocId, persistBookmarksList],
+    [persistBookmarksList],
   );
 
   const handlePageCountResolved = useCallback(
@@ -872,7 +817,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
         updatedAt: Date.now(),
       };
       await saveLocalDocumentMeta(updated);
-      scheduleSyncPdfDocumentMeta(updated);
       setLibraryDocs((list) => list.map((d) => (d.id === updated.id ? updated : d)));
       if (activeDocId === updated.id) {
         setActiveDocMeta(updated);
@@ -953,7 +897,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
       setNotes((prev) => [newNote, ...prev]);
       setActiveNoteId(newNote.id);
       void saveLocalNote(newNote);
-      scheduleSyncStudioNote(newNote);
     },
     [activeDocId, displayName],
   );
@@ -961,7 +904,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
   const handleUpdateNote = useCallback((updated: StudioNote) => {
     setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
     void saveLocalNote(updated);
-    scheduleSyncStudioNote(updated);
   }, []);
 
   const handleDeleteNote = useCallback(
@@ -974,7 +916,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
         return remaining;
       });
       void deleteLocalNote(noteId);
-      void deleteStudioNoteInFirestore(noteId);
     },
     [activeNoteId],
   );
@@ -997,7 +938,6 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
       setNotes((prev) => [newNote, ...prev]);
       setActiveNoteId(noteId);
       void saveLocalNote(newNote);
-      scheduleSyncStudioNote(newNote);
       setRightTab("notepad");
       setRightPanelOpen(true);
       toast.success("Sent answer to Studio Notepad");
@@ -2267,7 +2207,7 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
             </h3>
             <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
               This removes all locally stored PDF files, annotations, bookmarks, and notes from
-              IndexedDB on this computer. Synced cloud records are not deleted.
+              IndexedDB on this device.
             </p>
             <div className="flex items-center justify-end gap-2 pt-1">
               <button

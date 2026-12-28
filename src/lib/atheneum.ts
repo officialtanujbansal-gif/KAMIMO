@@ -1,14 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getActiveUserId, savePrivateMaterialState } from "@/lib/userPrivateState";
-import { auth } from "@/lib/firebase";
-import {
-  fetchUserSubjectsFromFirestore,
-  upsertSubjectInFirestore,
-  deleteSubjectInFirestore,
-  fetchUserMaterialsFromFirestore,
-  upsertMaterialInFirestore,
-  upsertUserMaterialStateInFirestore,
-} from "@/lib/firestoreStore";
 import { syncVaultSnapshotToPcFolder } from "@/lib/pcStorage";
 
 export type Subject = {
@@ -236,13 +227,6 @@ export type SaveProgressResult = {
   error?: Error | null;
 };
 
-function isFirebaseSyncActive(userId: string): boolean {
-  const u = auth.currentUser;
-  return Boolean(
-    typeof window !== "undefined" && u && u.uid === userId && u.emailVerified && !u.isAnonymous,
-  );
-}
-
 export async function saveProgress(
   materialId: string,
   progressSeconds: number,
@@ -277,21 +261,6 @@ export async function saveProgress(
         : {}),
     });
 
-    if (isFirebaseSyncActive(userId)) {
-      const mat = updated.find((m) => m.id === materialId);
-      if (mat) {
-        await upsertUserMaterialStateInFirestore(userId, materialId, {
-          watched: mat.watched,
-          progressSeconds: mat.progress_seconds,
-          playlistIndex: mat.playlist_index,
-          notes: mat.notes,
-        });
-        if (durationSeconds && durationSeconds > 0) {
-          await upsertMaterialInFirestore(mat);
-        }
-      }
-    }
-
     return { success: true, error: null };
   } catch (err) {
     const errObj = err instanceof Error ? err : new Error(String(err));
@@ -299,70 +268,11 @@ export async function saveProgress(
   }
 }
 
-function mergeSubjectsPreservingLocal(remote: Subject[], local: Subject[]): Subject[] {
-  const byId = new Map<string, Subject>();
-  for (const s of local) byId.set(s.id, s);
-  for (const r of remote) {
-    const existing = byId.get(r.id);
-    if (!existing) {
-      byId.set(r.id, r);
-    } else {
-      const localTime = new Date(existing.updated_at || existing.created_at || 0).getTime();
-      const remoteTime = new Date(r.updated_at || r.created_at || 0).getTime();
-      byId.set(r.id, localTime > remoteTime ? { ...r, ...existing } : { ...existing, ...r });
-    }
-  }
-  return Array.from(byId.values());
-}
-
-function mergeMaterialsPreservingLocal(remote: Material[], local: Material[]): Material[] {
-  const byId = new Map<string, Material>();
-  for (const m of local) byId.set(m.id, m);
-  for (const r of remote) {
-    const existing = byId.get(r.id);
-    if (!existing) {
-      byId.set(r.id, r);
-    } else {
-      const localTime = new Date(existing.updated_at || existing.created_at || 0).getTime();
-      const remoteTime = new Date(r.updated_at || r.created_at || 0).getTime();
-      const base = localTime > remoteTime ? { ...r, ...existing } : { ...existing, ...r };
-      // Always preserve PC-local book chapters (Firestore schema does not store nested chapters)
-      const chapters =
-        existing.chapters && existing.chapters.length > 0 ? existing.chapters : r.chapters;
-      byId.set(r.id, chapters ? { ...base, chapters } : base);
-    }
-  }
-  return Array.from(byId.values());
-}
-
-const attemptedSubjectBackfill = new Set<string>();
-const attemptedMaterialBackfill = new Set<string>();
-
 export function useSubjects(sortMode: SubjectSortMode = "recent") {
   const userId = getActiveUserId();
   return useQuery({
     queryKey: ["subjects", userId],
-    queryFn: async () => {
-      const local = getStoredSubjects(userId);
-      if (isFirebaseSyncActive(userId)) {
-        try {
-          const remote = await fetchUserSubjectsFromFirestore(userId);
-          const cleanedRemote = remote.filter((s) => !LEGACY_SUBJECT_IDS.has(s.id));
-          if (cleanedRemote.length > 0) {
-            const merged = mergeSubjectsPreservingLocal(cleanedRemote, local);
-            setStoredSubjects(userId, merged);
-            return merged;
-          }
-          if (local.length > 0 && !attemptedSubjectBackfill.has(userId)) {
-            attemptedSubjectBackfill.add(userId);
-            await Promise.all(local.map((s) => upsertSubjectInFirestore(s)));
-          }
-        } catch {
-          // fall back cleanly to PC storage
-        }
-      }
-      return local;
-    },
+    queryFn: async () => getStoredSubjects(userId),
     select: (data) => sortSubjects(data, sortMode),
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 15,
@@ -376,24 +286,7 @@ export function useSubject(subjectId: string) {
     queryKey: ["subjects", userId, "single", subjectId],
     queryFn: async () => {
       const local = getStoredSubjects(userId);
-      const foundLocal = local.find((s) => s.id === subjectId);
-      if (foundLocal) return foundLocal;
-      if (isFirebaseSyncActive(userId)) {
-        try {
-          const remote = await fetchUserSubjectsFromFirestore(userId);
-          if (remote.length > 0) {
-            const merged = mergeSubjectsPreservingLocal(
-              remote.filter((s) => !LEGACY_SUBJECT_IDS.has(s.id)),
-              local,
-            );
-            setStoredSubjects(userId, merged);
-            return merged.find((s) => s.id === subjectId) || null;
-          }
-        } catch {
-          // ignore
-        }
-      }
-      return null;
+      return local.find((s) => s.id === subjectId) || null;
     },
     staleTime: 1000 * 60 * 5,
     refetchOnWindowFocus: false,
@@ -404,31 +297,7 @@ export function useMaterials(subjectId: string) {
   const userId = getActiveUserId();
   return useQuery({
     queryKey: ["materials", "all", userId],
-    queryFn: async () => {
-      const local = sortMaterials(getStoredMaterials(userId));
-      if (isFirebaseSyncActive(userId)) {
-        try {
-          const remote = await fetchUserMaterialsFromFirestore(userId);
-          const cleanedRemote = remote.filter(
-            (m) => !LEGACY_MATERIAL_IDS.has(m.id) && !LEGACY_SUBJECT_IDS.has(m.subject_id),
-          );
-          if (cleanedRemote.length > 0) {
-            const merged = sortMaterials(mergeMaterialsPreservingLocal(cleanedRemote, local));
-            setStoredMaterials(userId, merged);
-            return merged;
-          }
-          if (local.length > 0 && !attemptedMaterialBackfill.has(userId)) {
-            attemptedMaterialBackfill.add(userId);
-            const parentSubjects = getStoredSubjects(userId);
-            await Promise.all(parentSubjects.map((s) => upsertSubjectInFirestore(s)));
-            await Promise.all(local.map((m) => upsertMaterialInFirestore(m)));
-          }
-        } catch {
-          // fall back to PC storage
-        }
-      }
-      return local;
-    },
+    queryFn: async () => sortMaterials(getStoredMaterials(userId)),
     select: (data) => sortMaterials(data.filter((m) => m.subject_id === subjectId)),
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 15,
@@ -440,31 +309,7 @@ export function useAllMaterials() {
   const userId = getActiveUserId();
   return useQuery({
     queryKey: ["materials", "all", userId],
-    queryFn: async () => {
-      const local = sortMaterials(getStoredMaterials(userId));
-      if (isFirebaseSyncActive(userId)) {
-        try {
-          const remote = await fetchUserMaterialsFromFirestore(userId);
-          const cleanedRemote = remote.filter(
-            (m) => !LEGACY_MATERIAL_IDS.has(m.id) && !LEGACY_SUBJECT_IDS.has(m.subject_id),
-          );
-          if (cleanedRemote.length > 0) {
-            const merged = sortMaterials(mergeMaterialsPreservingLocal(cleanedRemote, local));
-            setStoredMaterials(userId, merged);
-            return merged;
-          }
-          if (local.length > 0 && !attemptedMaterialBackfill.has(userId)) {
-            attemptedMaterialBackfill.add(userId);
-            const parentSubjects = getStoredSubjects(userId);
-            await Promise.all(parentSubjects.map((s) => upsertSubjectInFirestore(s)));
-            await Promise.all(local.map((m) => upsertMaterialInFirestore(m)));
-          }
-        } catch {
-          // fall back to PC storage
-        }
-      }
-      return local;
-    },
+    queryFn: async () => sortMaterials(getStoredMaterials(userId)),
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 15,
     refetchOnWindowFocus: false,
@@ -499,13 +344,6 @@ export function useCreateSubject() {
       };
       const updated = [newSubject, ...current];
       setStoredSubjects(userId, updated);
-      if (isFirebaseSyncActive(userId)) {
-        try {
-          await upsertSubjectInFirestore(newSubject);
-        } catch {
-          // saved safely on PC
-        }
-      }
       return newSubject;
     },
     onSuccess: () => {
@@ -544,15 +382,7 @@ export function useUpdateSubject() {
         };
       });
       setStoredSubjects(userId, updated);
-      const found = updated.find((s) => s.id === input.id);
-      if (found && isFirebaseSyncActive(userId)) {
-        try {
-          await upsertSubjectInFirestore(found);
-        } catch {
-          // saved on PC
-        }
-      }
-      return found;
+      return updated.find((s) => s.id === input.id);
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["subjects"] });
@@ -573,14 +403,6 @@ export function useDeleteSubject() {
       );
       const materials = getStoredMaterials(userId).filter((m) => m.subject_id !== id);
       setStoredMaterials(userId, materials);
-
-      if (isFirebaseSyncActive(userId)) {
-        try {
-          await deleteSubjectInFirestore(id);
-        } catch {
-          // ignore
-        }
-      }
       return id;
     },
     onSuccess: () => {
@@ -632,15 +454,6 @@ export function useCreateMaterial(defaultSubjectId?: string) {
       };
       const updated = sortMaterials([...current, newMaterial]);
       setStoredMaterials(userId, updated);
-
-      if (isFirebaseSyncActive(userId)) {
-        try {
-          await upsertMaterialInFirestore(newMaterial);
-        } catch {
-          // saved on PC
-        }
-      }
-
       return newMaterial;
     },
     onSuccess: () => {
@@ -732,36 +545,7 @@ export function useUpdateMaterial() {
         });
       }
 
-      const savedItem = updated.find((m) => m.id === input.id);
-
-      if (savedItem && isFirebaseSyncActive(userId)) {
-        try {
-          if (
-            input.watched !== undefined ||
-            input.progress_seconds !== undefined ||
-            input.playlist_index !== undefined ||
-            input.notes !== undefined
-          ) {
-            await upsertUserMaterialStateInFirestore(userId, savedItem.id, {
-              watched: savedItem.watched,
-              progressSeconds: savedItem.progress_seconds,
-              playlistIndex: savedItem.playlist_index,
-              notes: savedItem.notes,
-            });
-          }
-          if (
-            input.title !== undefined ||
-            input.url !== undefined ||
-            input.duration_seconds !== undefined
-          ) {
-            await upsertMaterialInFirestore(savedItem);
-          }
-        } catch {
-          // saved on PC
-        }
-      }
-
-      return savedItem;
+      return updated.find((m) => m.id === input.id);
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
