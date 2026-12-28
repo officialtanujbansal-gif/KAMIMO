@@ -27,7 +27,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: desktop/dist/Kamimo-Setup.exe
+          path: desktop/release/Kamimo-Setup.exe
           if-no-files-found: error
 
   android:
