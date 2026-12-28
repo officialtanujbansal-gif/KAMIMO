@@ -1,16 +1,9 @@
 import { useState, useEffect } from "react";
-import { CheckCircle2, Circle, Sparkles, X } from "lucide-react";
+import { CheckCircle2, Circle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import {
-  getOnboardingState,
-  updateOnboardingStep,
-  STARTER_PACK,
-  type OnboardingState,
-} from "@/lib/onboarding";
-import { useCreateSubject, useCreateMaterial } from "@/lib/atheneum";
+import { getOnboardingState, updateOnboardingStep, type OnboardingState } from "@/lib/onboarding";
 import { openAiAssistant } from "@/lib/aiAssistantEvents";
-import { toast } from "sonner";
 
 interface OnboardingChecklistCardProps {
   hasSubjects: boolean;
@@ -26,10 +19,6 @@ export function OnboardingChecklistCard({
   userId,
 }: OnboardingChecklistCardProps) {
   const [state, setState] = useState<OnboardingState>(() => getOnboardingState(userId));
-  const [isSeeding, setIsSeeding] = useState(false);
-
-  const createSubject = useCreateSubject();
-  const createMaterial = useCreateMaterial();
 
   useEffect(() => {
     if (hasSubjects && !state.subjectCreated) {
@@ -49,122 +38,73 @@ export function OnboardingChecklistCard({
   const steps = [
     {
       id: "subject",
-      title: "Create your first subject matrix",
-      desc: "Organize coursework by topic, syllabus, or academic semester.",
+      title: "Bind your first subject book",
+      desc: "Add a course or topic so it appears on your library shelf.",
       done: state.subjectCreated || hasSubjects,
       action: onOpenAddSubject,
       actionLabel: "Create Subject",
     },
     {
       id: "material",
-      title: "Add a lecture video or reading",
-      desc: "Save a YouTube lecture, course playlist, or research PDF.",
+      title: "Add a chapter inside the book",
+      desc: "Upload a PDF, Word file, or paste a lecture link inside your subject.",
       done: state.materialAdded || hasMaterials,
       action: onOpenAddSubject,
-      actionLabel: "Add Material",
+      actionLabel: "Start a Book",
     },
     {
       id: "ai",
-      title: "Ask AthenAI your first study question",
-      desc: "Try active recall: ask for a lecture summary, 10 quiz questions, or flashcards.",
+      title: "Explore AI Apps for studying",
+      desc: "Quick-launch Gemini, ChatGPT, Claude, Perplexity, or NotebookLM with one click.",
       done: state.aiAsked,
       action: () => {
         openAiAssistant();
         const next = updateOnboardingStep("aiAsked", true, userId);
         setState(next);
       },
-      actionLabel: "Open AthenAI",
+      actionLabel: "Open AI Apps",
     },
   ];
 
   const completedCount = steps.filter((s) => s.done).length;
   const progressPercent = Math.round((completedCount / steps.length) * 100);
 
+  if (completedCount === steps.length) {
+    return null;
+  }
+
   const handleDismiss = () => {
     const next = updateOnboardingStep("dismissed", true, userId);
     setState(next);
-    toast.info("Onboarding checklist hidden. You can access guides from the menu anytime.");
-  };
-
-  const handleLoadStarterPack = async () => {
-    setIsSeeding(true);
-    try {
-      for (const pack of STARTER_PACK) {
-        const newSubject = await createSubject.mutateAsync({
-          name: pack.name,
-          description: pack.description,
-          color: pack.color,
-        });
-
-        for (const mat of pack.materials) {
-          await createMaterial.mutateAsync({
-            subject_id: newSubject.id,
-            title: mat.title,
-            kind: mat.kind,
-            url: `https://www.youtube.com/watch?v=${mat.youtube_id}`,
-            youtube_id: mat.youtube_id,
-            duration_seconds: mat.duration_seconds,
-            notes: mat.notes,
-          });
-        }
-      }
-
-      updateOnboardingStep("subjectCreated", true, userId);
-      updateOnboardingStep("materialAdded", true, userId);
-      setState(getOnboardingState(userId));
-
-      toast.success("Starter curriculum loaded onto your PC vault.");
-    } catch (err) {
-      console.error(err);
-      toast.error("Could not load starter pack. Please try creating a subject manually.");
-    } finally {
-      setIsSeeding(false);
-    }
   };
 
   return (
-    <div className="relative mb-8 overflow-hidden rounded-xl border border-border bg-card p-5 sm:p-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
+    <div className="relative mb-8 rounded-xl border border-border bg-card p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-3 mb-4">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="font-serif font-semibold text-base sm:text-lg text-foreground tracking-tight">
-              Scholarly Workspace Setup
+              Setting up your library
             </span>
             <span className="text-muted-foreground/50">·</span>
-            <span className="text-[11px] font-mono text-primary tabular-nums">
-              {completedCount} OF {steps.length} COMPLETE
+            <span className="text-xs font-mono text-primary tabular-nums">
+              {completedCount} of {steps.length} done
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5 font-body">
-            Complete these 3 foundational steps to unlock persistent lecture sync and AI recall.
+            Your library starts empty so every book and chapter belongs to you.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {!hasSubjects && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void handleLoadStarterPack()}
-              disabled={isSeeding}
-              className="text-xs h-8 gap-1.5 border-border bg-background hover:border-primary/50 font-medium cursor-pointer"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>{isSeeding ? "Loading Curriculum…" : "Load Starter Pack"}</span>
-            </Button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleDismiss}
-            className="text-muted-foreground hover:text-foreground p-1 rounded-md transition-colors cursor-pointer"
-            title="Dismiss checklist"
-            aria-label="Dismiss checklist"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleDismiss}
+          className="text-muted-foreground hover:text-foreground p-1 rounded-md transition-colors cursor-pointer shrink-0"
+          title="Dismiss checklist"
+          aria-label="Dismiss checklist"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
       <div className="mb-4">
@@ -176,9 +116,7 @@ export function OnboardingChecklistCard({
           <div
             key={step.id}
             className={`p-3.5 rounded-lg border transition-colors ${
-              step.done
-                ? "bg-background/90 border-primary/30"
-                : "bg-background/50 hover:bg-background/80 border-border"
+              step.done ? "bg-background/90 border-primary/30" : "bg-background/50 border-border"
             }`}
           >
             <div className="flex items-start gap-2.5">
@@ -197,9 +135,7 @@ export function OnboardingChecklistCard({
                 >
                   {idx + 1}. {step.title}
                 </span>
-                <p className="text-[11px] text-muted-foreground mt-1 leading-snug line-clamp-2">
-                  {step.desc}
-                </p>
+                <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{step.desc}</p>
 
                 {!step.done && (
                   <div className="mt-2.5">
@@ -208,9 +144,9 @@ export function OnboardingChecklistCard({
                       variant="outline"
                       size="sm"
                       onClick={step.action}
-                      className="text-[11px] h-7 px-2.5 font-medium"
+                      className="text-[11px] h-7 px-2.5 font-medium cursor-pointer"
                     >
-                      {step.actionLabel} →
+                      {step.actionLabel}
                     </Button>
                   </div>
                 )}

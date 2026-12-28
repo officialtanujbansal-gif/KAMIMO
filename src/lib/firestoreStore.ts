@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   setDoc,
   updateDoc,
@@ -66,11 +67,16 @@ export async function syncUserProfileToFirestore(profile: {
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(userRef, {
-        displayName: cleanDisplayName,
-        photoURL: cleanPhotoURL,
-        updatedAt: serverTimestamp(),
-      });
+      const existingData = existingSnap.data();
+      const nameChanged = existingData?.displayName !== cleanDisplayName;
+      const photoChanged = (existingData?.photoURL ?? null) !== cleanPhotoURL;
+      if (nameChanged || photoChanged) {
+        await updateDoc(userRef, {
+          displayName: cleanDisplayName,
+          photoURL: cleanPhotoURL,
+          updatedAt: serverTimestamp(),
+        });
+      }
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, userPath);
@@ -100,7 +106,7 @@ export async function fetchUserSubjectsFromFirestore(userId: string): Promise<Su
   if (!canSyncToFirestore() || auth.currentUser?.uid !== userId) return [];
   const path = "subjects";
   try {
-    const q = query(collection(db, path), where("userId", "==", userId));
+    const q = query(collection(db, path), where("userId", "==", userId), limit(200));
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
       const raw = d.data();
@@ -188,12 +194,12 @@ export async function fetchUserMaterialsFromFirestore(userId: string): Promise<M
   if (!canSyncToFirestore() || auth.currentUser?.uid !== userId) return [];
   const path = "materials";
   try {
-    const q = query(collection(db, path), where("userId", "==", userId));
+    const q = query(collection(db, path), where("userId", "==", userId), limit(500));
     const snap = await getDocs(q);
 
     // Fetch per-user private states separately so notes/progress remain isolated
     const stateSnap = await getDocs(
-      query(collection(db, "userMaterialStates"), where("userId", "==", userId)),
+      query(collection(db, "userMaterialStates"), where("userId", "==", userId), limit(500)),
     );
     const stateByMatId = new Map<string, Record<string, unknown>>();
     for (const s of stateSnap.docs) {

@@ -28,6 +28,18 @@ export type SubjectSortMode = "recent" | "exam" | "alphabetical";
 
 export type MaterialKind = "video" | "playlist" | "document";
 
+export type BookChapter = {
+  id: string;
+  kind: "document" | "video" | "playlist" | "link";
+  title: string;
+  url: string;
+  youtube_id?: string | null;
+  playlist_id?: string | null;
+  notes?: string;
+  completed: boolean;
+  created_at: string;
+};
+
 export type Material = {
   id: string;
   user_id: string;
@@ -44,6 +56,7 @@ export type Material = {
   duration_seconds: number;
   notes: string;
   position?: number;
+  chapters?: BookChapter[];
   created_at: string;
   updated_at?: string;
 };
@@ -71,210 +84,28 @@ function notifyChange() {
   }
 }
 
-export const INITIAL_SUBJECTS: Subject[] = [
-  {
-    id: "sub-cs-foundations",
-    user_id: "default",
-    name: "Computer Science & Algorithms",
-    description:
-      "Core algorithms, data structures, computational complexity, and systems programming.",
-    color: "#2563EB",
-    icon: "Code2",
-    exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 18).toISOString().split("T")[0],
-    target_hours: 45,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7).toISOString(),
-  },
-  {
-    id: "sub-math-analysis",
-    user_id: "default",
-    name: "Linear Algebra & Calculus",
-    description:
-      "Vector spaces, eigen-decomposition, matrix calculus, and multidimensional optimization.",
-    color: "#DC2626",
-    icon: "Binary",
-    exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 28).toISOString().split("T")[0],
-    target_hours: 35,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 6).toISOString(),
-  },
-  {
-    id: "sub-physics-quantum",
-    user_id: "default",
-    name: "Quantum Mechanics & Physics",
-    description: "Wave mechanics, Schrödinger equations, operator algebra, and atomic models.",
-    color: "#EAB308",
-    icon: "Atom",
-    exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 42).toISOString().split("T")[0],
-    target_hours: 40,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(),
-  },
-  {
-    id: "sub-neurobiology",
-    user_id: "default",
-    name: "Cognitive Science & Neuroscience",
-    description:
-      "Neural network representations, synaptic plasticity, memory encoding, and perception.",
-    color: "#2F5D50",
-    icon: "Brain",
-    exam_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 35).toISOString().split("T")[0],
-    target_hours: 30,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 4).toISOString(),
-  },
-];
+const LEGACY_SUBJECT_IDS = new Set([
+  "sub-cs-foundations",
+  "sub-math-analysis",
+  "sub-physics-quantum",
+  "sub-neurobiology",
+]);
 
-export const INITIAL_MATERIALS: Material[] = [
-  {
-    id: "mat-cs-1",
-    user_id: "default",
-    subject_id: "sub-cs-foundations",
-    kind: "video",
-    title: "Introduction to Dynamic Programming & Memoization",
-    url: "https://www.youtube.com/watch?v=oBt53YbR9Kk",
-    youtube_id: "oBt53YbR9Kk",
-    playlist_id: null,
-    watched: true,
-    progress_seconds: 3600,
-    duration_seconds: 3600,
-    notes:
-      "### Key Takeaways:\n- Overlapping subproblems vs optimal substructure\n- Top-down recursion with memo table\n- Bottom-up iterative tabulation reduces call-stack overhead",
-    position: 0,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
-  },
-  {
-    id: "mat-cs-2",
-    user_id: "default",
-    subject_id: "sub-cs-foundations",
-    kind: "video",
-    title: "Graph Traversal: BFS, DFS & Dijkstra Shortest Path",
-    url: "https://www.youtube.com/watch?v=tWVWeAqZ0WU",
-    youtube_id: "tWVWeAqZ0WU",
-    playlist_id: null,
-    watched: false,
-    progress_seconds: 940,
-    duration_seconds: 2800,
-    notes:
-      "Review priority queue implementation of Dijkstra. Remember edge weights must be non-negative.",
-    position: 1,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
-  },
-  {
-    id: "mat-cs-3",
-    user_id: "default",
-    subject_id: "sub-cs-foundations",
-    kind: "document",
-    title: "Asymptotic Notation & Complexity Cheat Sheet",
-    url: "#doc-cs-complexity",
-    youtube_id: null,
-    playlist_id: null,
-    watched: true,
-    progress_seconds: 100,
-    duration_seconds: 100,
-    notes:
-      "# Big-O Complexity Summary\n- O(1): Constant\n- O(log n): Binary Search\n- O(n): Linear Scan\n- O(n log n): MergeSort / HeapSort\n- O(n^2): Nested loops\n- O(2^n): Recursive branching without memoization",
-    position: 2,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 4).toISOString(),
-  },
-  {
-    id: "mat-math-1",
-    user_id: "default",
-    subject_id: "sub-math-analysis",
-    kind: "video",
-    title: "Essence of Linear Algebra: Vectors, Span & Bases",
-    url: "https://www.youtube.com/watch?v=fNk_zzaMoSs",
-    youtube_id: "fNk_zzaMoSs",
-    playlist_id: null,
-    watched: true,
-    progress_seconds: 1200,
-    duration_seconds: 1200,
-    notes:
-      "Linear combinations define vector spaces. Basis vectors must be linearly independent and span the space.",
-    position: 0,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(),
-  },
-  {
-    id: "mat-math-2",
-    user_id: "default",
-    subject_id: "sub-math-analysis",
-    kind: "video",
-    title: "Eigenvectors and Eigenvalues Explained Geometrically",
-    url: "https://www.youtube.com/watch?v=PFDu9oVAE-g",
-    youtube_id: "PFDu9oVAE-g",
-    playlist_id: null,
-    watched: false,
-    progress_seconds: 450,
-    duration_seconds: 1800,
-    notes:
-      "Eigenvectors do not change direction during linear transformation; they only scale by factor lambda.",
-    position: 1,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
-  },
-  {
-    id: "mat-math-3",
-    user_id: "default",
-    subject_id: "sub-math-analysis",
-    kind: "document",
-    title: "Matrix Inversion & Determinant Reference Guide",
-    url: "#doc-matrix-inversion",
-    youtube_id: null,
-    playlist_id: null,
-    watched: false,
-    progress_seconds: 0,
-    duration_seconds: 100,
-    notes:
-      "A matrix is invertible if and only if det(A) != 0. Singular values represent stretch factors of the unit ball.",
-    position: 2,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 1).toISOString(),
-  },
-  {
-    id: "mat-phys-1",
-    user_id: "default",
-    subject_id: "sub-physics-quantum",
-    kind: "video",
-    title: "The Wave Function & Double-slit Experiment",
-    url: "https://www.youtube.com/watch?v=p7bzE1E5PMY",
-    youtube_id: "p7bzE1E5PMY",
-    playlist_id: null,
-    watched: true,
-    progress_seconds: 1540,
-    duration_seconds: 1540,
-    notes: "Born rule: Probability density equals square modulus of the wave function.",
-    position: 0,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
-  },
-  {
-    id: "mat-phys-2",
-    user_id: "default",
-    subject_id: "sub-physics-quantum",
-    kind: "document",
-    title: "Fundamental Postulates of Quantum Mechanics",
-    url: "#doc-quantum-postulates",
-    youtube_id: null,
-    playlist_id: null,
-    watched: false,
-    progress_seconds: 30,
-    duration_seconds: 100,
-    notes:
-      "1. State space is a complex Hilbert space.\n2. Observables are self-adjoint operators.\n3. Measurement yields eigenvalues with probabilities given by projection theorem.",
-    position: 1,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
-  },
-  {
-    id: "mat-neuro-1",
-    user_id: "default",
-    subject_id: "sub-neurobiology",
-    kind: "video",
-    title: "Action Potentials and Synaptic Transmission",
-    url: "https://www.youtube.com/watch?v=FEHNIELPb0s",
-    youtube_id: "FEHNIELPb0s",
-    playlist_id: null,
-    watched: false,
-    progress_seconds: 620,
-    duration_seconds: 2100,
-    notes:
-      "Voltage-gated sodium channels initiate depolarization. Potassium channels mediate repolarization.",
-    position: 0,
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
-  },
-];
+const LEGACY_MATERIAL_IDS = new Set([
+  "mat-cs-1",
+  "mat-cs-2",
+  "mat-cs-3",
+  "mat-math-1",
+  "mat-math-2",
+  "mat-math-3",
+  "mat-phys-1",
+  "mat-phys-2",
+  "mat-neuro-1",
+]);
+
+export const INITIAL_SUBJECTS: Subject[] = [];
+
+export const INITIAL_MATERIALS: Material[] = [];
 
 export function sortSubjects(subjects: Subject[], mode: SubjectSortMode = "recent"): Subject[] {
   return [...subjects].sort((a, b) => {
@@ -310,20 +141,55 @@ export function sortMaterials(materials: Material[]): Material[] {
   });
 }
 
+function clearLegacyDefaultsOnce(userId: string) {
+  if (typeof window === "undefined") return;
+  const flagKey = `atheneum_cleared_defaults_v1_${userId}`;
+  try {
+    if (localStorage.getItem(flagKey)) return;
+    localStorage.setItem(flagKey, "1");
+
+    const rawSubjects = localStorage.getItem(`atheneum_subjects_${userId}`);
+    if (rawSubjects) {
+      const parsed = JSON.parse(rawSubjects);
+      if (Array.isArray(parsed)) {
+        const filtered = parsed.filter((s: Subject) => !LEGACY_SUBJECT_IDS.has(s?.id));
+        if (filtered.length !== parsed.length) {
+          localStorage.setItem(`atheneum_subjects_${userId}`, JSON.stringify(filtered));
+        }
+      }
+    }
+
+    const rawMaterials = localStorage.getItem(`atheneum_materials_${userId}`);
+    if (rawMaterials) {
+      const parsed = JSON.parse(rawMaterials);
+      if (Array.isArray(parsed)) {
+        const filtered = parsed.filter(
+          (m: Material) =>
+            !LEGACY_MATERIAL_IDS.has(m?.id) && !LEGACY_SUBJECT_IDS.has(m?.subject_id),
+        );
+        if (filtered.length !== parsed.length) {
+          localStorage.setItem(`atheneum_materials_${userId}`, JSON.stringify(filtered));
+        }
+      }
+    }
+  } catch {
+    // ignore storage access issues
+  }
+}
+
 export function getStoredSubjects(userId: string): Subject[] {
-  if (typeof window === "undefined") return sortSubjects(INITIAL_SUBJECTS);
+  if (typeof window === "undefined") return [];
+  clearLegacyDefaultsOnce(userId);
   try {
     const raw = localStorage.getItem(`atheneum_subjects_${userId}`);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return sortSubjects(parsed);
+      if (Array.isArray(parsed)) return sortSubjects(parsed);
     }
   } catch (err) {
     console.warn("[StudyStore] error reading subjects", err);
   }
-  const seeded = INITIAL_SUBJECTS.map((s) => ({ ...s, user_id: userId }));
-  setStoredSubjects(userId, seeded);
-  return sortSubjects(seeded);
+  return [];
 }
 
 export function setStoredSubjects(userId: string, subjects: Subject[]) {
@@ -339,19 +205,18 @@ export function setStoredSubjects(userId: string, subjects: Subject[]) {
 }
 
 export function getStoredMaterials(userId: string): Material[] {
-  if (typeof window === "undefined") return sortMaterials(INITIAL_MATERIALS);
+  if (typeof window === "undefined") return [];
+  clearLegacyDefaultsOnce(userId);
   try {
     const raw = localStorage.getItem(`atheneum_materials_${userId}`);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return sortMaterials(parsed);
+      if (Array.isArray(parsed)) return sortMaterials(parsed);
     }
   } catch (err) {
     console.warn("[StudyStore] error reading materials", err);
   }
-  const seeded = INITIAL_MATERIALS.map((m) => ({ ...m, user_id: userId }));
-  setStoredMaterials(userId, seeded);
-  return sortMaterials(seeded);
+  return [];
 }
 
 export function setStoredMaterials(userId: string, materials: Material[]) {
@@ -434,28 +299,74 @@ export async function saveProgress(
   }
 }
 
+function mergeSubjectsPreservingLocal(remote: Subject[], local: Subject[]): Subject[] {
+  const byId = new Map<string, Subject>();
+  for (const s of local) byId.set(s.id, s);
+  for (const r of remote) {
+    const existing = byId.get(r.id);
+    if (!existing) {
+      byId.set(r.id, r);
+    } else {
+      const localTime = new Date(existing.updated_at || existing.created_at || 0).getTime();
+      const remoteTime = new Date(r.updated_at || r.created_at || 0).getTime();
+      byId.set(r.id, localTime > remoteTime ? { ...r, ...existing } : { ...existing, ...r });
+    }
+  }
+  return Array.from(byId.values());
+}
+
+function mergeMaterialsPreservingLocal(remote: Material[], local: Material[]): Material[] {
+  const byId = new Map<string, Material>();
+  for (const m of local) byId.set(m.id, m);
+  for (const r of remote) {
+    const existing = byId.get(r.id);
+    if (!existing) {
+      byId.set(r.id, r);
+    } else {
+      const localTime = new Date(existing.updated_at || existing.created_at || 0).getTime();
+      const remoteTime = new Date(r.updated_at || r.created_at || 0).getTime();
+      const base = localTime > remoteTime ? { ...r, ...existing } : { ...existing, ...r };
+      // Always preserve PC-local book chapters (Firestore schema does not store nested chapters)
+      const chapters =
+        existing.chapters && existing.chapters.length > 0 ? existing.chapters : r.chapters;
+      byId.set(r.id, chapters ? { ...base, chapters } : base);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+const attemptedSubjectBackfill = new Set<string>();
+const attemptedMaterialBackfill = new Set<string>();
+
 export function useSubjects(sortMode: SubjectSortMode = "recent") {
   const userId = getActiveUserId();
   return useQuery({
-    queryKey: ["subjects", userId, sortMode],
+    queryKey: ["subjects", userId],
     queryFn: async () => {
       const local = getStoredSubjects(userId);
       if (isFirebaseSyncActive(userId)) {
         try {
           const remote = await fetchUserSubjectsFromFirestore(userId);
-          if (remote.length > 0) {
-            const sortedRemote = sortSubjects(remote, sortMode);
-            setStoredSubjects(userId, sortedRemote);
-            return sortedRemote;
+          const cleanedRemote = remote.filter((s) => !LEGACY_SUBJECT_IDS.has(s.id));
+          if (cleanedRemote.length > 0) {
+            const merged = mergeSubjectsPreservingLocal(cleanedRemote, local);
+            setStoredSubjects(userId, merged);
+            return merged;
           }
-          await Promise.all(local.map((s) => upsertSubjectInFirestore(s)));
+          if (local.length > 0 && !attemptedSubjectBackfill.has(userId)) {
+            attemptedSubjectBackfill.add(userId);
+            await Promise.all(local.map((s) => upsertSubjectInFirestore(s)));
+          }
         } catch {
           // fall back cleanly to PC storage
         }
       }
-      return sortSubjects(local, sortMode);
+      return local;
     },
-    staleTime: 1000 * 30,
+    select: (data) => sortSubjects(data, sortMode),
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 15,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -471,8 +382,12 @@ export function useSubject(subjectId: string) {
         try {
           const remote = await fetchUserSubjectsFromFirestore(userId);
           if (remote.length > 0) {
-            setStoredSubjects(userId, remote);
-            return remote.find((s) => s.id === subjectId) || null;
+            const merged = mergeSubjectsPreservingLocal(
+              remote.filter((s) => !LEGACY_SUBJECT_IDS.has(s.id)),
+              local,
+            );
+            setStoredSubjects(userId, merged);
+            return merged.find((s) => s.id === subjectId) || null;
           }
         } catch {
           // ignore
@@ -480,33 +395,44 @@ export function useSubject(subjectId: string) {
       }
       return null;
     },
+    staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: false,
   });
 }
 
 export function useMaterials(subjectId: string) {
   const userId = getActiveUserId();
   return useQuery({
-    queryKey: ["materials", userId, subjectId],
+    queryKey: ["materials", "all", userId],
     queryFn: async () => {
-      const local = getStoredMaterials(userId);
+      const local = sortMaterials(getStoredMaterials(userId));
       if (isFirebaseSyncActive(userId)) {
         try {
           const remote = await fetchUserMaterialsFromFirestore(userId);
-          if (remote.length > 0) {
-            const sorted = sortMaterials(remote);
-            setStoredMaterials(userId, sorted);
-            return sorted.filter((m) => m.subject_id === subjectId);
+          const cleanedRemote = remote.filter(
+            (m) => !LEGACY_MATERIAL_IDS.has(m.id) && !LEGACY_SUBJECT_IDS.has(m.subject_id),
+          );
+          if (cleanedRemote.length > 0) {
+            const merged = sortMaterials(mergeMaterialsPreservingLocal(cleanedRemote, local));
+            setStoredMaterials(userId, merged);
+            return merged;
           }
-          const parentSubjects = getStoredSubjects(userId);
-          await Promise.all(parentSubjects.map((s) => upsertSubjectInFirestore(s)));
-          await Promise.all(local.map((m) => upsertMaterialInFirestore(m)));
+          if (local.length > 0 && !attemptedMaterialBackfill.has(userId)) {
+            attemptedMaterialBackfill.add(userId);
+            const parentSubjects = getStoredSubjects(userId);
+            await Promise.all(parentSubjects.map((s) => upsertSubjectInFirestore(s)));
+            await Promise.all(local.map((m) => upsertMaterialInFirestore(m)));
+          }
         } catch {
           // fall back to PC storage
         }
       }
-      return sortMaterials(local.filter((m) => m.subject_id === subjectId));
+      return local;
     },
-    staleTime: 1000 * 30,
+    select: (data) => sortMaterials(data.filter((m) => m.subject_id === subjectId)),
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 15,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -519,21 +445,29 @@ export function useAllMaterials() {
       if (isFirebaseSyncActive(userId)) {
         try {
           const remote = await fetchUserMaterialsFromFirestore(userId);
-          if (remote.length > 0) {
-            const sorted = sortMaterials(remote);
-            setStoredMaterials(userId, sorted);
-            return sorted;
+          const cleanedRemote = remote.filter(
+            (m) => !LEGACY_MATERIAL_IDS.has(m.id) && !LEGACY_SUBJECT_IDS.has(m.subject_id),
+          );
+          if (cleanedRemote.length > 0) {
+            const merged = sortMaterials(mergeMaterialsPreservingLocal(cleanedRemote, local));
+            setStoredMaterials(userId, merged);
+            return merged;
           }
-          const parentSubjects = getStoredSubjects(userId);
-          await Promise.all(parentSubjects.map((s) => upsertSubjectInFirestore(s)));
-          await Promise.all(local.map((m) => upsertMaterialInFirestore(m)));
+          if (local.length > 0 && !attemptedMaterialBackfill.has(userId)) {
+            attemptedMaterialBackfill.add(userId);
+            const parentSubjects = getStoredSubjects(userId);
+            await Promise.all(parentSubjects.map((s) => upsertSubjectInFirestore(s)));
+            await Promise.all(local.map((m) => upsertMaterialInFirestore(m)));
+          }
         } catch {
           // fall back to PC storage
         }
       }
       return local;
     },
-    staleTime: 1000 * 30,
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 15,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -854,6 +788,125 @@ export function useDeleteMaterial() {
   });
 }
 
+export function useAddBookChapter() {
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
+  return useMutation({
+    mutationFn: async (input: {
+      bookId: string;
+      kind: BookChapter["kind"];
+      title: string;
+      url: string;
+      youtube_id?: string | null;
+      playlist_id?: string | null;
+      notes?: string;
+    }) => {
+      const current = getStoredMaterials(userId);
+      const newChapter: BookChapter = {
+        id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        kind: input.kind,
+        title: input.title.trim(),
+        url: input.url.trim(),
+        youtube_id: input.youtube_id || null,
+        playlist_id: input.playlist_id || null,
+        notes: input.notes?.trim() || "",
+        completed: false,
+        created_at: new Date().toISOString(),
+      };
+      const updated = current.map((m) => {
+        if (m.id !== input.bookId) return m;
+        return {
+          ...m,
+          chapters: [...(m.chapters ?? []), newChapter],
+          updated_at: new Date().toISOString(),
+        };
+      });
+      setStoredMaterials(userId, updated);
+      return newChapter;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
+    },
+  });
+}
+
+export function useToggleBookChapter() {
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
+  return useMutation({
+    mutationFn: async (input: { bookId: string; chapterId: string; completed: boolean }) => {
+      const current = getStoredMaterials(userId);
+      const updated = current.map((m) => {
+        if (m.id !== input.bookId) return m;
+        return {
+          ...m,
+          chapters: (m.chapters ?? []).map((c) =>
+            c.id === input.chapterId ? { ...c, completed: input.completed } : c,
+          ),
+          updated_at: new Date().toISOString(),
+        };
+      });
+      setStoredMaterials(userId, updated);
+      return input;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
+    },
+  });
+}
+
+export function useUpdateBookChapterNotes() {
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
+  return useMutation({
+    mutationFn: async (input: { bookId: string; chapterId: string; notes: string }) => {
+      const current = getStoredMaterials(userId);
+      const updated = current.map((m) => {
+        if (m.id !== input.bookId) return m;
+        return {
+          ...m,
+          chapters: (m.chapters ?? []).map((c) =>
+            c.id === input.chapterId ? { ...c, notes: input.notes } : c,
+          ),
+          updated_at: new Date().toISOString(),
+        };
+      });
+      setStoredMaterials(userId, updated);
+      return input;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
+    },
+  });
+}
+
+export function useDeleteBookChapter() {
+  const queryClient = useQueryClient();
+  const userId = getActiveUserId();
+
+  return useMutation({
+    mutationFn: async (input: { bookId: string; chapterId: string }) => {
+      const current = getStoredMaterials(userId);
+      const updated = current.map((m) => {
+        if (m.id !== input.bookId) return m;
+        return {
+          ...m,
+          chapters: (m.chapters ?? []).filter((c) => c.id !== input.chapterId),
+          updated_at: new Date().toISOString(),
+        };
+      });
+      setStoredMaterials(userId, updated);
+      return input;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
+    },
+  });
+}
+
 export function exportStudyData(): string {
   const userId = getActiveUserId();
   const data = {
@@ -888,14 +941,8 @@ export function importStudyData(jsonString: string): { success: boolean; message
 
 export function resetStudyDataToDefaults() {
   const userId = getActiveUserId();
-  setStoredSubjects(
-    userId,
-    INITIAL_SUBJECTS.map((s) => ({ ...s, user_id: userId })),
-  );
-  setStoredMaterials(
-    userId,
-    INITIAL_MATERIALS.map((m) => ({ ...m, user_id: userId })),
-  );
+  setStoredSubjects(userId, []);
+  setStoredMaterials(userId, []);
 }
 
 export function subjectProgress(materials: Material[]) {

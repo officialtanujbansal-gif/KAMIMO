@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createFileRoute, Outlet, useNavigate, useLocation } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { SubjectPlaylistPreloader } from "@/components/SubjectPlaylistPreloader";
@@ -10,15 +10,21 @@ function AuthenticatedLayout() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const hasRedirectedRef = useRef(false);
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (user) {
+      hasRedirectedRef.current = false;
+      return;
+    }
+    if (!loading && !user && !hasRedirectedRef.current) {
+      hasRedirectedRef.current = true;
       const cleanRedirectPath =
         location.pathname &&
         location.pathname !== "/auth" &&
         !location.pathname.startsWith("/auth/")
           ? location.pathname
-          : "/dashboard";
+          : "/home";
 
       navigate({
         to: "/auth",
@@ -32,19 +38,25 @@ function AuthenticatedLayout() {
 
   if (loading) {
     return (
-      <LoadingScreen
-        message="Loading Scholar Workspace…"
-        subtext="Authenticating vault session and course materials"
-      />
+      <div className="min-h-screen w-full flex items-center justify-center bg-background px-6 py-10">
+        <LoadingScreen
+          fullscreen={false}
+          message="Loading Scholar Workspace…"
+          subtext="Authenticating vault session and course materials"
+        />
+      </div>
     );
   }
 
   if (!user) {
     return (
-      <LoadingScreen
-        message="Redirecting to Sign In…"
-        subtext="Please sign in to access your personal study vault"
-      />
+      <div className="min-h-screen w-full flex items-center justify-center bg-background px-6 py-10">
+        <LoadingScreen
+          fullscreen={false}
+          message="Redirecting to Sign In…"
+          subtext="Please sign in to access your personal study vault"
+        />
+      </div>
     );
   }
 

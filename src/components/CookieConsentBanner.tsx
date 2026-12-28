@@ -15,6 +15,7 @@ export function CookieConsentBanner() {
       const timer = setTimeout(() => setVisible(true), 1200);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, []);
 
   const handleAccept = () => {
@@ -33,23 +34,34 @@ export function CookieConsentBanner() {
     <div
       role="region"
       aria-label="Cookie and Privacy Consent"
-      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 animate-in fade-in slide-in-from-bottom-5 duration-300"
+      className="fixed bottom-3 left-3 right-3 sm:left-8 sm:right-8 z-50 mx-auto max-w-4xl animate-in fade-in slide-in-from-bottom-4 duration-300"
     >
-      <div className="rounded-2xl border border-primary/25 bg-card/95 backdrop-blur-md p-5 shadow-2xl shadow-primary/10 space-y-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <Cookie className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="font-serif text-sm font-semibold text-foreground leading-tight">
-                Scholar Privacy &amp; Cookies
-              </h3>
-              <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-mono">
-                Respecting Your Research
-              </span>
-            </div>
+      <div className="rounded-xl border border-primary/25 bg-card/96 backdrop-blur-md px-4 py-3 shadow-xl shadow-black/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+          <div className="h-7 w-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Cookie className="h-3.5 w-3.5" />
           </div>
+          <p className="text-xs text-muted-foreground leading-snug">
+            <strong className="text-foreground font-medium">Scholar Privacy:</strong> Essential
+            cookies keep you signed in; optional analytics improve workflows.{" "}
+            <Link to="/cookies" className="text-primary hover:underline font-medium">
+              Cookie Policy
+            </Link>
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleDecline}
+            className="h-8 text-xs px-3 text-muted-foreground hover:text-foreground"
+          >
+            Essential Only
+          </Button>
+          <Button size="sm" onClick={handleAccept} className="h-8 text-xs px-3.5 font-medium">
+            Accept
+          </Button>
           <button
             type="button"
             onClick={handleDecline}
@@ -58,33 +70,6 @@ export function CookieConsentBanner() {
           >
             <X className="h-4 w-4" />
           </button>
-        </div>
-
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          Atheneum uses essential session cookies to keep you signed in. With your consent, we
-          measure anonymous page views to improve study workflows.{" "}
-          <strong className="text-foreground font-medium">
-            We never inspect, log, or sell your personal notes or study documents.
-          </strong>
-        </p>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/50 text-xs">
-          <Link to="/cookies" className="text-primary hover:underline font-medium text-[11px]">
-            Read Cookie Policy
-          </Link>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleDecline}
-              className="h-8 text-xs px-3 text-muted-foreground hover:text-foreground"
-            >
-              Essential Only
-            </Button>
-            <Button size="sm" onClick={handleAccept} className="h-8 text-xs px-3.5 font-medium">
-              Accept Analytics
-            </Button>
-          </div>
         </div>
       </div>
     </div>

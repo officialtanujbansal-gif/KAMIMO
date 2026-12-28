@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { AtheneumLogo } from "@/components/AtheneumLogo";
+import { KamimoWordmark } from "@/components/AtheneumLogo";
+import { LiveHeaderClock } from "@/components/LiveHeaderClock";
 import { BackButton } from "@/components/BackButton";
 import {
   Mail,
@@ -21,13 +22,13 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact & Support — Atheneum Study Management" },
+      { title: "Contact & Support — Kamimo Study Management" },
       {
         name: "description",
         content:
-          "Get in touch with the Atheneum team for technical support, privacy inquiries, and feature suggestions.",
+          "Get in touch with the Kamimo team for technical support, privacy inquiries, and feature suggestions.",
       },
-      { property: "og:title", content: "Contact & Support — Atheneum" },
+      { property: "og:title", content: "Contact & Support — Kamimo" },
       {
         property: "og:description",
         content: "Contact support, submit feedback, or request account data assistance.",
@@ -56,34 +57,31 @@ function ContactPage() {
     setTimeout(() => {
       setIsSubmitting(false);
       setSubmitted(true);
-      toast.success("Your message has been dispatched to Atheneum Support.");
+      toast.success("Your message has been dispatched to Kamimo Support.");
     }, 600);
   };
 
   return (
-    <div className="relative min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
-      <header className="relative z-10 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 group">
-            <span className="flex items-center justify-center shrink-0">
-              <AtheneumLogo size={32} />
-            </span>
-            <div className="flex flex-col">
-              <span className="font-serif font-bold text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
-                Atheneum
-              </span>
-              <span className="font-mono text-[10px] text-muted-foreground tracking-wider uppercase">
-                Personal Study Vault
-              </span>
-            </div>
+    <div className="atheneum-css-scene relative min-h-screen text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
+      <div aria-hidden="true" className="atheneum-css-grid pointer-events-none fixed inset-0 z-0" />
+      <header className="relative z-10 border-b border-border/80 bg-background/80 backdrop-blur-md">
+        <div aria-hidden="true" className="atheneum-prismatic-rule h-[2px] w-full opacity-85" />
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link to="/" className="flex items-center group whitespace-nowrap shrink-0">
+            <KamimoWordmark height={46} />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
+            <LiveHeaderClock className="hidden sm:inline-flex" />
             <Button asChild variant="ghost" size="sm" className="text-xs h-8.5">
               <Link to="/">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Home
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Home
               </Link>
             </Button>
-            <Button asChild size="sm" className="text-xs h-8.5">
+            <Button
+              asChild
+              size="sm"
+              className="atheneum-vault-btn text-xs h-8.5 px-4 rounded-full font-semibold"
+            >
               <Link to="/auth">Sign in</Link>
             </Button>
           </div>
@@ -91,7 +89,7 @@ function ContactPage() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-        <BackButton label="Back to previous" fallback="/" />
+        <BackButton label="Back to Previous Page" fallback="/" />
         <div className="space-y-4 border-b border-border pb-8 text-center sm:text-left">
           <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-primary">
             <LifeBuoy className="h-3.5 w-3.5" />
@@ -101,7 +99,7 @@ function ContactPage() {
             Contact &amp; Support
           </h1>
           <p className="max-w-2xl text-sm sm:text-base text-muted-foreground">
-            Have a question regarding Atheneum, need assistance with your personal study vault, or
+            Have a question regarding Kamimo, need assistance with your personal study vault, or
             have feedback on our study tools? We are here to help.
           </p>
         </div>
@@ -109,7 +107,7 @@ function ContactPage() {
         <div className="mt-10 grid gap-8 md:grid-cols-5">
           {/* Contact Details Column */}
           <div className="space-y-6 md:col-span-2">
-            <div className="lossless-card rounded-xl border border-border/80 bg-card p-6 shadow-xs space-y-4">
+            <div className="atheneum-bento-card p-6 space-y-4">
               <h2 className="font-sans text-lg font-bold text-foreground tracking-tight flex items-center gap-2">
                 <Mail className="h-4 w-4 text-primary" /> Correspondence Desk
               </h2>
@@ -255,7 +253,7 @@ function ContactPage() {
 
       <footer className="relative z-10 border-t border-border/80 py-10 bg-background/60 backdrop-blur-xs">
         <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted-foreground">
-          <p>Atheneum — Atelier Study Vault.</p>
+          <p>Kamimo — Kamimo Study Vault.</p>
           <div className="flex items-center gap-4 text-xs">
             <Link to="/privacy" className="hover:text-foreground transition-colors">
               Privacy Policy

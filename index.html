@@ -1,169 +1,270 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark" data-device-theme="atelier-charcoal">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Atheneum — Focused Study Sanctuary &amp; Academic Assistant</title>
+    <title>Kamimo — Your Personal Study Vault</title>
     <meta
       name="description"
-      content="Organize university courses, educational YouTube playlists, personal lecture notes, and document vaults in a quiet, ad-free academic workspace."
+      content="Kamimo is your personal study vault for courses, PDFs, YouTube playlists, lecture notes, focus music, and AI study assistance."
     />
-    <link rel="icon" href="/atheneum-logo.svg" type="image/svg+xml" />
-    <link rel="alternate icon" href="/favicon.ico" type="image/x-icon" />
+    <meta property="og:title" content="Kamimo — Your Personal Study Vault" />
+    <meta
+      property="og:description"
+      content="Kamimo is your personal study vault for courses, PDFs, YouTube playlists, lecture notes, focus music, and AI study assistance."
+    />
+    <meta property="og:image" content="/assets/aistudio/kamimo-full-dark-bg_1c882bbc.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Kamimo — Your Personal Study Vault" />
+    <meta
+      name="twitter:description"
+      content="Kamimo is your personal study vault for courses, PDFs, YouTube playlists, lecture notes, focus music, and AI study assistance."
+    />
+    <meta name="twitter:image" content="/assets/aistudio/kamimo-full-dark-bg_1c882bbc.png" />
+    <link rel="icon" href="/assets/aistudio/kamimo-full-dark-bg_1c882bbc.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/assets/aistudio/kamimo-full-dark-bg_1c882bbc.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Spectral:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,700;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Spectral:ital,wght@0,400;0,600;0,700;1,400&display=swap"
     />
     <script>
       (function () {
-        var startKey =
-          typeof Symbol !== "undefined"
-            ? Symbol.for("tanstack-start:start-storage-context")
-            : "__tanstack_start_storage_context__";
-        var eventKey =
-          typeof Symbol !== "undefined"
-            ? Symbol.for("tanstack-start:event-storage")
-            : "__tanstack_start_event_storage__";
+        function showStartupError(title, detail) {
+          try {
+            var root = document.getElementById("root");
+            if (!root || root.childNodes.length > 0) return;
+            var box = document.createElement("div");
+            box.setAttribute("role", "alert");
+            box.style.cssText =
+              "min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#121622;color:#eef2fa;font-family:system-ui,-apple-system,sans-serif;";
+            var card = document.createElement("div");
+            card.style.cssText =
+              "max-width:460px;width:100%;background:#1a2030;border:1px solid #2c3650;border-radius:16px;padding:24px;box-shadow:0 16px 40px rgba(0,0,0,0.45);text-align:center;";
+            var h = document.createElement("h1");
+            h.textContent = title || "Kamimo failed to start";
+            h.style.cssText = "margin:0 0 8px;font-size:20px;font-weight:700;color:#eef2fa;";
+            var p = document.createElement("p");
+            p.textContent =
+              detail || "An unexpected startup error prevented the app from loading.";
+            p.style.cssText =
+              "margin:0 0 18px;font-size:13px;line-height:1.5;color:#9aa6c0;word-break:break-word;";
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = "Reload Page";
+            btn.style.cssText =
+              "background:linear-gradient(96deg,#06b6d4 0%,#6366f1 50%,#ec4899 100%);color:#ffffff;border:none;border-radius:999px;padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer;";
+            btn.onclick = function () {
+              window.location.reload();
+            };
+            card.appendChild(h);
+            card.appendChild(p);
+            card.appendChild(btn);
+            box.appendChild(card);
+            root.appendChild(box);
+          } catch (e) {
+            // ignore DOM fallback errors
+          }
+        }
 
-        var fallbackReq =
-          typeof Request !== "undefined"
-            ? new Request(
-                typeof window !== "undefined" && window.location
+        function trySafeReloadOnce() {
+          try {
+            var now = Date.now();
+            var lastReload = window.sessionStorage
+              ? parseInt(window.sessionStorage.getItem("last_chunk_reload") || "0", 10)
+              : 0;
+            if (window.sessionStorage && (!lastReload || now - lastReload > 10000)) {
+              window.sessionStorage.setItem("last_chunk_reload", String(now));
+              window.location.reload();
+              return true;
+            }
+          } catch (e) {
+            // Never loop if sessionStorage is blocked in a sandboxed iframe
+          }
+          return false;
+        }
+
+        try {
+          var startKey =
+            typeof Symbol !== "undefined"
+              ? Symbol.for("tanstack-start:start-storage-context")
+              : "__tanstack_start_storage_context__";
+          var eventKey =
+            typeof Symbol !== "undefined"
+              ? Symbol.for("tanstack-start:event-storage")
+              : "__tanstack_start_event_storage__";
+
+          var fallbackResHeaders = typeof Headers !== "undefined" ? new Headers() : {};
+          var fallbackReq = { headers: fallbackResHeaders, method: "GET", url: "http://localhost:3000/" };
+          try {
+            if (typeof Request !== "undefined") {
+              fallbackReq = new Request(
+                typeof window !== "undefined" && window.location && window.location.href
                   ? window.location.href
                   : "http://localhost:3000/",
-              )
-            : { headers: typeof Headers !== "undefined" ? new Headers() : {} };
-        var fallbackResHeaders = typeof Headers !== "undefined" ? new Headers() : {};
+              );
+            }
+          } catch (e) {
+            // keep plain object fallback
+          }
 
-        var fallbackStart = {
-          getRouter: function () {
-            return typeof window !== "undefined" ? window.__TSR_ROUTER__ : undefined;
-          },
-          request: fallbackReq,
-          startOptions: {},
-          contextAfterGlobalMiddlewares: {},
-          executedRequestMiddlewares: new Set(),
-          handlerType: "router",
-          requestAssets: {},
-        };
-
-        var fallbackEvent = {
-          h3Event: {
-            req: fallbackReq,
-            res: {
-              status: 200,
-              statusText: "OK",
-              headers: fallbackResHeaders,
+          var fallbackStart = {
+            getRouter: function () {
+              return typeof window !== "undefined" ? window.__TSR_ROUTER__ : undefined;
             },
-            node: {
+            request: fallbackReq,
+            startOptions: {},
+            contextAfterGlobalMiddlewares: {},
+            executedRequestMiddlewares: typeof Set !== "undefined" ? new Set() : {},
+            handlerType: "router",
+            requestAssets: {},
+          };
+
+          var fallbackEvent = {
+            h3Event: {
               req: fallbackReq,
               res: {
-                statusCode: 200,
-                statusMessage: "OK",
-                setHeader: function (n, v) {
-                  if (fallbackResHeaders.set) fallbackResHeaders.set(n, v);
-                },
-                getHeader: function (n) {
-                  return fallbackResHeaders.get ? fallbackResHeaders.get(n) : undefined;
-                },
-                removeHeader: function (n) {
-                  if (fallbackResHeaders.delete) fallbackResHeaders.delete(n);
-                },
-                getHeaders: function () {
-                  return {};
+                status: 200,
+                statusText: "OK",
+                headers: fallbackResHeaders,
+              },
+              node: {
+                req: fallbackReq,
+                res: {
+                  statusCode: 200,
+                  statusMessage: "OK",
+                  setHeader: function (n, v) {
+                    if (fallbackResHeaders.set) fallbackResHeaders.set(n, v);
+                  },
+                  getHeader: function (n) {
+                    return fallbackResHeaders.get ? fallbackResHeaders.get(n) : undefined;
+                  },
+                  removeHeader: function (n) {
+                    if (fallbackResHeaders.delete) fallbackResHeaders.delete(n);
+                  },
+                  getHeaders: function () {
+                    return {};
+                  },
                 },
               },
+              context: {},
             },
-            context: {},
-          },
-        };
+          };
 
-        function AsyncLocalStoragePolyfill(defaultStore) {
-          this._store = undefined;
-          this._defaultStore = defaultStore;
-        }
-        AsyncLocalStoragePolyfill.prototype.getStore = function () {
-          return this._store !== undefined ? this._store : this._defaultStore;
-        };
-        AsyncLocalStoragePolyfill.prototype.run = function (s, cb) {
-          var p = this._store;
-          this._store = s;
-          try {
-            return cb();
-          } finally {
-            this._store = p;
+          function AsyncLocalStoragePolyfill(defaultStore) {
+            this._store = undefined;
+            this._defaultStore = defaultStore;
           }
-        };
-        AsyncLocalStoragePolyfill.prototype.exit = function (cb) {
-          var p = this._store;
-          this._store = undefined;
-          try {
-            return cb();
-          } finally {
-            this._store = p;
-          }
-        };
-        AsyncLocalStoragePolyfill.prototype.enterWith = function (s) {
-          this._store = s;
-        };
-        AsyncLocalStoragePolyfill.prototype.disable = function () {
-          this._store = undefined;
-        };
+          AsyncLocalStoragePolyfill.prototype.getStore = function () {
+            return this._store !== undefined ? this._store : this._defaultStore;
+          };
+          AsyncLocalStoragePolyfill.prototype.run = function (s, cb) {
+            var p = this._store;
+            this._store = s;
+            try {
+              return cb();
+            } finally {
+              this._store = p;
+            }
+          };
+          AsyncLocalStoragePolyfill.prototype.exit = function (cb) {
+            var p = this._store;
+            this._store = undefined;
+            try {
+              return cb();
+            } finally {
+              this._store = p;
+            }
+          };
+          AsyncLocalStoragePolyfill.prototype.enterWith = function (s) {
+            this._store = s;
+          };
+          AsyncLocalStoragePolyfill.prototype.disable = function () {
+            this._store = undefined;
+          };
 
-        var g =
-          typeof globalThis !== "undefined"
-            ? globalThis
-            : typeof window !== "undefined"
-              ? window
-              : this;
-        if (g) {
-          if (!g.AsyncLocalStorage) g.AsyncLocalStorage = AsyncLocalStoragePolyfill;
-          if (!g.process) g.process = { env: {} };
-          if (!g[startKey]) g[startKey] = new AsyncLocalStoragePolyfill(fallbackStart);
-          if (!g[eventKey]) g[eventKey] = new AsyncLocalStoragePolyfill(fallbackEvent);
+          var g =
+            typeof globalThis !== "undefined"
+              ? globalThis
+              : typeof window !== "undefined"
+                ? window
+                : this;
+          if (g) {
+            if (!g.AsyncLocalStorage) g.AsyncLocalStorage = AsyncLocalStoragePolyfill;
+            if (!g.process) g.process = { env: {} };
+            if (!g[startKey]) g[startKey] = new AsyncLocalStoragePolyfill(fallbackStart);
+            if (!g[eventKey]) g[eventKey] = new AsyncLocalStoragePolyfill(fallbackEvent);
+          }
+          if (typeof window !== "undefined") {
+            if (!window.AsyncLocalStorage) window.AsyncLocalStorage = AsyncLocalStoragePolyfill;
+            if (!window.process) window.process = { env: {} };
+            if (!window[startKey]) window[startKey] = new AsyncLocalStoragePolyfill(fallbackStart);
+            if (!window[eventKey]) window[eventKey] = new AsyncLocalStoragePolyfill(fallbackEvent);
+          }
+        } catch (e) {
+          // Do not block startup if polyfill realm assignment is restricted
         }
-        if (typeof window !== "undefined") {
-          if (!window.AsyncLocalStorage) window.AsyncLocalStorage = AsyncLocalStoragePolyfill;
-          if (!window.process) window.process = { env: {} };
-          if (!window[startKey]) window[startKey] = new AsyncLocalStoragePolyfill(fallbackStart);
-          if (!window[eventKey]) window[eventKey] = new AsyncLocalStoragePolyfill(fallbackEvent);
-        }
+
         function isResizeObserver(msg) {
           if (!msg) return false;
           var str =
             typeof msg === "string" ? msg : msg && msg.message ? String(msg.message) : String(msg);
           return str.indexOf("ResizeObserver") !== -1;
         }
+        function isChunkError(msg) {
+          return (
+            msg.indexOf("dynamically imported module") !== -1 ||
+            msg.indexOf("Failed to fetch dynamically") !== -1 ||
+            msg.indexOf("Importing a module script failed") !== -1
+          );
+        }
+
+        function isIgnorableStartupError(msg) {
+          if (!msg) return true;
+          var lower = String(msg).toLowerCase();
+          return (
+            lower === "script error." ||
+            lower === "script error" ||
+            lower.indexOf("resizeobserver") !== -1 ||
+            lower.indexOf("websocket") !== -1 ||
+            lower.indexOf("aborterror") !== -1 ||
+            lower.indexOf("the operation was aborted") !== -1 ||
+            lower.indexOf("no start context found") !== -1
+          );
+        }
+
         window.addEventListener("vite:preloadError", function (event) {
           event.preventDefault();
-          window.location.reload();
+          if (!trySafeReloadOnce()) {
+            showStartupError(
+              "Could not load updated app files",
+              "Please reload this page to fetch the latest version of Kamimo.",
+            );
+          }
         });
         window.addEventListener(
           "error",
           function (event) {
-            var msg = event.message || (event.error && event.error.message) || "";
-            if (isResizeObserver(msg) || isResizeObserver(event.error)) {
+            var msg = (event && (event.message || (event.error && event.error.message))) || "";
+            if (isResizeObserver(msg) || isResizeObserver(event && event.error)) {
               event.preventDefault();
               event.stopImmediatePropagation();
               return;
             }
-            if (
-              msg.indexOf("dynamically imported module") !== -1 ||
-              msg.indexOf("Failed to fetch dynamically") !== -1
-            ) {
+            if (isChunkError(msg)) {
               event.preventDefault();
-              try {
-                var lastReload = sessionStorage.getItem("last_chunk_reload");
-                var now = Date.now();
-                if (!lastReload || now - parseInt(lastReload, 10) > 4000) {
-                  sessionStorage.setItem("last_chunk_reload", String(now));
-                  window.location.reload();
-                }
-              } catch (e) {
-                window.location.reload();
+              if (!trySafeReloadOnce()) {
+                showStartupError("Module loading error", msg);
               }
+              return;
+            }
+            // Ignore non-fatal element resource errors (fonts, images, stylesheets) and benign runtime noise
+            if (event && event.target && event.target !== window) {
+              return;
+            }
+            if (!isIgnorableStartupError(msg)) {
+              showStartupError("Kamimo encountered a startup error", msg);
             }
           },
           true,
@@ -171,7 +272,7 @@
         window.addEventListener(
           "unhandledrejection",
           function (event) {
-            var reason = event.reason;
+            var reason = event && event.reason;
             var msg =
               typeof reason === "string"
                 ? reason
@@ -183,25 +284,19 @@
               event.stopImmediatePropagation();
               return;
             }
-            if (
-              msg.indexOf("dynamically imported module") !== -1 ||
-              msg.indexOf("Failed to fetch dynamically") !== -1
-            ) {
+            if (isChunkError(msg)) {
               event.preventDefault();
               event.stopImmediatePropagation();
-              try {
-                var lastReload = sessionStorage.getItem("last_chunk_reload");
-                var now = Date.now();
-                if (!lastReload || now - parseInt(lastReload, 10) > 4000) {
-                  sessionStorage.setItem("last_chunk_reload", String(now));
-                  window.location.reload();
-                }
-              } catch (e) {
-                window.location.reload();
+              if (!trySafeReloadOnce()) {
+                showStartupError("Module loading error", msg);
               }
-            } else if (msg.indexOf("No Start context found") !== -1) {
-              event.preventDefault();
-              event.stopImmediatePropagation();
+            } else if (isIgnorableStartupError(msg)) {
+              if (msg.indexOf("No Start context found") !== -1) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+              }
+            } else {
+              showStartupError("Kamimo encountered a startup error", msg);
             }
           },
           true,

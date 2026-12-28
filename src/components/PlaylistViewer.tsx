@@ -18,6 +18,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { YouTubePlayer } from "@/components/YouTubePlayer";
+import { getSavedVideoPosition } from "@/lib/videoResume";
+import type { Material } from "@/lib/atheneum";
 
 export type PlaylistVideo = PlaylistItem;
 
@@ -57,12 +60,28 @@ const DEFAULT_SAMPLE_PLAYLIST: PlaylistVideo[] = [
 export function PlaylistViewer({
   videos,
   title = "Playlist",
-  playlistId,
+  playlistId: rawPlaylistId,
 }: {
   videos?: PlaylistVideo[];
   title?: string;
   playlistId?: string | undefined;
 }) {
+  const playlistId = useMemo(() => {
+    const trimmed = (rawPlaylistId || "").trim();
+    if (!trimmed) return undefined;
+    if (trimmed.includes("list=") || trimmed.startsWith("http")) {
+      try {
+        const parsed = new URL(trimmed.startsWith("http") ? trimmed : `https://${trimmed}`);
+        const list = parsed.searchParams.get("list")?.trim();
+        if (list) return list.split("&")[0] || list;
+      } catch {
+        const match = /[?&]list=([^&#]+)/.exec(trimmed);
+        if (match?.[1]) return match[1].trim();
+      }
+    }
+    return trimmed.split("&")[0] || trimmed;
+  }, [rawPlaylistId]);
+
   const query = useQuery({
     queryKey: ["playlist-items", playlistId],
     queryFn: () => getPlaylistItems(playlistId, true),
@@ -76,10 +95,16 @@ export function PlaylistViewer({
   }, [videos, query.data?.items, playlistId]);
 
   const [activeId, setActiveId] = useState<string>("");
+  const [userPickedVideo, setUserPickedVideo] = useState(false);
   const [filterText, setFilterText] = useState<string>("");
 
   useEffect(() => {
-    if (!activeId && rawList[0]) {
+    setActiveId("");
+    setUserPickedVideo(false);
+  }, [playlistId]);
+
+  useEffect(() => {
+    if (rawList.length > 0 && (!activeId || !rawList.some((v) => v.id === activeId))) {
       setActiveId(rawList[0].id);
     }
   }, [activeId, rawList]);
@@ -128,28 +153,49 @@ export function PlaylistViewer({
 
   const handleNext = () => {
     if (currentIndex >= 0 && currentIndex < rawList.length - 1) {
+      setUserPickedVideo(true);
       setActiveId(rawList[currentIndex + 1].id);
     }
   };
 
   const handlePrevious = () => {
     if (currentIndex > 0) {
+      setUserPickedVideo(true);
       setActiveId(rawList[currentIndex - 1].id);
     }
   };
 
-  // Build high-compatibility embed URL
-  const iframeSrc = useMemo(() => {
-    if (active?.id) {
-      return `https://www.youtube.com/embed/${active.id}?autoplay=1&rel=0&modestbranding=1&fs=1&enablejsapi=1${
-        playlistId ? `&list=${playlistId}` : ""
-      }`;
-    }
-    if (playlistId) {
-      return `https://www.youtube.com/embed/videoseries?list=${playlistId}&rel=0&modestbranding=1&fs=1&enablejsapi=1`;
-    }
-    return "";
-  }, [active?.id, playlistId]);
+  const activeResumeKey = active?.id
+    ? `${playlistId || "pl"}::${active.id}`
+    : `pl::${playlistId || "solo"}`;
+
+  const hasPlayableSource = Boolean(active?.id || playlistId);
+
+  const playerMaterial = useMemo<Material>(
+    () => ({
+      id: activeResumeKey,
+      user_id: "",
+      subject_id: "",
+      title: active?.title ?? title,
+      kind: active?.id ? "video" : "playlist",
+      url: active?.id
+        ? `https://www.youtube.com/watch?v=${active.id}`
+        : `https://www.youtube.com/playlist?list=${playlistId || ""}`,
+      youtube_id: active?.id ?? null,
+      playlist_id: playlistId || null,
+      playlist_index: currentIndex >= 0 ? currentIndex : 0,
+      playlist_video_id: active?.id ?? null,
+      file_path: null,
+      progress_seconds: getSavedVideoPosition(activeResumeKey, active?.id),
+      duration_seconds: 0,
+      watched: false,
+      notes: "",
+      sort_order: 0,
+      created_at: "",
+      updated_at: "",
+    }),
+    [active?.id, active?.title, activeResumeKey, currentIndex, playlistId, title],
+  );
 
   return (
     <div className="space-y-6">
@@ -158,14 +204,14 @@ export function PlaylistViewer({
           ref={playerWrapperRef}
           className="group relative aspect-video w-full overflow-hidden rounded-xl border bg-black shadow-scholar"
         >
-          {iframeSrc ? (
-            <iframe
-              key={active?.id ?? playlistId ?? "player"}
-              className="h-full w-full border-0"
-              src={iframeSrc}
-              title={active?.title ?? title}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-              allowFullScreen
+          {hasPlayableSource ? (
+            <YouTubePlayer
+              key={activeResumeKey}
+              material={playerMaterial}
+              resumeKey={activeResumeKey}
+              autoplay={userPickedVideo}
+              fillContainer
+              compactBar
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground">
@@ -302,7 +348,10 @@ export function PlaylistViewer({
                 <li key={video.id + index}>
                   <button
                     type="button"
-                    onClick={() => setActiveId(video.id)}
+                    onClick={() => {
+                      setUserPickedVideo(true);
+                      setActiveId(video.id);
+                    }}
                     aria-current={isActive ? "true" : undefined}
                     className={cn(
                       "flex w-full items-start gap-3 rounded-lg border border-transparent p-2 text-left transition-all hover:bg-muted/80",

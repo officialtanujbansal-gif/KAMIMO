@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { AtheneumLogo } from "@/components/AtheneumLogo";
+import { KamimoWordmark } from "@/components/AtheneumLogo";
+import { LiveHeaderClock } from "@/components/LiveHeaderClock";
 import { BackButton } from "@/components/BackButton";
 import {
   ShieldCheck,
@@ -15,17 +16,17 @@ import {
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy — Atheneum Study Management" },
+      { title: "Privacy Policy — Kamimo Study Management" },
       {
         name: "description",
         content:
-          "Privacy Policy for Atheneum. Learn how Atheneum handles account information, optional personal Google Drive integration, and study data.",
+          "Privacy Policy for Kamimo. Learn how Kamimo handles account information, optional personal Google Drive integration, and study data.",
       },
-      { property: "og:title", content: "Privacy Policy — Atheneum" },
+      { property: "og:title", content: "Privacy Policy — Kamimo" },
       {
         property: "og:description",
         content:
-          "Transparent privacy details regarding personal Google Drive storage, authentication, and user data rights in Atheneum.",
+          "Transparent privacy details regarding personal Google Drive storage, authentication, and user data rights in Kamimo.",
       },
     ],
   }),
@@ -34,29 +35,26 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPolicyPage() {
   return (
-    <div className="relative min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
-      <header className="relative z-10 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 group">
-            <span className="flex items-center justify-center shrink-0">
-              <AtheneumLogo size={32} />
-            </span>
-            <div className="flex flex-col">
-              <span className="font-serif font-bold text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
-                Atheneum
-              </span>
-              <span className="font-mono text-[10px] text-muted-foreground tracking-wider uppercase">
-                Personal Study Vault
-              </span>
-            </div>
+    <div className="atheneum-css-scene relative min-h-screen text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
+      <div aria-hidden="true" className="atheneum-css-grid pointer-events-none fixed inset-0 z-0" />
+      <header className="relative z-10 border-b border-border/80 bg-background/80 backdrop-blur-md">
+        <div aria-hidden="true" className="atheneum-prismatic-rule h-[2px] w-full opacity-85" />
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link to="/" className="flex items-center group whitespace-nowrap shrink-0">
+            <KamimoWordmark height={46} />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
+            <LiveHeaderClock className="hidden sm:inline-flex" />
             <Button asChild variant="ghost" size="sm" className="text-xs h-8.5">
               <Link to="/">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Home
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Home
               </Link>
             </Button>
-            <Button asChild size="sm" className="text-xs h-8.5">
+            <Button
+              asChild
+              size="sm"
+              className="atheneum-vault-btn text-xs h-8.5 px-4 rounded-full font-semibold"
+            >
               <Link to="/auth">Sign in</Link>
             </Button>
           </div>
@@ -64,7 +62,7 @@ function PrivacyPolicyPage() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-        <BackButton label="Back to previous" fallback="/" />
+        <BackButton label="Back to Previous Page" fallback="/" />
         <div className="space-y-4 border-b border-border pb-8">
           <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-primary">
             <ShieldCheck className="h-3.5 w-3.5" />
@@ -85,14 +83,14 @@ function PrivacyPolicyPage() {
               <Lock className="h-5 w-5 text-primary" /> 1. Overview & Account Authentication
             </h2>
             <p>
-              Atheneum is an architectural study workspace designed to help students, researchers,
-              and scholars organize university courses, YouTube lectures, study notes, and personal
+              Kamimo is an architectural study workspace designed to help students, researchers, and
+              scholars organize university courses, YouTube lectures, study notes, and personal
               academic documents in a focused environment.
             </p>
             <p>
-              When you create an account on Atheneum, we collect your email address and an optional
+              When you create an account on Kamimo, we collect your email address and an optional
               display name. Authentication is handled securely through standard email and password
-              credentials. A Google account is not required to register or use Atheneum.
+              credentials. A Google account is not required to register or use Kamimo.
             </p>
           </section>
 
@@ -103,8 +101,8 @@ function PrivacyPolicyPage() {
               Scopes
             </h2>
             <p>
-              Google Drive integration in Atheneum is <strong>entirely optional</strong>. Google
-              OAuth is only initiated when you explicitly click{" "}
+              Google Drive integration in Kamimo is <strong>entirely optional</strong>. Google OAuth
+              is only initiated when you explicitly click{" "}
               <em>&ldquo;Connect Google Drive&rdquo;</em> or upload a document to your personal
               study vault.
             </p>
@@ -120,14 +118,14 @@ function PrivacyPolicyPage() {
                     <code className="px-1.5 py-0.5 rounded bg-muted font-mono text-[11px]">
                       https://www.googleapis.com/auth/drive.file
                     </code>
-                    . This permission allows Atheneum to access <em>only</em> the files and folders
-                    created by Atheneum upon your instruction.
+                    . This permission allows Kamimo to access <em>only</em> the files and folders
+                    created by Kamimo upon your instruction.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   <span>
-                    <strong>No Broad Access:</strong> Atheneum does <em>not</em> request or have
+                    <strong>No Broad Access:</strong> Kamimo does <em>not</em> request or have
                     access to your broader Google Drive, Gmail, Google Calendar, Contacts, or Google
                     account settings.
                   </span>
@@ -135,10 +133,10 @@ function PrivacyPolicyPage() {
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   <span>
-                    <strong>Isolated Personal Storage:</strong> Files uploaded via Atheneum are sent
+                    <strong>Isolated Personal Storage:</strong> Files uploaded via Kamimo are sent
                     directly from your browser into a dedicated folder in your own Google Drive
-                    titled <strong className="text-foreground">Atheneum Vault</strong>. We never
-                    route files through shared storage buckets or service accounts.
+                    titled <strong className="text-foreground">Kamimo Vault</strong>. We never route
+                    files through shared storage buckets or service accounts.
                   </span>
                 </li>
               </ul>
@@ -151,7 +149,7 @@ function PrivacyPolicyPage() {
               <FileText className="h-5 w-5 text-primary" /> 3. Data Storage & Token Handling
             </h2>
             <p>
-              To maintain strict multi-tenant privacy, Atheneum follows strict token and metadata
+              To maintain strict multi-tenant privacy, Kamimo follows strict token and metadata
               rules:
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm">
@@ -162,9 +160,9 @@ function PrivacyPolicyPage() {
                 localStorage, in URLs, or in application logs.
               </li>
               <li>
-                <strong>Drive Metadata in Atheneum:</strong> Atheneum only stores the document
-                metadata necessary to organize your curriculum: document title, file size, MIME
-                type, Google Drive file ID, webView link, and associated subject ID.
+                <strong>Drive Metadata in Kamimo:</strong> Kamimo only stores the document metadata
+                necessary to organize your curriculum: document title, file size, MIME type, Google
+                Drive file ID, webView link, and associated subject ID.
               </li>
               <li>
                 <strong>Study Data:</strong> Your subjects, lecture watch percentages, timestamps,
@@ -186,11 +184,11 @@ function PrivacyPolicyPage() {
                 <strong>Disconnecting Google Drive:</strong> You can disconnect Google Drive at any
                 time from your Notification/Storage settings or Profile menu. Disconnecting clears
                 all runtime tokens and disassociates your Drive.{" "}
-                <em>Disconnecting does not delete</em> your files or the Atheneum Vault from your
+                <em>Disconnecting does not delete</em> your files or the Kamimo Vault from your
                 Google Drive.
               </li>
               <li>
-                <strong>Revoking Google Access:</strong> You can also revoke Atheneum&apos;s
+                <strong>Revoking Google Access:</strong> You can also revoke Kamimo&apos;s
                 authorization directly via Google Account Security settings (
                 <a
                   href="https://myaccount.google.com/permissions"
@@ -203,10 +201,10 @@ function PrivacyPolicyPage() {
                 ).
               </li>
               <li>
-                <strong>Account Deletion:</strong> You can request complete deletion of your
-                Atheneum account and all associated metadata at any time by contacting our support
-                team. Upon request, all database rows, subjects, and study logs linked to your
-                account will be permanently purged.
+                <strong>Account Deletion:</strong> You can request complete deletion of your Kamimo
+                account and all associated metadata at any time by contacting our support team. Upon
+                request, all database rows, subjects, and study logs linked to your account will be
+                permanently purged.
               </li>
             </ul>
           </section>
@@ -254,7 +252,7 @@ function PrivacyPolicyPage() {
 
       <footer className="relative z-10 border-t border-border/80 py-10 bg-background/60 backdrop-blur-xs">
         <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted-foreground">
-          <p>Atheneum — Atelier Study Vault.</p>
+          <p>Kamimo — Kamimo Study Vault.</p>
           <div className="flex items-center gap-4 text-xs">
             <Link to="/privacy" className="hover:text-foreground transition-colors">
               Privacy Policy

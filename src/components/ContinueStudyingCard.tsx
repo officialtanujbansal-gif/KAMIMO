@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { Subject, Material } from "@/lib/atheneum";
 import { getRecentAccess } from "@/lib/sharedLibrary";
-import { storagePathFromUrl } from "@/lib/viewer";
 
 interface ContinueStudyingCardProps {
   subjects: Subject[];
@@ -56,7 +55,7 @@ export function ContinueStudyingCard({ subjects, materials }: ContinueStudyingCa
     const unfinished = materials.filter((m) => !m.watched);
     if (unfinished.length > 0) {
       const sorted = [...unfinished].sort(
-        (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
+        (a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime(),
       );
       const first = sorted[0];
       if (first) {
@@ -94,49 +93,28 @@ export function ContinueStudyingCard({ subjects, materials }: ContinueStudyingCa
         : 0;
 
   const handleResume = () => {
-    if (material.kind === "document") {
-      const storedPath = storagePathFromUrl(material.url);
-      const isDirectWeb =
-        material.url &&
-        (material.url.startsWith("http://") ||
-          material.url.startsWith("https://") ||
-          material.url.startsWith("blob:"));
-      void navigate({
-        to: "/viewer",
-        search: {
-          path: storedPath || (!isDirectWeb ? material.url : undefined),
-          url: isDirectWeb ? material.url : undefined,
-          name: material.title,
-          subjectId: subject.id,
-          token: undefined,
-        },
-      });
-    } else {
-      void navigate({
-        to: "/subjects/$subjectId",
-        params: { subjectId: subject.id },
-      });
-    }
+    void navigate({
+      to: "/subjects/$subjectId",
+      params: { subjectId: subject.id },
+      search: { book: material.id },
+    });
   };
 
   return (
-    <div className="relative mb-8 overflow-hidden rounded-xl border border-border bg-card p-5 sm:p-6">
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
+    <div className="passport-card relative mb-8 p-2">
+      <div className="passport-stitch-inner p-4 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
         <div className="space-y-2 min-w-0 max-w-2xl flex-1">
           <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-            <span className="font-mono font-semibold text-primary uppercase tracking-wider text-[10px]">
-              Continue Where You Left Off
-            </span>
-            <span aria-hidden="true">·</span>
+            <span className="passport-ink-stamp text-[#2563EB] dark:text-[#60A5FA]">Bookmark</span>
             <span
-              className="inline-flex items-center gap-1.5 font-medium text-foreground"
+              className="inline-flex items-center gap-1.5 font-medium"
               style={{ color: subject.color }}
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0" />
-              <span>{subject.name}</span>
+              <span>{subject.name} Shelf</span>
             </span>
             <span aria-hidden="true">·</span>
-            <span>{isVideo ? "Lecture Recording" : "Atelier Document"}</span>
+            <span>{isVideo ? "Playlist / Lecture Book" : "PDF / Reading Book"}</span>
           </div>
 
           <h3 className="font-serif font-semibold text-lg sm:text-xl text-foreground tracking-tight line-clamp-1">
@@ -152,7 +130,7 @@ export function ContinueStudyingCard({ subjects, materials }: ContinueStudyingCa
                 ? `${formatTime(progressSec)} / ${formatTime(duration)} (${percent}%)`
                 : progressSec > 0
                   ? `${formatTime(progressSec)} elapsed`
-                  : "Ready to begin"}
+                  : "Ready to open"}
             </span>
           </div>
         </div>
@@ -163,7 +141,7 @@ export function ContinueStudyingCard({ subjects, materials }: ContinueStudyingCa
             className="w-full sm:w-auto gap-2 font-medium px-5 h-10 cursor-pointer"
           >
             {isVideo ? <Play className="h-4 w-4 fill-current" /> : <FileText className="h-4 w-4" />}
-            <span>{isVideo ? "Resume Lecture" : "Open in Atelier PDF"}</span>
+            <span>{isVideo ? "Open Book" : "Continue Reading"}</span>
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>

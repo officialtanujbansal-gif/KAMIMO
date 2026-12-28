@@ -65,7 +65,7 @@ export function ProfileMenu() {
     e.stopPropagation();
     try {
       await drive.connect(email || undefined);
-      toast.success("Google Drive connected: Atheneum Vault ready");
+      toast.success("Google Drive connected: Kamimo Vault ready");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not connect Google Drive");
     }
@@ -209,7 +209,7 @@ export function ProfileMenu() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-0.5 text-[10px] text-emerald-700 dark:text-emerald-400 hover:underline shrink-0 font-medium"
-                        title="Open your personal Atheneum Vault in Google Drive"
+                        title="Open your personal Kamimo Vault in Google Drive"
                       >
                         <span>Open Vault</span>
                         <ExternalLink className="h-2.5 w-2.5" />

@@ -129,6 +129,8 @@ export function SubjectPlaylistHero({
     seekTo?: (seconds: number, allowSeekAhead: boolean) => void;
     playVideo?: () => void;
     pauseVideo?: () => void;
+    getCurrentTime?: () => number;
+    getDuration?: () => number;
   } | null>(null);
   const pendingSeekRef = useRef<number | null>(null);
 
@@ -275,25 +277,48 @@ export function SubjectPlaylistHero({
   }, [currentVideo?.id]);
 
   // Direct Embed URL for standard iframe fallback
+  const originParam =
+    typeof window !== "undefined" &&
+    (window.location.origin.startsWith("http://") || window.location.origin.startsWith("https://"))
+      ? window.location.origin
+      : "";
+  const originQs = originParam ? `&origin=${encodeURIComponent(originParam)}` : "";
+
   const directEmbedUrl = useMemo(() => {
     const vid = currentVideo?.id || singleYoutubeId;
     if (vid) {
-      return `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&modestbranding=1&fs=1&enablejsapi=1${
+      return `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0&modestbranding=1&fs=1&enablejsapi=1${originQs}${
         playlistId ? `&list=${playlistId}` : ""
       }`;
     }
     if (playlistId) {
-      return `https://www.youtube.com/embed/videoseries?list=${playlistId}&autoplay=1&rel=0&modestbranding=1&fs=1&enablejsapi=1`;
+      return `https://www.youtube.com/embed/videoseries?list=${playlistId}&autoplay=1&rel=0&modestbranding=1&fs=1&enablejsapi=1${originQs}`;
     }
     return "";
-  }, [currentVideo?.id, singleYoutubeId, playlistId]);
+  }, [currentVideo?.id, singleYoutubeId, playlistId, originQs]);
+
+  // Keep telemetry metadata in a ref so label changes never tear down the active player
+  const telemetryMetaRef = useRef({
+    effectiveSubjectId,
+    subjectName,
+    activeMaterialTitle: activeMaterial.title,
+    currentVideoTitle: currentVideo?.title,
+    currentVideoPosition,
+  });
+  telemetryMetaRef.current = {
+    effectiveSubjectId,
+    subjectName,
+    activeMaterialTitle: activeMaterial.title,
+    currentVideoTitle: currentVideo?.title,
+    currentVideoPosition,
+  };
 
   // YouTube IFrame API Player Initialization
   useEffect(() => {
     if (!isPlaying || useIframeFallback) {
       if (ytPlayerRef.current) {
         try {
-          ytPlayerRef.current.destroy();
+          ytPlayerRef.current.destroy?.();
         } catch {
           // ignore
         }
@@ -306,17 +331,18 @@ export function SubjectPlaylistHero({
     let fallbackTimeout: ReturnType<typeof setTimeout> | null = null;
     let isCancelled = false;
 
-    // Safety timeout: If YT.Player doesn't initialize within 3.5s, switch to standard iframe embed
+    // Safety timeout: If YT.Player doesn't initialize within 5s, switch to standard iframe embed
     fallbackTimeout = setTimeout(() => {
       if (!isCancelled && !ytPlayerRef.current) {
         setUseIframeFallback(true);
       }
-    }, 3500);
+    }, 5000);
 
     loadYouTubeApi().then(() => {
       if (isCancelled || !playerContainerRef.current) return;
 
       if (!window.YT?.Player) {
+        if (fallbackTimeout) clearTimeout(fallbackTimeout);
         if (!isCancelled) setUseIframeFallback(true);
         return;
       }
@@ -339,6 +365,7 @@ export function SubjectPlaylistHero({
             playsinline: 1,
             enablejsapi: 1,
             fs: 1,
+            ...(originParam ? { origin: originParam } : {}),
             ...(isPlaylistKind && playlistId && !targetVideoId
               ? { list: playlistId, listType: "playlist" }
               : {}),
@@ -355,6 +382,7 @@ export function SubjectPlaylistHero({
                   "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen",
                 );
                 iframe.setAttribute("allowfullscreen", "true");
+                iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
               }
 
               if (pendingSeekRef.current !== null && pendingSeekRef.current > 0) {
@@ -364,17 +392,18 @@ export function SubjectPlaylistHero({
 
               intervalId = setInterval(() => {
                 try {
+                  const meta = telemetryMetaRef.current;
                   const current = player.getCurrentTime() || 0;
                   const duration = player.getDuration() || 0;
                   setPlaybackTime({ current, duration });
 
                   updateVideoTelemetry({
-                    subjectId: effectiveSubjectId,
-                    subjectName,
+                    subjectId: meta.effectiveSubjectId,
+                    subjectName: meta.subjectName,
                     videoId: currentVideo?.id || targetVideoId,
-                    videoTitle: currentVideo?.title || activeMaterial.title,
+                    videoTitle: meta.currentVideoTitle || meta.activeMaterialTitle,
                     playlistId: playlistId || undefined,
-                    playlistIndex: currentVideoPosition,
+                    playlistIndex: meta.currentVideoPosition,
                     currentTime: current,
                     duration,
                     isPlaying: true,
@@ -386,6 +415,7 @@ export function SubjectPlaylistHero({
             },
             onStateChange: (event: { data: number }) => {
               try {
+                const meta = telemetryMetaRef.current;
                 const current = player.getCurrentTime() || 0;
                 const duration = player.getDuration() || 0;
                 const isPl = event.data === window.YT?.PlayerState.PLAYING;
@@ -396,7 +426,8 @@ export function SubjectPlaylistHero({
                     window.dispatchEvent(
                       new CustomEvent("atheneum:lecture:play", {
                         detail: {
-                          title: currentVideo?.title || activeMaterial.title || "Lecture Video",
+                          title:
+                            meta.currentVideoTitle || meta.activeMaterialTitle || "Lecture Video",
                         },
                       }),
                     );
@@ -411,12 +442,12 @@ export function SubjectPlaylistHero({
                 }
 
                 updateVideoTelemetry({
-                  subjectId: effectiveSubjectId,
-                  subjectName,
+                  subjectId: meta.effectiveSubjectId,
+                  subjectName: meta.subjectName,
                   videoId: currentVideo?.id || targetVideoId,
-                  videoTitle: currentVideo?.title || activeMaterial.title,
+                  videoTitle: meta.currentVideoTitle || meta.activeMaterialTitle,
                   playlistId: playlistId || undefined,
-                  playlistIndex: currentVideoPosition,
+                  playlistIndex: meta.currentVideoPosition,
                   currentTime: current,
                   duration,
                   isPlaying: isPl,
@@ -426,6 +457,7 @@ export function SubjectPlaylistHero({
               }
             },
             onError: () => {
+              if (fallbackTimeout) clearTimeout(fallbackTimeout);
               if (!isCancelled) setUseIframeFallback(true);
             },
           },
@@ -433,6 +465,7 @@ export function SubjectPlaylistHero({
 
         ytPlayerRef.current = player;
       } catch {
+        if (fallbackTimeout) clearTimeout(fallbackTimeout);
         if (!isCancelled) setUseIframeFallback(true);
       }
     });
@@ -443,22 +476,23 @@ export function SubjectPlaylistHero({
       if (intervalId) clearInterval(intervalId);
       if (ytPlayerRef.current) {
         try {
+          const meta = telemetryMetaRef.current;
           const cur = ytPlayerRef.current.getCurrentTime?.() || 0;
           const dur = ytPlayerRef.current.getDuration?.() || 0;
           if (cur > 0) {
             updateVideoTelemetry({
-              subjectId: effectiveSubjectId,
-              subjectName,
+              subjectId: meta.effectiveSubjectId,
+              subjectName: meta.subjectName,
               videoId: currentVideo?.id || singleYoutubeId || "",
-              videoTitle: currentVideo?.title || activeMaterial.title,
+              videoTitle: meta.currentVideoTitle || meta.activeMaterialTitle,
               playlistId: playlistId || undefined,
-              playlistIndex: currentVideoPosition,
+              playlistIndex: meta.currentVideoPosition,
               currentTime: cur,
               duration: dur,
               isPlaying: false,
             });
           }
-          ytPlayerRef.current.destroy();
+          ytPlayerRef.current.destroy?.();
         } catch {
           // ignore
         }
@@ -471,11 +505,7 @@ export function SubjectPlaylistHero({
     currentVideo?.id,
     playlistId,
     singleYoutubeId,
-    effectiveSubjectId,
-    subjectName,
-    activeMaterial.title,
-    currentVideo?.title,
-    currentVideoPosition,
+    originParam,
     isPlaylistKind,
   ]);
 
@@ -852,10 +882,10 @@ export function SubjectPlaylistHero({
                     })
                   }
                   className="border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary gap-2"
-                  title="Ask AthenAI Tutor about this lecture"
+                  title="Open AI Apps (Gemini, ChatGPT, Claude & more)"
                 >
                   <Sparkles className="h-4 w-4 text-primary" />
-                  <span>Ask AthenAI</span>
+                  <span>AI Apps</span>
                 </Button>
               )}
 

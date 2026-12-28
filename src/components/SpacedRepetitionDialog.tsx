@@ -129,8 +129,8 @@ export function SpacedRepetitionDialog({
             </div>
             <p className="text-sm font-medium text-foreground">No flashcards found yet</p>
             <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-              Click <strong>"Make flashcards"</strong> on any study material or in the AthenAI tutor
-              to generate cards automatically!
+              Copy study notes via <strong>AI Apps</strong> (Gemini, ChatGPT, Claude) or add cards
+              to build your active-recall deck!
             </p>
           </div>
         ) : currentIndex >= cards.length ? (

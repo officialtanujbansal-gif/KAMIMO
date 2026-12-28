@@ -1,138 +1,197 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouterState, useLocation } from "@tanstack/react-router";
-import { motion, AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 
 interface PageTransitionLoaderProps {
-  /** Delay in milliseconds before showing full overlay loading page to avoid flash on instant routes */
-  minDelayMs?: number;
+  /** Minimum display time on route transitions so the book-flip animation reads smoothly */
+  minDurationMs?: number;
+  /** Minimum display time on initial page load */
+  initialDurationMs?: number;
 }
 
-export function PageTransitionLoader({ minDelayMs = 120 }: PageTransitionLoaderProps) {
-  const [mounted, setMounted] = useState(false);
-  const isLoading = useRouterState({
+function getLoadingCopy(pathname: string): { title: string; subtext: string } {
+  if (pathname === "/") {
+    return {
+      title: "Opening your library…",
+      subtext: "Setting out your shelves and study books",
+    };
+  }
+  if (pathname.startsWith("/subjects/")) {
+    return {
+      title: "Opening subject shelf…",
+      subtext: "Arranging course books, playlists, and notes",
+    };
+  }
+  if (pathname.startsWith("/documents/upload")) {
+    return {
+      title: "Preparing upload desk…",
+      subtext: "Getting your document vault ready for new files",
+    };
+  }
+  if (pathname.startsWith("/documents")) {
+    return {
+      title: "Opening document library…",
+      subtext: "Gathering your PDFs, papers, and reading notes",
+    };
+  }
+  if (pathname.startsWith("/viewer")) {
+    return {
+      title: "Opening document reader…",
+      subtext: "Spreading the pages for focused reading",
+    };
+  }
+  if (pathname.startsWith("/playlist")) {
+    return {
+      title: "Opening lecture playlist…",
+      subtext: "Loading videos, chapters, and saved timestamps",
+    };
+  }
+  if (pathname.startsWith("/shared")) {
+    return {
+      title: "Opening shared library…",
+      subtext: "Fetching collaborative shelves and materials",
+    };
+  }
+  if (pathname.startsWith("/dashboard")) {
+    return {
+      title: "Opening your dashboard…",
+      subtext: "Bringing up your shelves and recent study sessions",
+    };
+  }
+  if (pathname.startsWith("/settings")) {
+    return {
+      title: "Opening settings…",
+      subtext: "Loading your workspace theme and preferences",
+    };
+  }
+  if (pathname.startsWith("/my-data")) {
+    return {
+      title: "Opening your data vault…",
+      subtext: "Preparing export and local backup options",
+    };
+  }
+  if (pathname.startsWith("/how-to-use")) {
+    return {
+      title: "Opening study guide…",
+      subtext: "Turning to the Kamimo walkthrough pages",
+    };
+  }
+  if (pathname.startsWith("/auth")) {
+    return {
+      title: "Opening sign-in desk…",
+      subtext: "Preparing your personal study library",
+    };
+  }
+  if (
+    pathname.startsWith("/privacy") ||
+    pathname.startsWith("/terms") ||
+    pathname.startsWith("/cookies") ||
+    pathname.startsWith("/contact")
+  ) {
+    return {
+      title: "Turning to page…",
+      subtext: "Opening library details and information",
+    };
+  }
+  return {
+    title: "Turning the page…",
+    subtext: "Loading the next view in your library",
+  };
+}
+
+export function PageTransitionLoader({
+  minDurationMs = 460,
+  initialDurationMs = 700,
+}: PageTransitionLoaderProps) {
+  const isRouterLoading = useRouterState({
     select: (state) => state.isLoading || state.status === "pending",
   });
   const location = useLocation();
+  const lastPathRef = useRef<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const failsafeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [showFullOverlay, setShowFullOverlay] = useState(false);
-  const [loadingContext, setLoadingContext] = useState({
-    title: "Loading Academic Workspace…",
-    subtext: "Retrieving coursework, lecture notes, and study telemetry",
-  });
+  const [visible, setVisible] = useState(true);
+  const [holdActive, setHoldActive] = useState(true);
+  const [failsafeExpired, setFailsafeExpired] = useState(false);
+  const [copy, setCopy] = useState(() => getLoadingCopy(location.pathname));
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    const isInitial = lastPathRef.current === null || lastPathRef.current === location.pathname;
+    lastPathRef.current = location.pathname;
 
-  // Dynamically tailor message based on target route
-  useEffect(() => {
-    if (!mounted) return;
-    const path = location.pathname;
-    if (path.startsWith("/subjects/")) {
-      setLoadingContext({
-        title: "Loading Subject Vault…",
-        subtext: "Connecting course curriculum, playlists, and study marginalia",
-      });
-    } else if (path.startsWith("/documents")) {
-      setLoadingContext({
-        title: "Loading Document Library…",
-        subtext: "Preparing PDF indexer and scholarly paper viewer",
-      });
-    } else if (path.startsWith("/playlist")) {
-      setLoadingContext({
-        title: "Opening Lecture Playlist…",
-        subtext: "Loading synchronized timestamps and video telemetry",
-      });
-    } else if (path.startsWith("/shared")) {
-      setLoadingContext({
-        title: "Accessing Shared Library…",
-        subtext: "Resolving peer course vault and collaborative access rules",
-      });
-    } else if (path.startsWith("/dashboard")) {
-      setLoadingContext({
-        title: "Opening Study Dashboard…",
-        subtext: "Computing study streak, active courses, and upcoming lectures",
-      });
-    } else if (path.startsWith("/auth")) {
-      setLoadingContext({
-        title: "Authenticating Scholar Vault…",
-        subtext: "Verifying credentials and Google Cloud Firestore tokens",
-      });
-    } else {
-      setLoadingContext({
-        title: "Loading Next Page…",
-        subtext: "Synchronizing page state and resources",
-      });
+    setCopy(getLoadingCopy(location.pathname));
+    setVisible(true);
+    setHoldActive(true);
+    setFailsafeExpired(false);
+
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
-  }, [location.pathname, mounted]);
-
-  // Avoid visual flicker: only show full backdrop if route transition exceeds minDelayMs
-  useEffect(() => {
-    let timer: NodeJS.Timeout | null = null;
-    if (isLoading) {
-      timer = setTimeout(() => {
-        setShowFullOverlay(true);
-      }, minDelayMs);
-    } else {
-      setShowFullOverlay(false);
+    if (failsafeRef.current) {
+      clearTimeout(failsafeRef.current);
+      failsafeRef.current = null;
     }
+
+    const duration = isInitial ? initialDurationMs : minDurationMs;
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      setHoldActive(false);
+    }, duration);
+
+    failsafeRef.current = setTimeout(() => {
+      failsafeRef.current = null;
+      setFailsafeExpired(true);
+      setHoldActive(false);
+      setVisible(false);
+    }, 3500);
 
     return () => {
-      if (timer) clearTimeout(timer);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (failsafeRef.current) {
+        clearTimeout(failsafeRef.current);
+        failsafeRef.current = null;
+      }
     };
-  }, [isLoading, minDelayMs]);
+  }, [location.pathname, initialDurationMs, minDurationMs]);
 
-  if (!mounted) {
-    return null;
-  }
+  useEffect(() => {
+    if (failsafeExpired) {
+      setVisible(false);
+      return;
+    }
+    if (isRouterLoading) {
+      setVisible(true);
+      return;
+    }
+    if (!holdActive) {
+      setVisible(false);
+    }
+  }, [isRouterLoading, holdActive, failsafeExpired]);
+
+  const showScreen = !failsafeExpired && (visible || isRouterLoading || holdActive);
 
   return (
-    <>
-      {/* Top Thin Laser Progress Line: Appears immediately on any route change */}
-      <AnimatePresence>
-        {isLoading && (
-          <motion.div
-            key="top-laser-progress"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed top-0 left-0 right-0 h-[2px] bg-border z-[9999] pointer-events-none overflow-hidden"
-          >
-            <motion.div
-              className="h-full bg-primary"
-              initial={{ x: "-100%", width: "40%" }}
-              animate={{ x: "250%", width: ["30%", "70%", "30%"] }}
-              transition={{
-                repeat: Infinity,
-                duration: 1.1,
-                ease: "easeInOut",
-              }}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Full Loading Screen Overlay: Loads smoothly only till next page updates */}
-      <AnimatePresence>
-        {isLoading && showFullOverlay && (
-          <motion.div
-            key="full-page-loading-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            className="fixed inset-0 z-[9998]"
-          >
-            <LoadingScreen
-              message={loadingContext.title}
-              subtext={loadingContext.subtext}
-              fullscreen={true}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+    <AnimatePresence>
+      {showScreen && (
+        <motion.div
+          key="book-flip-loading-overlay"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.24, ease: "easeOut" }}
+          className={`fixed inset-0 z-[9998] ${
+            holdActive || isRouterLoading ? "pointer-events-auto" : "pointer-events-none"
+          }`}
+        >
+          <LoadingScreen message={copy.title} subtext={copy.subtext} fullscreen={true} />
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

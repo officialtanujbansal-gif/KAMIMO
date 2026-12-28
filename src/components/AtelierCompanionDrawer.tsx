@@ -194,7 +194,7 @@ export function AtelierCompanionDrawer({
           )}
         >
           <Sparkles className="h-3.5 w-3.5 text-primary" />
-          <span>AthenAI</span>
+          <span>AI Apps</span>
         </button>
       </div>
 
@@ -360,7 +360,7 @@ export function AtelierCompanionDrawer({
               <p className="text-[11px] text-muted-foreground line-clamp-3 leading-relaxed">
                 {extractedPageText
                   ? extractedPageText
-                  : "Open a PDF page to ground AthenAI directly in the text on screen."}
+                  : "Open a PDF page to copy its text into Gemini, ChatGPT, Claude, or any AI app."}
               </p>
             </div>
 

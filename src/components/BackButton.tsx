@@ -3,14 +3,17 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Goes back to the previous screen, falling back to the dashboard. */
+/** Goes up one stage (`to`) or back through browser history (`fallback`). */
 export function BackButton({
-  label = "Back to previous",
+  label = "Back to Previous Page",
   fallback = "/dashboard",
+  to,
   className,
 }: {
   label?: string;
   fallback?: string;
+  /** When set, navigates deterministically to this parent stage to avoid history ping-pong. */
+  to?: string;
   className?: string;
 }) {
   const router = useRouter();
@@ -24,7 +27,9 @@ export function BackButton({
         className,
       )}
       onClick={() => {
-        if (typeof window !== "undefined" && window.history.length > 1) {
+        if (to) {
+          void router.navigate({ to });
+        } else if (typeof window !== "undefined" && window.history.length > 1) {
           router.history.back();
         } else {
           void router.navigate({ to: fallback });

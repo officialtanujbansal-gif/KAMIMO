@@ -1,6 +1,6 @@
 {
-  "name": "Remix atheneum-study-buddy",
-  "description": "Atheneum is an educational platform designed to help students learn, organize study resources, watch educational content, and manage their learning activities in one place.",
+  "name": "Kamimo",
+  "description": "Kamimo — Your Personal Study Vault. Organize subjects, PDFs, YouTube playlists, notes, focus music, and AI study tools in one place.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

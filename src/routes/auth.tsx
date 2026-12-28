@@ -8,8 +8,8 @@ type AuthSearch = { redirect: string | undefined };
  * trust a raw URL search param as an open redirect target.
  */
 function safeRedirectPath(raw: string | undefined): string {
-  if (!raw) return "/dashboard";
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
+  if (!raw) return "/home";
+  if (!raw.startsWith("/") || raw.startsWith("//")) return "/home";
   return raw;
 }
 
@@ -20,10 +20,10 @@ export const Route = createFileRoute("/auth")({
   }),
   head: () => ({
     meta: [
-      { title: "Sign in — Atheneum" },
+      { title: "Sign in — Kamimo" },
       {
         name: "description",
-        content: "Sign in to Atheneum to access your subjects, lectures, and study materials.",
+        content: "Sign in to Kamimo to access your subjects, lectures, and study materials.",
       },
     ],
   }),

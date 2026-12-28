@@ -164,7 +164,10 @@ function parseYouTubeHtmlPlaylist(
     return { playlist: null, items: [] };
   }
 
-  const renderers = collectObjectsByKey(data, "playlistVideoRenderer");
+  let renderers = collectObjectsByKey(data, "playlistVideoRenderer");
+  if (renderers.length === 0) {
+    renderers = collectObjectsByKey(data, "playlistPanelVideoRenderer");
+  }
   const seen = new Set<string>();
   const items: ServerPlaylistItem[] = [];
 
@@ -290,12 +293,28 @@ function parseYouTubeRssFeed(xml: string): {
   return { playlistTitle, channelTitle, items };
 }
 
+function normalizePlaylistIdInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.includes("list=") || trimmed.startsWith("http") || trimmed.includes("youtube.")) {
+    try {
+      const parsed = new URL(trimmed.startsWith("http") ? trimmed : `https://${trimmed}`);
+      const list = parsed.searchParams.get("list")?.trim();
+      if (list) return list.split("&")[0] || list;
+    } catch {
+      const match = /[?&]list=([^&#]+)/.exec(trimmed);
+      if (match?.[1]) return match[1].trim();
+    }
+  }
+  return trimmed.split("&")[0] || trimmed;
+}
+
 export async function fetchYouTubePlaylistServer(
   rawPlaylistId: string,
   fetchAll = true,
 ): Promise<ServerPlaylistResponse> {
-  const playlistId = rawPlaylistId.trim();
-  if (!playlistId || !/^[\w-]{4,64}$/.test(playlistId)) {
+  const playlistId = normalizePlaylistIdInput(rawPlaylistId);
+  if (!playlistId || !/^[\w-]{4,128}$/.test(playlistId)) {
     return {
       playlist: null,
       items: [],
@@ -305,7 +324,11 @@ export async function fetchYouTubePlaylistServer(
 
   const cacheKey = `${playlistId}:${fetchAll ? "all" : "head"}`;
   const cached = playlistCache.get(cacheKey);
-  if (cached && Date.now() - cached.fetchedAt < PLAYLIST_CACHE_TTL_MS) {
+  if (
+    cached &&
+    cached.payload.items.length > 0 &&
+    Date.now() - cached.fetchedAt < PLAYLIST_CACHE_TTL_MS
+  ) {
     return cached.payload;
   }
 
@@ -479,14 +502,18 @@ export async function fetchYouTubePlaylistServer(
 
   // Tier 2: YouTube Public Playlist HTML ytInitialData parser (no API key needed, returns up to 100 items with durations)
   try {
-    const htmlRes = await fetch(`https://www.youtube.com/playlist?list=${playlistId}&hl=en`, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-        "Accept-Language": "en-US,en;q=0.9",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    const htmlRes = await fetch(
+      `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}&hl=en`,
+      {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9",
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          Cookie: "CONSENT=PENDING+987; SOCS=CAI",
+        },
       },
-    });
+    );
 
     if (htmlRes.ok) {
       const htmlText = await htmlRes.text();

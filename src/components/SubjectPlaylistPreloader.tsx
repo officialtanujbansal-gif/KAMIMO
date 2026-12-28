@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAllMaterials } from "@/lib/atheneum";
 import { getPlaylistItems } from "@/lib/playlist.functions";
@@ -11,13 +11,24 @@ import { useAuth } from "@/hooks/useAuth";
  * complete video rosters and metadata directly into TanStack Query cache.
  */
 export function SubjectPlaylistPreloader() {
-  const { session } = useAuth();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const queryClient = useQueryClient();
   const materialsQuery = useAllMaterials();
+  const prefetchedRef = useRef<{ userId: string | null; ids: Set<string> }>({
+    userId: null,
+    ids: new Set(),
+  });
 
   useEffect(() => {
-    // Only prefetch when user is authenticated
-    if (!session) return;
+    if (!userId) {
+      prefetchedRef.current = { userId: null, ids: new Set() };
+      return;
+    }
+
+    if (prefetchedRef.current.userId !== userId) {
+      prefetchedRef.current = { userId, ids: new Set() };
+    }
 
     const materials = materialsQuery.data ?? [];
     if (!materials.length) return;
@@ -36,15 +47,20 @@ export function SubjectPlaylistPreloader() {
       }
     }
 
-    // Prefetch all detected playlists into queryClient cache
-    for (const playlistId of playlistIds) {
+    // Cap background prefetch to avoid bursting playlist API rate limits
+    const idsToPrefetch = Array.from(playlistIds)
+      .filter((id) => !prefetchedRef.current.ids.has(id))
+      .slice(0, 5);
+
+    for (const playlistId of idsToPrefetch) {
+      prefetchedRef.current.ids.add(playlistId);
       void queryClient.prefetchQuery({
         queryKey: ["playlist-items", playlistId],
         queryFn: () => getPlaylistItems(playlistId, true),
-        staleTime: 10 * 60 * 1000,
+        staleTime: 60 * 60 * 1000,
       });
     }
-  }, [session, materialsQuery.data, queryClient]);
+  }, [userId, materialsQuery.data, queryClient]);
 
   return null;
 }

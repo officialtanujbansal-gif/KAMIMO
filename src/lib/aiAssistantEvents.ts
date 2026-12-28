@@ -11,7 +11,7 @@ export type AiContextPayload = {
 export const OPEN_AI_ASSISTANT_EVENT = "atheneum-open-ai-assistant";
 
 /**
- * Global helper to trigger the AthenAI sliding drawer with specific context
+ * Global helper to trigger the Kamimo AI sliding drawer with specific context
  */
 export function openAiAssistant(payload?: AiContextPayload) {
   if (typeof window !== "undefined") {
@@ -59,7 +59,7 @@ export function extractOnScreenContext(): {
   if (viewerBodyEl) {
     const title =
       viewerTitleEl?.textContent?.trim() ||
-      document.title.replace(" — Atheneum", "") ||
+      document.title.replace(" — Kamimo", "") ||
       "Active Study Document";
     const text = viewerBodyEl.textContent || "";
     if (text.trim().length > 20) {
@@ -93,8 +93,8 @@ export function extractOnScreenContext(): {
     const clean = text.replace(/\s+/g, " ").trim();
     if (clean.length > 30) {
       return {
-        title: document.title.replace(" — Atheneum", "") || "Current Study View",
-        source: "Active Atheneum Viewport",
+        title: document.title.replace(" — Kamimo", "") || "Current Study View",
+        source: "Active Kamimo Viewport",
         text: clean.slice(0, 3000),
         hasSelection: false,
       };

@@ -103,13 +103,13 @@ export const Route = createFileRoute("/_authenticated/settings/")({
   },
   head: () => ({
     meta: [
-      { title: "Settings — Atheneum" },
+      { title: "Settings — Kamimo" },
       {
         name: "description",
         content:
-          "Manage your scholar profile, PC vault storage, audio preferences, sharing defaults, and JSON backups in Atheneum.",
+          "Manage your scholar profile, PC vault storage, audio preferences, sharing defaults, and JSON backups in Kamimo.",
       },
-      { property: "og:title", content: "Settings — Atheneum" },
+      { property: "og:title", content: "Settings — Kamimo" },
       {
         property: "og:description",
         content:
@@ -126,7 +126,7 @@ function AccountSettingsPage() {
   const activeTab: SettingsTab = search.tab || "profile";
 
   const setTab = (tab: SettingsTab) => {
-    void navigate({ search: { tab } });
+    void navigate({ to: "/settings", search: { tab } });
   };
 
   const { user, signOut, resetPassword } = useAuth();
@@ -423,20 +423,23 @@ function AccountSettingsPage() {
   return (
     <AppShell>
       <div className="space-y-8 max-w-4xl mx-auto">
-        <header className="space-y-3">
-          <div className="flex items-center gap-2">
-            <BackButton fallback="/dashboard" />
-            <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-[0.16em]">
+        <div className="mb-2">
+          <BackButton label="Back to Previous Page" fallback="/dashboard" className="mb-0" />
+        </div>
+        <header className="atheneum-bento-card overflow-hidden">
+          <div aria-hidden="true" className="atheneum-prismatic-rule h-[2.5px] w-full" />
+          <div className="p-6 sm:p-7 space-y-2">
+            <p className="text-[11px] font-mono text-primary uppercase tracking-[0.16em]">
               Scholar Preferences
-            </span>
+            </p>
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
+              Settings
+            </h1>
+            <p className="text-sm text-muted-foreground max-w-2xl">
+              Manage your scholar identity, PC-first storage vault, optional Google Drive mirror,
+              and portable JSON backups.
+            </p>
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
-            Settings
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your scholar identity, PC-first storage vault, optional Google Drive mirror, and
-            portable JSON backups.
-          </p>
         </header>
 
         {/* Tab Navigation: Profile, Storage, Music, Sharing, Data */}
@@ -577,7 +580,7 @@ function AccountSettingsPage() {
                       </div>
                       <p className="text-[11px] text-muted-foreground">
                         {user?.email
-                          ? "Primary address used for signing into Atheneum."
+                          ? "Primary address used for signing into Kamimo."
                           : "Stored directly on this PC without requiring cloud credentials."}
                       </p>
                     </div>
@@ -715,7 +718,7 @@ function AccountSettingsPage() {
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>Sign out of Atheneum?</AlertDialogTitle>
+                          <AlertDialogTitle>Sign out of Kamimo?</AlertDialogTitle>
                           <AlertDialogDescription>
                             Your local PC files and notes stay saved on this device. You can sign
                             back in or resume locally anytime.
@@ -945,8 +948,8 @@ function AccountSettingsPage() {
 
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       Optionally mirror documents into an isolated{" "}
-                      <strong>&ldquo;Atheneum&rdquo;</strong> folder inside your personal Google
-                      Drive while keeping fast local copies on your PC.
+                      <strong>&ldquo;Kamimo&rdquo;</strong> folder inside your personal Google Drive
+                      while keeping fast local copies on your PC.
                     </p>
 
                     {drive.isConnected && (
@@ -1079,9 +1082,9 @@ function AccountSettingsPage() {
                   <span>Privacy &amp; Least-Privilege Drive Scope</span>
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  Google Drive uses the least-privilege <code>drive.file</code> scope so Atheneum
-                  only touches the dedicated &ldquo;Atheneum&rdquo; folder or files you explicitly
-                  pick. Your PC Vault works even without connecting any cloud account.
+                  Google Drive uses the least-privilege <code>drive.file</code> scope so Kamimo only
+                  touches the dedicated &ldquo;Kamimo&rdquo; folder or files you explicitly pick.
+                  Your PC Vault works even without connecting any cloud account.
                 </p>
               </div>
             </div>

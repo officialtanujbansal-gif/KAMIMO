@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { lazy, Suspense, useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
@@ -31,6 +31,11 @@ import {
   storagePathFromUrl,
 } from "@/lib/viewer";
 import { DocumentBody, SecureDocumentViewer, ViewerSpinner } from "@/components/DocumentViewer";
+import { isSupportedDocumentFile } from "@/atelier-pdf/lib/fileSupport";
+
+const AtelierPdfViewer = lazy(() =>
+  import("@/atelier-pdf/AtelierPdfViewer").then((mod) => ({ default: mod.AtelierPdfViewer })),
+);
 import {
   ArrowLeft,
   BookOpen,
@@ -76,16 +81,16 @@ export const Route = createFileRoute("/_authenticated/viewer")({
 
   head: () => ({
     meta: [
-      { title: "Atelier PDF Studio — Atheneum" },
+      { title: "Kamimo PDF Studio — Kamimo" },
       {
         name: "description",
         content:
-          "Read PDFs, Word, PowerPoint, and manuscripts directly from your PC alongside lectures, marginalia, and AthenAI.",
+          "Read PDFs, Word, PowerPoint, and manuscripts directly from your PC alongside lectures, marginalia, and AI Apps.",
       },
-      { property: "og:title", content: "Atelier PDF Studio — Atheneum" },
+      { property: "og:title", content: "Kamimo PDF Studio — Kamimo" },
       {
         property: "og:description",
-        content: "Integrated Atelier PDF reading studio with PC Vault, lectures, and marginalia.",
+        content: "Integrated Kamimo PDF reading studio with PC Vault, lectures, and marginalia.",
       },
       { property: "og:type", content: "website" },
     ],
@@ -121,11 +126,39 @@ function ViewerPage() {
   const [extractedPageText, setExtractedPageText] = useState("");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
 
+  const handleExtractedPageText = useCallback((txt: string) => {
+    setExtractedPageText((prev) => (prev === txt ? prev : txt));
+  }, []);
+
+  const handlePageChange = useCallback((page: number, total: number) => {
+    setPageInfo((prev) =>
+      prev.current === page && prev.total === total ? prev : { current: page, total },
+    );
+  }, []);
+
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const drive = useGoogleDrive();
   const subjectsQuery = useSubjects();
   const documentsQuery = useDocuments();
   const createMaterial = useCreateMaterial();
+
+  const handleImportFromDrive = useCallback(() => {
+    if (drive.isConnected) {
+      void navigate({ to: "/documents" });
+      return;
+    }
+    void drive
+      .connect(user?.email || undefined)
+      .then(() => {
+        toast.success("Google Drive connected!");
+        void navigate({ to: "/documents" });
+      })
+      .catch((err) => {
+        toast.error(err instanceof Error ? err.message : "Could not connect Google Drive.");
+      });
+  }, [drive, navigate, user?.email]);
 
   useEffect(() => {
     if (initialName) {
@@ -187,7 +220,7 @@ function ViewerPage() {
     setResolvedViewUrl(blobUrl);
     setPageInfo({ current: 1, total: 1 });
     setExtractedPageText("");
-    toast.success(`Opened "${selected.name}" in Atelier PDF`);
+    toast.success(`Opened "${selected.name}" in Kamimo PDF`);
   };
 
   const handleSelectLibraryDocument = (sel: AtelierLibrarySelection) => {
@@ -296,7 +329,7 @@ function ViewerPage() {
     ? docName
     : effectivePath || fallbackUrl
       ? docName
-      : "Atelier PDF Studio";
+      : "Kamimo PDF Studio";
 
   const activeDocKey = localFile
     ? localFile.name
@@ -336,14 +369,14 @@ function ViewerPage() {
             <div className="text-center space-y-2">
               <FileUp className="mx-auto h-9 w-9 text-primary" />
               <p className="font-serif text-xl font-semibold text-foreground">
-                Drop PDF or manuscript to open in Atelier
+                Drop PDF or manuscript to open in Kamimo
               </p>
             </div>
           </div>
         )}
 
         {/* ============================================================== */}
-        {/* Compact Atelier Reader Strip (only shown when a file is open)  */}
+        {/* Compact Kamimo Reader Strip (only shown when a file is open)  */}
         {/* ============================================================== */}
         {hasActiveDocument && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-1.5 shrink-0">
@@ -365,11 +398,15 @@ function ViewerPage() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground hidden sm:inline-flex shrink-0"
+                className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground inline-flex shrink-0"
                 onClick={handleBack}
+                aria-label={subjectId ? "Back to Study Desk" : "Back to Documents Vault"}
               >
                 <ArrowLeft className="mr-1 h-3.5 w-3.5" aria-hidden />
-                {subjectId ? "Subject" : "Back"}
+                <span className="hidden sm:inline">
+                  {subjectId ? "Back to Study Desk" : "Back to Documents Vault"}
+                </span>
+                <span className="sm:hidden">{subjectId ? "Desk" : "Vault"}</span>
               </Button>
 
               <div className="h-4 w-px bg-border hidden sm:block shrink-0" />
@@ -407,7 +444,7 @@ function ViewerPage() {
               ) : (
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-serif text-base font-semibold text-foreground truncate">
-                    Atelier PDF Studio
+                    Kamimo PDF Studio
                   </span>
                   <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                     · PC-FIRST READING DESK
@@ -513,7 +550,7 @@ function ViewerPage() {
                   "h-7.5 gap-1.5 px-2.5 text-xs",
                   rightDrawerOpen && "border-primary/40 bg-primary/10 text-primary",
                 )}
-                title="Toggle Companion Drawer (Marginalia · Lectures · AthenAI)"
+                title="Toggle Companion Drawer (Marginalia · Lectures · AI Apps)"
               >
                 <PanelRight className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">Companion</span>
@@ -563,7 +600,7 @@ function ViewerPage() {
         />
 
         {/* ============================================================== */}
-        {/* 3-Pane Atelier PDF Studio Body                                 */}
+        {/* 3-Pane Kamimo PDF Studio Body                                 */}
         {/* ============================================================== */}
         <div className="flex-1 min-h-0 flex overflow-hidden">
           {hasActiveDocument && leftRailOpen && (
@@ -579,22 +616,45 @@ function ViewerPage() {
           )}
 
           {/* Center Reading Desk Canvas */}
-          <div className="flex-1 min-w-0 h-full overflow-auto bg-[#EFECE6] dark:bg-[#0D0D0F]">
+          <div className="flex-1 min-w-0 h-full overflow-hidden bg-background">
             {localFile ? (
-              <DocumentBody
-                src={localFile.blobUrl}
-                name={docName}
-                kind={docKind(localFile.name)}
-                subjectName={activeSubject?.name}
-                className="h-full rounded-none border-0"
-                allowDownload
-                hideEmbeddedNotes
-                onOpenLocalFile={() => void openPickedLocalFile()}
-                onSaveCopyToPc={() => void handleSaveCopyToPc()}
-                onSaveToLibrary={() => void handleSaveToSubjectLibrary()}
-                onExtractedPageText={(txt) => setExtractedPageText(txt)}
-                onPageChange={(page, total) => setPageInfo({ current: page, total })}
-              />
+              isSupportedDocumentFile(localFile.file) ? (
+                <Suspense
+                  fallback={
+                    <div className="h-full flex items-center justify-center p-12">
+                      <ViewerSpinner label="Loading Kamimo PDF…" />
+                    </div>
+                  }
+                >
+                  <AtelierPdfViewer
+                    file={localFile.file}
+                    src={localFile.blobUrl}
+                    docId={`local:${localFile.name}:${localFile.file.size}`}
+                    name={docName}
+                    className="h-full"
+                    onOpenLocalFile={(picked) => void openPickedLocalFile(picked)}
+                    onImportFromDrive={handleImportFromDrive}
+                    onSaveCopyToPc={() => void handleSaveCopyToPc()}
+                    onExtractedPageText={handleExtractedPageText}
+                    onPageChange={handlePageChange}
+                  />
+                </Suspense>
+              ) : (
+                <DocumentBody
+                  src={localFile.blobUrl}
+                  name={docName}
+                  kind={docKind(localFile.name)}
+                  subjectName={activeSubject?.name}
+                  className="h-full rounded-none border-0"
+                  allowDownload
+                  hideEmbeddedNotes
+                  onOpenLocalFile={() => void openPickedLocalFile()}
+                  onSaveCopyToPc={() => void handleSaveCopyToPc()}
+                  onSaveToLibrary={() => void handleSaveToSubjectLibrary()}
+                  onExtractedPageText={handleExtractedPageText}
+                  onPageChange={handlePageChange}
+                />
+              )
             ) : effectivePath ? (
               <StoredFileViewer
                 path={effectivePath}
@@ -605,9 +665,10 @@ function ViewerPage() {
                 allowDownload={allowDownload}
                 onResolvedUrl={setResolvedViewUrl}
                 onOpenLocalFile={() => void openPickedLocalFile()}
+                onImportFromDrive={handleImportFromDrive}
                 onSaveCopyToPc={() => void handleSaveCopyToPc()}
-                onExtractedPageText={(txt) => setExtractedPageText(txt)}
-                onPageChange={(page, total) => setPageInfo({ current: page, total })}
+                onExtractedPageText={handleExtractedPageText}
+                onPageChange={handlePageChange}
               />
             ) : fallbackUrl ? (
               <LinkViewer
@@ -616,93 +677,26 @@ function ViewerPage() {
                 subjectName={activeSubject?.name}
                 allowDownload={allowDownload}
                 onOpenLocalFile={() => void openPickedLocalFile()}
-                onExtractedPageText={(txt) => setExtractedPageText(txt)}
-                onPageChange={(page, total) => setPageInfo({ current: page, total })}
+                onImportFromDrive={handleImportFromDrive}
+                onExtractedPageText={handleExtractedPageText}
+                onPageChange={handlePageChange}
               />
             ) : (
-              <div className="h-full overflow-y-auto p-6 sm:p-12 bg-background flex flex-col justify-center">
-                <div className="w-full max-w-2xl mx-auto space-y-8">
-                  {/* Minimal Zero-State File Opener */}
-                  <div className="rounded-xl border border-dashed border-border bg-card p-8 sm:p-12 text-center hover:border-primary/60 transition-colors">
-                    <div
-                      className="flex items-center justify-center gap-1.5 mb-5"
-                      aria-hidden="true"
-                    >
-                      <span className="h-1 w-5 bg-[#DC2626] dark:bg-[#F87171]" />
-                      <span className="h-1 w-5 bg-[#EAB308] dark:bg-[#FACC15]" />
-                      <span className="h-1 w-5 bg-[#2563EB] dark:bg-[#3B82F6]" />
-                    </div>
-                    <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">
-                      Atelier PDF Reader
-                    </h2>
-                    <p className="mt-2 max-w-md mx-auto text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      Drop or open a PDF from your computer. The reader toolbar, page thumbnails,
-                      and in-document search appear as soon as a file opens.
-                    </p>
-                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                      <Button
-                        size="default"
-                        onClick={() => void openPickedLocalFile()}
-                        className="gap-2 text-xs sm:text-sm"
-                      >
-                        <FolderOpen className="h-4 w-4" />
-                        <span>Open PDF from PC</span>
-                      </Button>
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="default"
-                        className="gap-2 text-xs sm:text-sm bg-background"
-                      >
-                        <Link to="/documents/upload">
-                          <Upload className="h-4 w-4 text-primary" />
-                          <span>Import to Vault</span>
-                        </Link>
-                      </Button>
-                    </div>
+              <Suspense
+                fallback={
+                  <div className="h-full flex items-center justify-center p-12">
+                    <ViewerSpinner label="Loading Kamimo PDF…" />
                   </div>
-
-                  {/* Quick Recent PC Vault Documents */}
-                  {(documentsQuery.data ?? []).length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between border-b border-border pb-2">
-                        <h3 className="font-serif text-base font-semibold text-foreground">
-                          Saved on This PC
-                        </h3>
-                        <Link to="/documents" className="text-xs text-primary hover:underline">
-                          View All →
-                        </Link>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {(documentsQuery.data ?? []).slice(0, 6).map((d) => (
-                          <button
-                            key={d.id}
-                            type="button"
-                            onClick={() =>
-                              handleSelectLibraryDocument({
-                                path: d.storage_path || d.id,
-                                name: d.name,
-                                subjectId: d.subject_id || undefined,
-                              })
-                            }
-                            className="group text-left rounded-lg border border-border bg-card p-3.5 flex items-center justify-between gap-3 hover:border-primary/60 transition-colors cursor-pointer"
-                          >
-                            <div className="min-w-0">
-                              <p className="font-medium text-sm text-foreground truncate group-hover:text-primary transition-colors">
-                                {d.name}
-                              </p>
-                              <p className="text-[11px] font-mono text-muted-foreground mt-0.5 tabular-nums">
-                                {docKind(d.name).toUpperCase()} · {formatBytes(d.size_bytes)}
-                              </p>
-                            </div>
-                            <FileText className="h-4 w-4 text-primary shrink-0" />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
+                }
+              >
+                <AtelierPdfViewer
+                  className="h-full"
+                  onOpenLocalFile={(picked) => void openPickedLocalFile(picked)}
+                  onImportFromDrive={handleImportFromDrive}
+                  onExtractedPageText={handleExtractedPageText}
+                  onPageChange={handlePageChange}
+                />
+              </Suspense>
             )}
           </div>
 
@@ -735,6 +729,7 @@ function StoredFileViewer({
   allowDownload = true,
   onResolvedUrl,
   onOpenLocalFile,
+  onImportFromDrive,
   onSaveCopyToPc,
   onExtractedPageText,
   onPageChange,
@@ -747,6 +742,7 @@ function StoredFileViewer({
   allowDownload?: boolean;
   onResolvedUrl?: (url: string) => void;
   onOpenLocalFile?: () => void;
+  onImportFromDrive?: () => void;
   onSaveCopyToPc?: () => void;
   onExtractedPageText?: (text: string, pageNumber: number) => void;
   onPageChange?: (page: number, totalPages: number) => void;
@@ -762,20 +758,23 @@ function StoredFileViewer({
     queryKey: ["document-resource", path, fallbackUrl, name, shareToken],
     queryFn: async () => {
       try {
-        const res = await resolveDocumentResource(path, name, shareToken);
-        if (res.viewUrl && onResolvedUrl) onResolvedUrl(res.viewUrl);
-        return res;
+        return await resolveDocumentResource(path, name, shareToken);
       } catch (err) {
         if (fallbackUrl) {
-          const res = await resolveDocumentResource(fallbackUrl, name, shareToken);
-          if (res.viewUrl && onResolvedUrl) onResolvedUrl(res.viewUrl);
-          return res;
+          return await resolveDocumentResource(fallbackUrl, name, shareToken);
         }
         throw err;
       }
     },
     staleTime: 10 * 60 * 1000,
   });
+
+  useEffect(() => {
+    const viewUrl = resource.data?.viewUrl;
+    if (viewUrl && onResolvedUrl) {
+      onResolvedUrl(viewUrl);
+    }
+  }, [resource.data?.viewUrl, onResolvedUrl]);
 
   const handleFileAttach = async (file: File) => {
     setIsAttaching(true);
@@ -1026,6 +1025,38 @@ function StoredFileViewer({
     }
   };
 
+  const supportsAtelier =
+    isSupportedDocumentFile({
+      name: res.filename || name,
+      type: res.blob?.type,
+    }) ||
+    isSupportedDocumentFile({ name: path }) ||
+    (fallbackUrl ? isSupportedDocumentFile({ name: fallbackUrl }) : false);
+
+  if (supportsAtelier && src) {
+    return (
+      <Suspense
+        fallback={
+          <div className="h-full flex items-center justify-center p-12">
+            <ViewerSpinner label="Loading Kamimo PDF…" />
+          </div>
+        }
+      >
+        <AtelierPdfViewer
+          src={src}
+          docId={path || res.filename || name}
+          name={res.filename || name}
+          className="h-full"
+          onOpenLocalFile={onOpenLocalFile}
+          onImportFromDrive={onImportFromDrive}
+          onSaveCopyToPc={onSaveCopyToPc || handleDownload}
+          onExtractedPageText={onExtractedPageText}
+          onPageChange={onPageChange}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <DocumentBody
       src={src}
@@ -1049,6 +1080,7 @@ function LinkViewer({
   subjectName,
   allowDownload = true,
   onOpenLocalFile,
+  onImportFromDrive,
   onExtractedPageText,
   onPageChange,
 }: {
@@ -1057,6 +1089,7 @@ function LinkViewer({
   subjectName?: string;
   allowDownload?: boolean;
   onOpenLocalFile?: () => void;
+  onImportFromDrive?: () => void;
   onExtractedPageText?: (text: string, pageNumber: number) => void;
   onPageChange?: (page: number, totalPages: number) => void;
 }) {
@@ -1082,25 +1115,33 @@ function LinkViewer({
   }
 
   const kind = docKind(url) === "other" ? docKind(name) : docKind(url);
-  const isPdf =
-    kind === "pdf" || url.toLowerCase().includes(".pdf") || name.toLowerCase().endsWith(".pdf");
+  const isPdfOrSupported =
+    kind === "pdf" ||
+    url.toLowerCase().includes(".pdf") ||
+    name.toLowerCase().endsWith(".pdf") ||
+    isSupportedDocumentFile({ name }) ||
+    isSupportedDocumentFile({ name: url });
 
-  if (isPdf) {
+  if (isPdfOrSupported) {
     return (
-      <SecureDocumentViewer
-        src={url}
-        name={name}
-        subjectName={subjectName}
-        docType="pdf"
-        className="h-full rounded-none border-0"
-        initialViewMode="canvas"
-        allowDownload={allowDownload}
-        hideEmbeddedNotes
-        fallbackUrl={allowDownload ? url : undefined}
-        onOpenLocalFile={onOpenLocalFile}
-        onExtractedPageText={onExtractedPageText}
-        onPageChange={onPageChange}
-      />
+      <Suspense
+        fallback={
+          <div className="h-full flex items-center justify-center p-12">
+            <ViewerSpinner label="Loading Kamimo PDF…" />
+          </div>
+        }
+      >
+        <AtelierPdfViewer
+          src={url}
+          docId={url}
+          name={name}
+          className="h-full"
+          onOpenLocalFile={onOpenLocalFile}
+          onImportFromDrive={onImportFromDrive}
+          onExtractedPageText={onExtractedPageText}
+          onPageChange={onPageChange}
+        />
+      </Suspense>
     );
   }
 

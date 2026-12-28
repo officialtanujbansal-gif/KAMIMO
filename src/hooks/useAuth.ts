@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { setActiveUserId } from "@/lib/userPrivateState";
 import { resetAllDriveRuntimeState } from "@/lib/google-drive";
 import { auth, onAuthStateChanged, updateProfile } from "@/lib/firebase";
@@ -32,6 +32,116 @@ export interface AtheneumUser {
 }
 
 const SCHOLAR_USER_KEY = "atheneum_scholar_profile";
+const syncedProfileKeys = new Set<string>();
+
+function isSameAtheneumUser(a: AtheneumUser | null, b: AtheneumUser | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.id === b.id &&
+    a.uid === b.uid &&
+    (a.email ?? null) === (b.email ?? null) &&
+    a.displayName === b.displayName &&
+    (a.photoURL ?? null) === (b.photoURL ?? null) &&
+    a.isAnonymous === b.isAnonymous &&
+    a.provider === b.provider &&
+    Boolean(a.emailVerified) === Boolean(b.emailVerified) &&
+    a.studyGoalMinutes === b.studyGoalMinutes &&
+    a.streakDays === b.streakDays
+  );
+}
+
+type AuthListener = (nextUser: AtheneumUser | null) => void;
+const authListeners = new Set<AuthListener>();
+let sharedAuthUnsubscribe: (() => void) | null = null;
+let sharedLastUser: AtheneumUser | null | undefined = undefined;
+
+function notifyAuthListeners(nextUser: AtheneumUser | null) {
+  sharedLastUser = nextUser;
+  for (const listener of authListeners) {
+    listener(nextUser);
+  }
+}
+
+function handleFirebaseUserUpdate(
+  fbUser: Parameters<typeof firebaseUserToScholarAccount>[0] | null,
+) {
+  if (fbUser) {
+    if (safeGetItem(SIGNED_OUT_KEY) === "true") {
+      setActiveUserId(null);
+      notifyAuthListeners(null);
+      return;
+    }
+    const account = firebaseUserToScholarAccount(fbUser);
+    const atheneumUser = accountToAtheneumUser(account);
+    setActiveUserId(atheneumUser.id);
+    setActiveLocalSession(account);
+    try {
+      const nextRaw = JSON.stringify(atheneumUser);
+      if (localStorage.getItem(SCHOLAR_USER_KEY) !== nextRaw) {
+        localStorage.setItem(SCHOLAR_USER_KEY, nextRaw);
+      }
+    } catch {
+      // ignore
+    }
+    if (!fbUser.isAnonymous) {
+      const syncKey = `${fbUser.uid}:${atheneumUser.displayName}:${atheneumUser.photoURL ?? ""}`;
+      if (!syncedProfileKeys.has(syncKey)) {
+        syncedProfileKeys.add(syncKey);
+        void syncUserProfileToFirestore({
+          uid: fbUser.uid,
+          displayName: atheneumUser.displayName,
+          email: atheneumUser.email,
+          photoURL: atheneumUser.photoURL,
+          studyGoalMinutes: atheneumUser.studyGoalMinutes,
+          streakDays: atheneumUser.streakDays,
+        }).catch(() => {
+          syncedProfileKeys.delete(syncKey);
+        });
+      }
+    }
+    notifyAuthListeners(atheneumUser);
+  } else {
+    // Keep local-PC / guest sessions intact if explicitly chosen, otherwise clear session cleanly
+    const localSession = getActiveLocalSession();
+    if (
+      localSession &&
+      (localSession.provider === "local" || localSession.provider === "guest") &&
+      safeGetItem(SIGNED_OUT_KEY) !== "true"
+    ) {
+      const u = accountToAtheneumUser(localSession);
+      setActiveUserId(u.id);
+      notifyAuthListeners(u);
+    } else {
+      setActiveUserId(null);
+      try {
+        localStorage.removeItem(SCHOLAR_USER_KEY);
+      } catch {
+        // ignore
+      }
+      notifyAuthListeners(null);
+    }
+  }
+}
+
+function subscribeSharedFirebaseAuth(listener: AuthListener): () => void {
+  authListeners.add(listener);
+  if (sharedLastUser !== undefined) {
+    listener(sharedLastUser);
+  }
+  if (!sharedAuthUnsubscribe && typeof window !== "undefined") {
+    sharedAuthUnsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      handleFirebaseUserUpdate(fbUser);
+    });
+  }
+  return () => {
+    authListeners.delete(listener);
+    if (authListeners.size === 0 && sharedAuthUnsubscribe) {
+      sharedAuthUnsubscribe();
+      sharedAuthUnsubscribe = null;
+    }
+  };
+}
 
 function accountToAtheneumUser(account: ScholarAccount): AtheneumUser {
   let storedDisplayName = account.displayName;
@@ -60,9 +170,17 @@ function accountToAtheneumUser(account: ScholarAccount): AtheneumUser {
   };
 }
 
+function safeGetItem(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 function getInitialUser(): AtheneumUser | null {
   if (typeof window === "undefined") return null;
-  if (localStorage.getItem(SIGNED_OUT_KEY) === "true") return null;
+  if (safeGetItem(SIGNED_OUT_KEY) === "true") return null;
 
   const session = getActiveLocalSession();
   if (session && session.id) {
@@ -76,7 +194,7 @@ export function useAuth() {
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     // If user is already explicitly signed out or has a cached local/guest session, no splash block needed
-    if (localStorage.getItem(SIGNED_OUT_KEY) === "true") return false;
+    if (safeGetItem(SIGNED_OUT_KEY) === "true") return false;
     return !getActiveLocalSession();
   });
 
@@ -84,7 +202,7 @@ export function useAuth() {
     setActiveUserId(user?.id ?? null);
   }, [user?.id]);
 
-  // Listen to live Firebase Auth state transitions
+  // Subscribe to a single shared Firebase Auth listener across all mounted hooks
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -92,57 +210,9 @@ export function useAuth() {
       setLoading(false);
     }, 1500);
 
-    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+    const unsubscribe = subscribeSharedFirebaseAuth((nextUser) => {
       window.clearTimeout(safetyTimeout);
-      if (fbUser) {
-        if (localStorage.getItem(SIGNED_OUT_KEY) === "true") {
-          setUser(null);
-          setActiveUserId(null);
-          setLoading(false);
-          return;
-        }
-        const account = firebaseUserToScholarAccount(fbUser);
-        const atheneumUser = accountToAtheneumUser(account);
-        setUser(atheneumUser);
-        setActiveUserId(atheneumUser.id);
-        setActiveLocalSession(account);
-        try {
-          localStorage.setItem(SCHOLAR_USER_KEY, JSON.stringify(atheneumUser));
-        } catch {
-          // ignore
-        }
-        if (!fbUser.isAnonymous) {
-          void syncUserProfileToFirestore({
-            uid: fbUser.uid,
-            displayName: atheneumUser.displayName,
-            email: atheneumUser.email,
-            photoURL: atheneumUser.photoURL,
-            studyGoalMinutes: atheneumUser.studyGoalMinutes,
-            streakDays: atheneumUser.streakDays,
-          }).catch(() => undefined);
-        }
-        window.dispatchEvent(new CustomEvent("atheneum_store_updated"));
-      } else {
-        // Keep local-PC / guest sessions intact if explicitly chosen, otherwise clear session cleanly
-        const localSession = getActiveLocalSession();
-        if (
-          localSession &&
-          (localSession.provider === "local" || localSession.provider === "guest") &&
-          localStorage.getItem(SIGNED_OUT_KEY) !== "true"
-        ) {
-          const u = accountToAtheneumUser(localSession);
-          setUser(u);
-          setActiveUserId(u.id);
-        } else {
-          setUser(null);
-          setActiveUserId(null);
-          try {
-            localStorage.removeItem(SCHOLAR_USER_KEY);
-          } catch {
-            // ignore
-          }
-        }
-      }
+      setUser((prev) => (isSameAtheneumUser(prev, nextUser) ? prev : nextUser));
       setLoading(false);
     });
 
@@ -157,11 +227,13 @@ export function useAuth() {
       const custom = e as CustomEvent<{ session: ScholarAccount | null }>;
       if (custom.detail?.session) {
         const u = accountToAtheneumUser(custom.detail.session);
-        setUser(u);
+        sharedLastUser = u;
         setActiveUserId(u.id);
+        setUser((prev) => (isSameAtheneumUser(prev, u) ? prev : u));
       } else {
-        setUser(null);
+        sharedLastUser = null;
         setActiveUserId(null);
+        setUser((prev) => (prev === null ? prev : null));
       }
     };
     window.addEventListener(AUTH_STATE_CHANGE_EVENT, handleAuthChange);
@@ -169,7 +241,8 @@ export function useAuth() {
   }, []);
 
   const saveUser = useCallback((updated: AtheneumUser | null) => {
-    setUser(updated);
+    sharedLastUser = updated;
+    setUser((prev) => (isSameAtheneumUser(prev, updated) ? prev : updated));
     setActiveUserId(updated?.id ?? null);
     if (typeof window !== "undefined") {
       try {
@@ -329,9 +402,11 @@ export function useAuth() {
     [user, saveUser],
   );
 
+  const session = useMemo(() => (user ? { user } : null), [user]);
+
   return {
     user,
-    session: user ? { user } : null,
+    session,
     loading,
     signInEmail,
     signInWithEmail: signInEmail,

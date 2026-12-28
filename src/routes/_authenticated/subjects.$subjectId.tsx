@@ -1,19 +1,18 @@
 import { useState, useEffect, useMemo } from "react";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { AddMaterialDialog } from "@/components/AddMaterialDialog";
 import { EditSubjectDialog } from "@/components/EditSubjectDialog";
-import { SubjectPlaylistHero } from "@/components/SubjectPlaylistHero";
-import { MaterialCard } from "@/components/MaterialCard";
-import { IntegratedStudyWorkspace } from "@/components/IntegratedStudyWorkspace";
-import { DocumentBody, ViewerSpinner } from "@/components/DocumentViewer";
+import { LibraryBookshelf } from "@/components/LibraryBookshelf";
+import { OpenBookSpread } from "@/components/OpenBookSpread";
+import { BrassShelfPlaque } from "@/components/RealWoodShelf";
+import { SubjectDeskBackdrop } from "@/components/SubjectDeskBackdrop";
+import { SubjectDeskStage } from "@/components/SubjectDeskStage";
 import { ShareDialog } from "@/components/ShareDialog";
 import { BackButton } from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -27,19 +26,16 @@ import {
   type Subject,
   subjectProgress,
   useCreateMaterial,
+  useDeleteMaterial,
   useDeleteSubject,
   useMaterials,
-  useReorderMaterials,
   useSubject,
+  useUpdateMaterial,
   useUpdateSubject,
 } from "@/lib/atheneum";
 import { applyPrivateUserStateToMaterials } from "@/lib/userPrivateState";
-import {
-  resolveDocumentResource,
-  uploadDocument,
-  registerPickedGoogleDriveFile,
-} from "@/lib/documents";
-import { docKind, storagePathFromUrl } from "@/lib/viewer";
+import { uploadDocument } from "@/lib/documents";
+import { storagePathFromUrl } from "@/lib/viewer";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -66,7 +62,6 @@ import {
 } from "@/lib/sharedLibrary";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAuth } from "@/hooks/useAuth";
-import { useGoogleDrive, openGoogleDrivePicker, requestGoogleDriveToken } from "@/lib/google-drive";
 import {
   Plus,
   Loader2,
@@ -75,20 +70,22 @@ import {
   Share2,
   Users,
   UserX,
-  Cloud,
-  FolderOpen,
   ArrowUpDown,
   BookOpen,
-  ExternalLink,
+  Monitor,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-type MaterialSortMode = "curated" | "title" | "recent";
+type ShelfFilter = "all" | "pdfs" | "playlists";
+type BookSortMode = "curated" | "title" | "recent";
 
 interface SubjectRouteSearchParams {
   shared?: string;
   token?: string;
+  book?: string;
+  chapter?: string;
 }
 
 export const Route = createFileRoute("/_authenticated/subjects/$subjectId")({
@@ -97,51 +94,69 @@ export const Route = createFileRoute("/_authenticated/subjects/$subjectId")({
     return {
       shared: typeof search.shared === "string" ? search.shared : undefined,
       token: typeof search.token === "string" ? search.token : undefined,
+      book: typeof search.book === "string" ? search.book : undefined,
+      chapter: typeof search.chapter === "string" ? search.chapter : undefined,
     };
   },
   head: () => ({
     meta: [
-      { title: "Subject — Atheneum" },
+      { title: "Subject Shelf — Kamimo" },
       {
         name: "description",
-        content: "Lectures, playlists, documents and notes for a single subject in Atheneum.",
+        content:
+          "Browse PDFs and YouTube playlists standing as hardcover books on your wooden subject shelf, and open any book into a two-page chapter spread.",
       },
-      { property: "og:title", content: "Subject — Atheneum" },
+      { property: "og:title", content: "Subject Shelf — Kamimo" },
       {
         property: "og:description",
-        content: "Watch lectures, resume progress and keep notes for this subject.",
+        content: "Real wooden subject shelves with hardcover books and chapters inside.",
       },
     ],
   }),
-  component: SubjectDetail,
+  component: SubjectShelfDetail,
 });
 
-function SubjectDetail() {
+function SubjectShelfDetail() {
   const { subjectId } = Route.useParams();
   const searchParams = useSearch({ from: "/_authenticated/subjects/$subjectId" });
   const navigate = useNavigate();
   const { user } = useAuth();
   const { displayName, email } = useUserProfile();
-  const drive = useGoogleDrive();
 
   const dbSubject = useSubject(subjectId);
   const dbMaterials = useMaterials(subjectId);
   const updateSubject = useUpdateSubject();
   const removeSubject = useDeleteSubject();
-  const createMaterial = useCreateMaterial(subjectId);
-  const reorderMaterials = useReorderMaterials();
+  const createBook = useCreateMaterial(subjectId);
+  const updateMaterial = useUpdateMaterial();
+  const deleteMaterial = useDeleteMaterial();
 
   const [editSubjectOpen, setEditSubjectOpen] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
-  const [isPickingFromDrive, setIsPickingFromDrive] = useState(false);
-  const [materialSort, setMaterialSort] = useState<MaterialSortMode>("curated");
+  const [addBookOpen, setAddBookOpen] = useState(false);
+  const [shelfFilter, setShelfFilter] = useState<ShelfFilter>("all");
+  const [bookSort, setBookSort] = useState<BookSortMode>("curated");
+  const [shelfViewMode, setShelfViewMode] = useState<"desk" | "shelf">("desk");
+  const [activeBookId, setActiveBookId] = useState<string | null>(
+    searchParams.book || searchParams.chapter || null,
+  );
+  const [isDragOverDropzone, setIsDragOverDropzone] = useState(false);
+  const [isUploadingDropped, setIsUploadingDropped] = useState(false);
 
   const retrievedRecord = useMemo(() => getRetrievedSubject(subjectId), [subjectId]);
   const publishedRecord = useMemo(() => getPublishedSubjectMeta(subjectId), [subjectId]);
   const [fetchedSharedRecord, setFetchedSharedRecord] = useState<SharedSubjectRecord | null>(null);
   const [isFetchingShared, setIsFetchingShared] = useState(false);
 
-  // Resolve shared subject record locally if opened via share code/token or shared library
+  // Sync URL book/chapter param when navigating from bookmarks or command palette
+  useEffect(() => {
+    const target = searchParams.book || searchParams.chapter;
+    if (target) {
+      setActiveBookId(target);
+    }
+  }, [searchParams.book, searchParams.chapter]);
+
+  // Resolve shared subject record locally if opened via share code/token
   useEffect(() => {
     if (!subjectId || dbSubject.data) return;
     let cancelled = false;
@@ -164,17 +179,6 @@ function SubjectDetail() {
       cancelled = true;
     };
   }, [subjectId, searchParams.token, dbSubject.data]);
-
-  // Signal study session start to trigger default focus playlist
-  useEffect(() => {
-    if (typeof window !== "undefined" && subjectId) {
-      window.dispatchEvent(
-        new CustomEvent("atheneum:session:start", {
-          detail: { subjectId },
-        }),
-      );
-    }
-  }, [subjectId]);
 
   const sharedCandidate = fetchedSharedRecord || retrievedRecord || publishedRecord;
 
@@ -215,9 +219,7 @@ function SubjectDetail() {
   }, [dbSubject.data, sharedCandidate, user?.id, user?.email, email, displayName]);
 
   const activeSubject: Subject | null = useMemo(() => {
-    if (accessEvaluation.isRevoked && !accessEvaluation.isOwner) {
-      return null;
-    }
+    if (accessEvaluation.isRevoked && !accessEvaluation.isOwner) return null;
     if (dbSubject.data) return dbSubject.data;
     if (sharedCandidate) {
       return {
@@ -252,8 +254,7 @@ function SubjectDetail() {
 
   const collaboratorsCount = useMemo(() => {
     if (!subjectId) return 0;
-    const list = getSubjectCollaborators(subjectId);
-    return list.filter((c) => c.status !== "revoked").length;
+    return getSubjectCollaborators(subjectId).filter((c) => c.status !== "revoked").length;
   }, [subjectId]);
 
   useEffect(() => {
@@ -276,8 +277,7 @@ function SubjectDetail() {
     return displayName || "Scholar";
   }, [fetchedSharedRecord, retrievedRecord, publishedRecord, displayName]);
 
-  // Reorderable materials state
-  const rawMaterials = useMemo(() => {
+  const books = useMemo(() => {
     if (dbMaterials.data && dbMaterials.data.length > 0) return dbMaterials.data;
     const shared = retrievedRecord || fetchedSharedRecord || publishedRecord;
     if (shared?.materials && shared.materials.length > 0) {
@@ -286,12 +286,6 @@ function SubjectDetail() {
     return dbMaterials.data ?? [];
   }, [dbMaterials.data, retrievedRecord, fetchedSharedRecord, publishedRecord, user?.id]);
 
-  const [orderedItems, setOrderedItems] = useState<Material[]>([]);
-  const [draggedId, setDraggedId] = useState<string | null>(null);
-  const [isDragOverDropzone, setIsDragOverDropzone] = useState(false);
-  const [isUploadingDropped, setIsUploadingDropped] = useState(false);
-
-  // Record recent access
   useEffect(() => {
     if (activeSubject) {
       recordRecentAccess({
@@ -302,75 +296,106 @@ function SubjectDetail() {
     }
   }, [activeSubject]);
 
-  useEffect(() => {
-    setOrderedItems(rawMaterials);
-  }, [rawMaterials]);
-
-  const items = orderedItems.length > 0 ? orderedItems : rawMaterials;
-  const sortedItems = useMemo(() => {
-    if (materialSort === "title") {
-      return [...items].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+  const sortedBooks = useMemo(() => {
+    if (bookSort === "title") {
+      return [...books].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
     }
-    if (materialSort === "recent") {
-      return [...items].sort((a, b) => {
+    if (bookSort === "recent") {
+      return [...books].sort((a, b) => {
         const tA = new Date(a.updated_at || a.created_at || 0).getTime();
         const tB = new Date(b.updated_at || b.created_at || 0).getTime();
         return tB - tA;
       });
     }
-    return items;
-  }, [items, materialSort]);
+    return books;
+  }, [books, bookSort]);
 
-  const videoMaterials = sortedItems.filter(
-    (m) =>
-      m.kind === "video" ||
-      m.kind === "playlist" ||
-      Boolean(m.playlist_id) ||
-      Boolean(m.youtube_id),
-  );
-  const documents = sortedItems.filter((m) => m.kind === "document");
-  const progress = subjectProgress(items);
+  const filteredBooks = useMemo(() => {
+    if (shelfFilter === "pdfs") return sortedBooks.filter((m) => m.kind === "document");
+    if (shelfFilter === "playlists") {
+      return sortedBooks.filter(
+        (m) =>
+          m.kind === "video" ||
+          m.kind === "playlist" ||
+          Boolean(m.playlist_id) ||
+          Boolean(m.youtube_id),
+      );
+    }
+    return sortedBooks;
+  }, [sortedBooks, shelfFilter]);
 
+  const activeBook = useMemo(() => {
+    if (!activeBookId) return null;
+    return sortedBooks.find((m) => m.id === activeBookId) || null;
+  }, [sortedBooks, activeBookId]);
+
+  const activeBookIndex = activeBook ? sortedBooks.findIndex((m) => m.id === activeBook.id) : -1;
+
+  const progress = subjectProgress(books);
+  const totalChapters = books.reduce((sum, b) => sum + 1 + (b.chapters?.length ?? 0), 0);
   const category = inferSubjectCategory(activeSubject?.name || "", activeSubject?.description);
 
-  // Drag and drop reordering handlers (Owner only)
-  const handleDragStart = (id: string) => {
-    if (isReadOnly) return;
-    setDraggedId(id);
+  const isDirectDocumentBook = (book: Material) =>
+    book.kind === "document" && !book.playlist_id && !book.youtube_id;
+
+  const navigateToDocumentViewer = (book: Material, replace = false) => {
+    const rawUrl = (book.url || "").trim();
+    const isDirectWebUrl =
+      rawUrl.startsWith("http://") ||
+      rawUrl.startsWith("https://") ||
+      rawUrl.startsWith("blob:") ||
+      rawUrl.startsWith("data:");
+    const storedPath = !isDirectWebUrl
+      ? storagePathFromUrl(rawUrl) || rawUrl || undefined
+      : undefined;
+    void navigate({
+      to: "/viewer",
+      search: {
+        path: storedPath,
+        url: isDirectWebUrl ? rawUrl : undefined,
+        name: book.title || "Document",
+        subjectId,
+        token: searchParams.token,
+      },
+      replace,
+    });
   };
 
-  const handleDragOverItem = (e: React.DragEvent, targetId: string) => {
-    e.preventDefault();
-    if (isReadOnly || !draggedId || draggedId === targetId) return;
+  // If a document book was deep-linked via ?book= or ?chapter=, open it straight in the full PDF viewer
+  useEffect(() => {
+    if (!activeBook) return;
+    if (isDirectDocumentBook(activeBook)) {
+      setActiveBookId(null);
+      navigateToDocumentViewer(activeBook, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeBook?.id]);
 
-    const sourceIdx = orderedItems.findIndex((m) => m.id === draggedId);
-    const targetIdx = orderedItems.findIndex((m) => m.id === targetId);
-    if (sourceIdx < 0 || targetIdx < 0) return;
-
-    const next = [...orderedItems];
-    const [removed] = next.splice(sourceIdx, 1);
-    next.splice(targetIdx, 0, removed!);
-    setOrderedItems(next);
-  };
-
-  const handleDragEnd = async () => {
-    setDraggedId(null);
-    if (orderedItems.length > 0 && !isReadOnly) {
-      const updates = orderedItems.map((item, idx) => ({ id: item.id, position: idx }));
-      try {
-        await reorderMaterials.mutateAsync(updates);
-      } catch (err) {
-        console.warn("[handleDragEnd] Reordering persist notice:", err);
-      }
+  const openBook = (book: Material) => {
+    if (activeSubject) {
+      recordRecentAccess({
+        subjectId: activeSubject.id,
+        subjectName: activeSubject.name,
+        subjectColor: activeSubject.color,
+        materialId: book.id,
+      });
+    }
+    if (isDirectDocumentBook(book)) {
+      navigateToDocumentViewer(book);
+      return;
+    }
+    setActiveBookId(book.id);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
-  // External file drop handler for quick upload (Owner only)
+  // Drag-and-drop external PDFs/files directly onto this subject shelf as new hardcover books
   const handleFileDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOverDropzone(false);
     if (isReadOnly) {
-      toast.error("External shared subjects are read-only.");
+      toast.error("Shared read-only shelves cannot be modified.");
       return;
     }
 
@@ -379,90 +404,73 @@ function SubjectDetail() {
 
     setIsUploadingDropped(true);
     toast.loading(
-      `Saving to PC Vault... (${droppedFiles.length} file${droppedFiles.length > 1 ? "s" : ""})`,
-      { id: "drop-upload" },
+      `Binding ${droppedFiles.length} ${droppedFiles.length === 1 ? "book" : "books"} onto shelf…`,
+      { id: "drop-book-upload" },
     );
 
     try {
+      let added = 0;
+      let skipped = 0;
       for (const file of droppedFiles) {
-        const [doc] = await uploadDocument(file, { subjectId });
-        if (doc) {
-          await createMaterial.mutateAsync({
-            kind: "document",
-            title: file.name,
-            url: doc.id,
-            youtube_id: null,
-            playlist_id: null,
-          });
+        try {
+          const [doc] = await uploadDocument(file, { subjectId });
+          if (doc) {
+            await createBook.mutateAsync({
+              kind: "document",
+              title: file.name.replace(/\.[^.]+$/, ""),
+              url: doc.id,
+              youtube_id: null,
+              playlist_id: null,
+            });
+            added++;
+          }
+        } catch (fileErr) {
+          skipped++;
+          toast.error(fileErr instanceof Error ? fileErr.message : `Could not add ${file.name}`);
         }
       }
-      toast.success(`Saved to your PC Vault and added to ${activeSubject?.name || "subject"}`, {
-        id: "drop-upload",
-      });
+      if (added > 0) {
+        toast.success(
+          `Placed ${added} ${added === 1 ? "book" : "books"} on “${activeSubject?.name || "shelf"}”${skipped > 0 ? ` (${skipped} skipped)` : ""}.`,
+          { id: "drop-book-upload" },
+        );
+      } else {
+        toast.dismiss("drop-book-upload");
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save dropped files", {
-        id: "drop-upload",
+        id: "drop-book-upload",
       });
     } finally {
       setIsUploadingDropped(false);
     }
   };
 
-  const handlePickFromDrive = async () => {
-    if (isReadOnly) return;
-    setIsPickingFromDrive(true);
-    try {
-      const token = await requestGoogleDriveToken("", user?.email || email || undefined);
-      const picked = await openGoogleDrivePicker({ token, multiSelect: true });
-      if (picked.length === 0) return;
-
-      for (const file of picked) {
-        const doc = await registerPickedGoogleDriveFile(file, subjectId);
-        await createMaterial.mutateAsync({
-          kind: "document",
-          title: doc.name,
-          url: doc.id,
-          youtube_id: null,
-          playlist_id: null,
-        });
-      }
-      toast.success(
-        `Linked ${picked.length} ${picked.length === 1 ? "file" : "files"} from Google Drive.`,
-      );
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not open Google Drive Picker");
-    } finally {
-      setIsPickingFromDrive(false);
-    }
-  };
-
   if ((dbSubject.isLoading || isFetchingShared) && !activeSubject) {
     return (
       <AppShell>
-        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-44 w-full rounded-xl" />
       </AppShell>
     );
   }
 
-  // Handle Revoked Access Immediately
   if (accessEvaluation.isRevoked && !accessEvaluation.isOwner) {
     return (
       <AppShell>
-        <div className="max-w-xl mx-auto my-12 rounded-2xl border border-red-500/30 bg-red-500/5 p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-600 border border-red-500/20 mb-4">
+        <div className="max-w-xl mx-auto my-12 rounded-xl border border-destructive/30 bg-card p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-4">
             <UserX className="h-6 w-6" />
           </div>
           <h2 className="font-serif text-xl font-semibold text-foreground">Access Revoked</h2>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            The owner of this shared subject ({ownerName}) has revoked or restricted your access
-            permissions.
+            The owner of this shared shelf ({ownerName}) has restricted your access.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Button asChild variant="outline">
-              <Link to="/shared">Go to Shared Library</Link>
+              <Link to="/shared">Back to Shared Library</Link>
             </Button>
             <Button asChild>
-              <Link to="/dashboard">Personal Vault</Link>
+              <Link to="/dashboard">Back to Library Vault</Link>
             </Button>
           </div>
         </div>
@@ -473,570 +481,532 @@ function SubjectDetail() {
   if (!activeSubject) {
     return (
       <AppShell>
-        <h1 className="font-serif text-3xl">Subject not found</h1>
-        <p className="mt-2 text-muted-foreground">
-          This subject may have been deleted or the share link has expired.
-        </p>
-        <Button asChild className="mt-6">
-          <Link to="/dashboard">Back to dashboard</Link>
-        </Button>
+        <div className="max-w-lg mx-auto my-16 text-center space-y-4">
+          <h1 className="font-serif text-3xl font-semibold">Shelf not found</h1>
+          <p className="text-sm text-muted-foreground">
+            This subject shelf may have been removed or the share link expired.
+          </p>
+          <Button asChild className="mt-2">
+            <Link to="/dashboard">Back to Library Vault</Link>
+          </Button>
+        </div>
       </AppShell>
     );
   }
 
-  return (
-    <AppShell>
-      {/* Top Breadcrumb & Ownership Status */}
-      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-        <BackButton
-          label={isReceiver ? "Back to Shared Library" : "Back to Studies"}
-          fallback={isReceiver ? "/shared" : "/dashboard"}
-          className="mb-0"
-        />
+  const pdfBooksCount = sortedBooks.filter((m) => m.kind === "document").length;
+  const playlistBooksCount = sortedBooks.filter(
+    (m) =>
+      m.kind === "video" ||
+      m.kind === "playlist" ||
+      Boolean(m.playlist_id) ||
+      Boolean(m.youtube_id),
+  ).length;
 
-        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
-          {isReceiver ? (
-            <span>
-              Shared by <strong className="text-foreground">{ownerName}</strong> ·{" "}
-              <span className="uppercase">{accessEvaluation.role}</span>
-            </span>
-          ) : (
-            <span className="flex items-center gap-2">
-              <span>Owner</span>
-              {collaboratorsCount > 0 && (
-                <>
-                  <span>·</span>
-                  <span className="inline-flex items-center gap-1 tabular-nums">
-                    <Users className="h-3 w-3" />
-                    {collaboratorsCount}{" "}
-                    {collaboratorsCount === 1 ? "collaborator" : "collaborators"}
-                  </span>
-                </>
-              )}
-            </span>
-          )}
-        </div>
-      </div>
+  const isActiveVideoBook = Boolean(
+    activeBook &&
+    (activeBook.kind === "playlist" ||
+      activeBook.kind === "video" ||
+      Boolean(activeBook.playlist_id) ||
+      Boolean(activeBook.youtube_id)),
+  );
+  const isFullDeskView = !activeBook && shelfViewMode === "desk";
+  const isFullbleedPage = isFullDeskView || isActiveVideoBook;
+  const parentBackTo = isReceiver ? "/shared" : "/dashboard";
+  const parentBackLabel = isReceiver ? "Back to Shared Library" : "Back to Library Vault";
 
-      <section className="border-b pb-8">
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <span
-            className="h-2.5 w-2.5 rounded-full shrink-0"
-            style={{ backgroundColor: activeSubject.color }}
-            aria-hidden
-          />
-          <p className="eyebrow">{isReceiver ? "Shared Subject" : "Course of study"}</p>
-          <span className="text-muted-foreground/50">·</span>
-          <span className="font-mono text-[11px] text-muted-foreground">{category.name}</span>
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            {/* Subject Title (Editable for Owner, Static for Receiver) */}
-            {isReadOnly ? (
-              <h1 className="font-serif text-4xl sm:text-5xl font-medium tracking-tight text-foreground">
-                {activeSubject.name}
-              </h1>
-            ) : (
-              <InlineEdit
-                value={activeSubject.name}
-                label="Subject title"
-                className="font-serif text-4xl sm:text-5xl font-medium tracking-tight hover:bg-muted/40 px-2 py-1 -ml-2 rounded-lg block"
-                inputClassName="font-serif text-3xl sm:text-4xl max-w-xl"
-                onSave={async (nextName) => {
-                  if (!nextName || nextName === activeSubject.name) return;
-                  await updateSubject.mutateAsync({ id: subjectId, name: nextName });
-                  toast.success("Subject title updated");
-                }}
-              />
-            )}
-
-            {/* Subject Description (Editable for Owner, Static for Receiver) */}
-            {isReadOnly ? (
-              <p className="mt-2 max-w-2xl text-sm text-muted-foreground leading-relaxed">
-                {activeSubject.description || "No description provided."}
-              </p>
-            ) : (
-              <InlineEdit
-                value={activeSubject.description || ""}
-                label="Subject description"
-                placeholder="Add course description, syllabus, or lecture schedule…"
-                multiline
-                className="mt-2 max-w-2xl text-sm text-muted-foreground hover:bg-muted/40 px-2 py-1 -ml-2 rounded-lg block"
-                inputClassName="text-sm max-w-2xl"
-                onSave={async (nextDesc) => {
-                  await updateSubject.mutateAsync({ id: subjectId, description: nextDesc || null });
-                  toast.success("Subject description updated");
-                }}
-              />
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Open in Full Atelier PDF Studio */}
-            <Button
-              asChild
-              variant="outline"
-              size="default"
-              className="gap-1.5 border-border hover:border-primary/50"
-            >
-              <Link
-                to="/viewer"
-                search={{
-                  path: documents[0]
-                    ? storagePathFromUrl(documents[0].url) || documents[0].url
-                    : undefined,
-                  name: documents[0]?.title,
-                  subjectId,
-                }}
-              >
-                <BookOpen className="h-4 w-4 text-primary" />
-                <span>Atelier PDF</span>
-              </Link>
-            </Button>
-
-            {/* Share & Access Management Button */}
-            <Button
-              variant="outline"
-              size="default"
-              onClick={() => setShareDialogOpen(true)}
-              className="gap-1.5 border-border"
-            >
-              <Share2 className="h-4 w-4 text-primary" />
-              <span>{isReceiver ? "Share Link" : "Share & Access"}</span>
-              {!isReceiver && collaboratorsCount > 0 && (
-                <span className="font-mono text-[11px] text-primary tabular-nums">
-                  · {collaboratorsCount}
-                </span>
-              )}
-            </Button>
-
-            {/* Owner-only controls: Edit Subject and Add Material */}
-            {!isReadOnly && (
-              <>
-                <Button variant="outline" size="default" onClick={() => setEditSubjectOpen(true)}>
-                  <Pencil className="mr-2 h-4 w-4" /> Edit
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="default"
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" /> Delete
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete subject “{activeSubject.name}”?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This will permanently delete this subject and all {items.length} study{" "}
-                        {items.length === 1 ? "material" : "materials"} associated with it. This
-                        action cannot be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        onClick={async () => {
-                          try {
-                            await removeSubject.mutateAsync(subjectId);
-                            toast.success("Subject deleted");
-                            void navigate({ to: "/dashboard" });
-                          } catch (err) {
-                            toast.error(
-                              err instanceof Error ? err.message : "Failed to delete subject",
-                            );
-                          }
-                        }}
-                      >
-                        Delete subject
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-                <AddMaterialDialog
-                  subjectId={subjectId}
-                  trigger={
-                    <Button size="default">
-                      <Plus className="mr-2 h-4 w-4" /> Add material
-                    </Button>
-                  }
-                />
-              </>
-            )}
-          </div>
-        </div>
-
-        {!isReadOnly && (
-          <EditSubjectDialog
-            id={subjectId}
-            initialName={activeSubject.name}
-            initialDescription={activeSubject.description}
-            initialColor={activeSubject.color}
-            open={editSubjectOpen}
-            onOpenChange={setEditSubjectOpen}
-          />
-        )}
-
-        <ShareDialog
-          open={shareDialogOpen}
-          onOpenChange={setShareDialogOpen}
-          resourceType="subject"
-          resourceId={subjectId}
-          resourceTitle={activeSubject.name}
-        />
-
-        <div className="mt-6 max-w-md space-y-2">
-          <Progress value={progress.percent} className="h-2" />
-          <p className="text-sm text-muted-foreground">
-            {progress.watched} of {progress.total} materials completed · {progress.percent}%
-          </p>
-        </div>
-      </section>
-
-      {/* Integrated Study Workspace: Media Player / Documents + Scratchpad */}
-      {videoMaterials.length > 0 ? (
-        <section className="mt-8">
-          <IntegratedStudyWorkspace
-            subjectId={subjectId}
-            subjectName={activeSubject.name}
-            activeMediaTitle={videoMaterials[0]?.title}
-            readOnly={isReadOnly}
-          >
-            <SubjectPlaylistHero
-              videos={videoMaterials}
-              subjectName={activeSubject.name}
-              subjectColor={activeSubject.color}
-              subjectId={subjectId}
-              readOnly={isReadOnly}
-            />
-          </IntegratedStudyWorkspace>
-        </section>
-      ) : null}
-
-      {/* External Drag and Drop File Dropzone (Owner only) */}
-      {!isReadOnly && (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragOverDropzone(true);
-          }}
-          onDragLeave={() => setIsDragOverDropzone(false)}
-          onDrop={handleFileDrop}
+  const sharedActionControls = (
+    <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {/* Desk vs. Wood Shelf switcher */}
+      <div className="flex items-center gap-1 rounded-[7px] border border-white/15 bg-black/45 p-0.5 backdrop-blur-xs">
+        <button
+          type="button"
+          onClick={() => setShelfViewMode("desk")}
           className={cn(
-            "mt-8 rounded-xl border-2 border-dashed p-4 text-center transition-all",
-            isDragOverDropzone
-              ? "border-primary bg-primary/10 shadow-lg scale-[1.01]"
-              : "border-muted-foreground/20 hover:border-primary/40 bg-card/40",
+            "inline-flex h-7 items-center gap-1 rounded-[5px] px-2.5 text-[10px] transition-all cursor-pointer",
+            shelfViewMode === "desk"
+              ? "comic-caption-box-subtle text-[#120e08]"
+              : "text-white/75 hover:text-white hover:bg-white/10",
           )}
         >
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2 text-xs text-muted-foreground">
-            {isUploadingDropped ? (
-              <div className="flex items-center gap-2 text-primary font-medium">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Saving directly to your Local PC Vault…</span>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <div className="flex items-center gap-1.5 font-medium text-foreground">
-                  <Cloud className="h-4 w-4 text-primary" />
-                  <span>
-                    {drive.isConnected && drive.activeProvider === "google_drive"
-                      ? `PC Vault + Google Drive (${drive.account?.emailAddress || "Atheneum folder"})`
-                      : "Storage: Local PC Vault"}
-                  </span>
-                </div>
-                {drive.quotaWarning && (
-                  <span className="text-amber-600 dark:text-amber-400 font-medium">
-                    · {drive.quotaWarning}
-                  </span>
-                )}
-                <span className="hidden sm:inline text-muted-foreground/40">·</span>
-                <span>
-                  <strong>Drop PDF or study files here</strong> (PDF, Word, Excel, PPTX, Text)
-                </span>
-                <span className="hidden sm:inline text-muted-foreground/40">·</span>
-                {drive.isConnected ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={isPickingFromDrive}
-                    onClick={() => void handlePickFromDrive()}
-                    className="h-7 px-2.5 text-xs gap-1.5"
-                  >
-                    <FolderOpen className="h-3.5 w-3.5" />
-                    <span>{isPickingFromDrive ? "Opening Picker…" : "Pick from Google Drive"}</span>
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={drive.isLoading}
-                    onClick={() =>
-                      void drive.connect(user?.email || email || undefined).then(() => {
-                        toast.success("Google Drive connected to Atheneum!");
-                      })
-                    }
-                    className="h-7 px-2.5 text-xs gap-1.5"
-                  >
-                    <Cloud className="h-3.5 w-3.5" />
-                    <span>Connect Google Drive</span>
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+          <Monitor className="h-3 w-3" />
+          <span>Desk</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShelfViewMode("shelf")}
+          className={cn(
+            "inline-flex h-7 items-center gap-1 rounded-[5px] px-2.5 text-[10px] transition-all cursor-pointer",
+            shelfViewMode === "shelf"
+              ? "comic-caption-box-subtle text-[#120e08]"
+              : "text-white/75 hover:text-white hover:bg-white/10",
+          )}
+        >
+          <BookOpen className="h-3 w-3" />
+          <span>Shelf</span>
+        </button>
+      </div>
 
-      <Tabs
-        defaultValue={
-          videoMaterials.length > 0 ? "videos" : documents.length > 0 ? "documents" : "all"
-        }
-        className="mt-8"
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => setShareDialogOpen(true)}
+        className="h-8 gap-1.5 text-[11px] border-white/20 bg-black/40 text-white hover:bg-white/20 cursor-pointer backdrop-blur-xs"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
-            <TabsTrigger value="videos">Videos ({videoMaterials.length})</TabsTrigger>
-            <TabsTrigger value="documents">Documents ({documents.length})</TabsTrigger>
-            <TabsTrigger value="reader">Atelier PDF ({documents.length})</TabsTrigger>
-            <TabsTrigger value="all">All ({items.length})</TabsTrigger>
-          </TabsList>
+        <Share2 className="h-3.5 w-3.5 text-[#67e8f9]" />
+        <span className="hidden sm:inline">Share</span>
+      </Button>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {items.length > 1 && !isReadOnly && materialSort === "curated" && (
-              <span className="text-[11px] text-muted-foreground">Drag cards (⋮⋮) to reorder</span>
-            )}
+      {!isReadOnly && (
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setEditSubjectOpen(true)}
+            className="h-8 gap-1.5 text-[11px] border-white/20 bg-black/40 text-white hover:bg-white/20 cursor-pointer backdrop-blur-xs"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Plaque</span>
+          </Button>
 
-            <Select
-              value={materialSort}
-              onValueChange={(v) => setMaterialSort(v as MaterialSortMode)}
-            >
-              <SelectTrigger className="h-8 w-[148px] text-xs bg-card border-border/80">
-                <ArrowUpDown className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
-                <SelectValue placeholder="Sort items" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="curated">Curated Order</SelectItem>
-                <SelectItem value="title">Title (A–Z)</SelectItem>
-                <SelectItem value="recent">Newest First</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-[11px] border-red-400/35 bg-red-500/20 text-red-200 hover:bg-red-500/35 hover:text-white cursor-pointer backdrop-blur-xs"
+                aria-label="Remove shelf"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Remove “{activeSubject.name}” shelf?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This permanently removes this shelf and all {books.length}{" "}
+                  {books.length === 1 ? "book" : "books"} inside it.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={async () => {
+                    try {
+                      await removeSubject.mutateAsync(subjectId);
+                      toast.success("Shelf removed from library");
+                      void navigate({ to: "/dashboard" });
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : "Failed to remove shelf");
+                    }
+                  }}
+                >
+                  Remove shelf
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
-        <TabsContent value="videos" className="mt-6">
-          <MaterialGrid
-            items={videoMaterials}
-            readOnly={isReadOnly || materialSort !== "curated"}
-            empty="No video lectures or playlists added to this subject yet. Use 'Add material' above."
-            onDragStart={handleDragStart}
-            onDragOverItem={handleDragOverItem}
-            onDragEnd={handleDragEnd}
-          />
-        </TabsContent>
+          <button
+            type="button"
+            onClick={() => setAddBookOpen(true)}
+            className="comic-caption-box inline-flex h-8 items-center gap-1.5 px-3.5 text-[11px] cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5 stroke-[2.6]" />
+            <span>Add Book</span>
+          </button>
+        </>
+      )}
+    </div>
+  );
 
-        <TabsContent value="documents" className="mt-6">
-          <MaterialGrid
-            items={documents}
-            readOnly={isReadOnly || materialSort !== "curated"}
-            empty="No documents attached to this subject yet. Drop files above or use 'Add material'."
-            onDragStart={handleDragStart}
-            onDragOverItem={handleDragOverItem}
-            onDragEnd={handleDragEnd}
-          />
-        </TabsContent>
+  return (
+    <AppShell variant={isFullbleedPage ? "fullbleed" : "default"}>
+      {/* Only mount blurred duplicate backdrop for shelf or open-book views, NEVER behind the full-screen desk or monitor playlist viewer! */}
+      {!isFullbleedPage && <SubjectDeskBackdrop intensity={activeBook ? "reader" : "shelf"} />}
 
-        <TabsContent value="reader" className="mt-6">
-          <SubjectAtelierPdfPane
+      {isFullDeskView ? (
+        <div className="comic-vault relative flex w-full flex-1 flex-col">
+          <SubjectDeskStage
             subjectId={subjectId}
             subjectName={activeSubject.name}
-            documents={documents}
-            shareToken={searchParams.token}
-          />
-        </TabsContent>
+            books={filteredBooks}
+            allBooksCount={sortedBooks.length}
+            pdfCount={pdfBooksCount}
+            playlistCount={playlistBooksCount}
+            shelfFilter={shelfFilter}
+            onShelfFilterChange={setShelfFilter}
+            bookSort={bookSort}
+            onBookSortChange={setBookSort}
+            readOnly={isReadOnly}
+            isDirectDocumentBook={isDirectDocumentBook}
+            onAddBook={!isReadOnly ? () => setAddBookOpen(true) : undefined}
+            onOpenBook={openBook}
+            isDragOverDropzone={isDragOverDropzone}
+            isUploadingDropped={isUploadingDropped}
+            onFileDragOver={(e) => {
+              if (e.dataTransfer.types.includes("Files")) {
+                e.preventDefault();
+                setIsDragOverDropzone(true);
+              }
+            }}
+            onFileDragLeave={() => setIsDragOverDropzone(false)}
+            onFileDrop={handleFileDrop}
+            headerSlot={
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <BackButton
+                    label={parentBackLabel}
+                    to={parentBackTo}
+                    className="comic-caption-box-subtle mb-0 px-3 py-1.5 text-[11px] hover:brightness-105 shrink-0"
+                  />
+                  <div className="flex items-center gap-2 min-w-0 rounded-[8px] border border-white/15 bg-[rgba(12,10,22,0.72)] px-3 py-1 backdrop-blur-md">
+                    <BrassShelfPlaque
+                      label={isReceiver ? "Borrowed Shelf" : "Subject Shelf"}
+                      accentColor={activeSubject.color}
+                    />
+                    {isReadOnly ? (
+                      <h1 className="comic-shelf-title text-sm sm:text-base font-bold text-[#fdf7ec] truncate max-w-[200px] sm:max-w-[300px]">
+                        {activeSubject.name}
+                      </h1>
+                    ) : (
+                      <InlineEdit
+                        value={activeSubject.name}
+                        label="Shelf title"
+                        className="comic-shelf-title text-sm sm:text-base font-bold text-[#fdf7ec] hover:bg-white/10 px-1.5 py-0.5 rounded truncate max-w-[200px] sm:max-w-[300px]"
+                        inputClassName="comic-input-clean font-serif text-base max-w-xs"
+                        onSave={async (nextName) => {
+                          if (!nextName || nextName === activeSubject.name) return;
+                          await updateSubject.mutateAsync({ id: subjectId, name: nextName });
+                          toast.success("Shelf plaque updated");
+                        }}
+                      />
+                    )}
+                    <span className="hidden lg:inline font-mono text-[10px] text-[#f3e6cf]/80 tabular-nums shrink-0">
+                      {books.length} {books.length === 1 ? "book" : "books"}
+                      {books.length > 0 ? ` · ${progress.percent}%` : ""}
+                    </span>
+                  </div>
+                </div>
 
-        <TabsContent value="all" className="mt-6">
-          <MaterialGrid
-            items={sortedItems}
-            readOnly={isReadOnly || materialSort !== "curated"}
-            empty={
-              isReadOnly
-                ? "No course materials published in this shared curriculum."
-                : "No study materials added yet. Use 'Add material' or drop files above."
+                {sharedActionControls}
+              </div>
             }
-            onDragStart={handleDragStart}
-            onDragOverItem={handleDragOverItem}
-            onDragEnd={handleDragEnd}
+            onDeleteBook={
+              !isReadOnly
+                ? async (id) => {
+                    await deleteMaterial.mutateAsync(id);
+                  }
+                : undefined
+            }
+            onToggleWatched={
+              !isReadOnly
+                ? async (book) => {
+                    await updateMaterial.mutateAsync({
+                      id: book.id,
+                      watched: !book.watched,
+                    });
+                    toast.success(!book.watched ? "Book stamped READ" : "Marked unread");
+                  }
+                : undefined
+            }
           />
-        </TabsContent>
-      </Tabs>
-    </AppShell>
-  );
-}
-
-function SubjectAtelierPdfPane({
-  subjectId,
-  subjectName,
-  documents,
-  shareToken,
-}: {
-  subjectId: string;
-  subjectName: string;
-  documents: Material[];
-  shareToken?: string;
-}) {
-  const [selectedId, setSelectedId] = useState<string>(() => documents[0]?.id ?? "");
-
-  useEffect(() => {
-    if (!documents.some((d) => d.id === selectedId)) {
-      setSelectedId(documents[0]?.id ?? "");
-    }
-  }, [documents, selectedId]);
-
-  const activeDoc = documents.find((d) => d.id === selectedId) || documents[0];
-  const storedPath = activeDoc ? storagePathFromUrl(activeDoc.url) || activeDoc.url : "";
-
-  const resolvedQuery = useQuery({
-    queryKey: ["subject-inline-doc", activeDoc?.id, storedPath, shareToken],
-    queryFn: () => resolveDocumentResource(storedPath, activeDoc?.title || "Document", shareToken),
-    enabled: Boolean(activeDoc && storedPath),
-    staleTime: 10 * 60 * 1000,
-  });
-
-  if (documents.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center space-y-3">
-        <BookOpen className="mx-auto h-8 w-8 text-primary/70" />
-        <h3 className="font-serif text-lg font-medium text-foreground">
-          No PDFs or Documents in {subjectName} Yet
-        </h3>
-        <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
-          Drop PDFs above, upload files to this subject, or launch the full Atelier PDF Studio to
-          read directly from your computer.
-        </p>
-        <div className="pt-1">
-          <Button asChild size="sm" className="gap-1.5 text-xs">
-            <Link to="/viewer" search={{ subjectId }}>
-              <FolderOpen className="h-3.5 w-3.5" /> Open Atelier PDF Studio
-            </Link>
-          </Button>
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <BookOpen className="h-4 w-4 text-primary shrink-0" />
-          <Select value={activeDoc?.id} onValueChange={setSelectedId}>
-            <SelectTrigger className="h-8 max-w-sm text-xs bg-background">
-              <SelectValue placeholder="Choose a document to read" />
-            </SelectTrigger>
-            <SelectContent>
-              {documents.map((doc) => (
-                <SelectItem key={doc.id} value={doc.id}>
-                  {doc.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {activeDoc && (
-          <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5">
-            <Link
-              to="/viewer"
-              search={{
-                path: storedPath,
-                name: activeDoc.title,
-                subjectId,
-                token: shareToken,
-              }}
-            >
-              <ExternalLink className="h-3.5 w-3.5 text-primary" />
-              <span>Open Full Studio</span>
-            </Link>
-          </Button>
-        )}
-      </div>
-
-      {resolvedQuery.isLoading ? (
-        <ViewerSpinner label="Opening document in Atelier…" name={activeDoc?.title} />
-      ) : resolvedQuery.data ? (
-        <DocumentBody
-          src={resolvedQuery.data.viewUrl}
-          name={activeDoc?.title || "Document"}
-          kind={docKind(resolvedQuery.data.filename || activeDoc?.title || "pdf")}
-          subjectName={subjectName}
-        />
       ) : (
-        <div className="rounded-xl border border-border bg-card p-8 text-center space-y-3">
-          <p className="text-sm text-foreground font-serif">
-            Attach or open “{activeDoc?.title}” in the full Atelier PDF Studio.
-          </p>
-          <Button asChild size="sm" className="text-xs gap-1.5">
-            <Link
-              to="/viewer"
-              search={{
-                path: storedPath,
-                name: activeDoc?.title,
-                subjectId,
-                token: shareToken,
+        <div className="relative z-10">
+          {/* Top Return Breadcrumb (shown when on wood shelf; OpenBook/Hologram have their own return button) */}
+          {!activeBook && (
+            <div className="comic-vault flex items-center justify-between gap-3 mb-4 flex-wrap">
+              <BackButton
+                label={parentBackLabel}
+                to={parentBackTo}
+                className="comic-caption-box-subtle mb-0 px-3 py-1.5 text-[11px] hover:brightness-105"
+              />
+
+              <div className="flex items-center gap-2 text-xs font-mono text-[#f5ecd9] drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                {isReceiver ? (
+                  <span>
+                    Shared by <strong className="text-[#fde047]">{ownerName}</strong> ·{" "}
+                    {accessEvaluation.role}
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <span>{category.name}</span>
+                    {collaboratorsCount > 0 && (
+                      <>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          <Users className="h-3 w-3" />
+                          {collaboratorsCount}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* LEVEL 3: OPEN BOOK SPREAD OR HOLOGRAM PLAYLIST SCREEN */}
+          {activeBook ? (
+            <OpenBookSpread
+              book={activeBook}
+              bookColor={
+                activeBook.kind === "playlist" || activeBook.playlist_id
+                  ? "#DC2626"
+                  : activeBook.kind === "video" || activeBook.youtube_id
+                    ? "#EAB308"
+                    : activeSubject.color || "#2563EB"
+              }
+              bookNumber={Math.max(1, activeBookIndex + 1)}
+              subjectId={subjectId}
+              subjectName={activeSubject.name}
+              shareToken={searchParams.token}
+              readOnly={isReadOnly}
+              backLabel={shelfViewMode === "desk" ? "Back to Study Desk" : "Back to Subject Shelf"}
+              onClose={() => {
+                setActiveBookId(null);
+                void navigate({
+                  to: "/subjects/$subjectId",
+                  params: { subjectId },
+                  search: searchParams.token ? { token: searchParams.token } : {},
+                  replace: true,
+                });
               }}
-            >
-              <ExternalLink className="h-3.5 w-3.5" /> Open in Atelier PDF Studio
-            </Link>
-          </Button>
+            />
+          ) : (
+            /* LEVEL 2B: CLASSIC WOOD BOOKSHELF VIEW */
+            <div className="comic-vault space-y-5 animate-lossless-reveal">
+              <section className="rounded-[12px] border-2 border-[#0b0d14] bg-[rgba(18,16,30,0.78)] backdrop-blur-md px-4 py-3.5 sm:px-5 sm:py-4 shadow-[0_14px_34px_-16px_rgba(0,0,0,0.88)]">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <BrassShelfPlaque
+                        label={isReceiver ? "Borrowed Shelf" : "Subject Shelf"}
+                        accentColor={activeSubject.color}
+                      />
+                      <span className="text-[11px] text-[#f3e6cf]/90 tabular-nums">
+                        {books.length} {books.length === 1 ? "book" : "books"} · {totalChapters} ch.
+                      </span>
+                      {books.length > 0 && (
+                        <span className="text-[11px] text-[#67e8f9] tabular-nums">
+                          · {progress.watched}/{progress.total} read ({progress.percent}%)
+                        </span>
+                      )}
+                    </div>
+
+                    {isReadOnly ? (
+                      <h1 className="comic-shelf-title text-2xl sm:text-3xl font-bold text-[#fdf7ec] pt-0.5 truncate">
+                        {activeSubject.name}
+                      </h1>
+                    ) : (
+                      <InlineEdit
+                        value={activeSubject.name}
+                        label="Shelf title"
+                        className="comic-shelf-title text-2xl sm:text-3xl font-bold text-[#fdf7ec] hover:bg-white/10 px-2 py-0.5 -ml-2 rounded-lg block truncate"
+                        inputClassName="comic-input-clean font-serif text-2xl max-w-xl"
+                        onSave={async (nextName) => {
+                          if (!nextName || nextName === activeSubject.name) return;
+                          await updateSubject.mutateAsync({ id: subjectId, name: nextName });
+                          toast.success("Shelf plaque updated");
+                        }}
+                      />
+                    )}
+
+                    {isReadOnly ? (
+                      <p className="comic-keep-clean max-w-2xl text-xs text-[#e7dcc5]/85 leading-relaxed line-clamp-1">
+                        {activeSubject.description || "No shelf description added yet."}
+                      </p>
+                    ) : (
+                      <InlineEdit
+                        value={activeSubject.description || ""}
+                        label="Shelf note"
+                        placeholder="Add a short syllabus note or shelf description…"
+                        multiline
+                        className="comic-keep-clean max-w-2xl text-xs text-[#e7dcc5]/85 hover:bg-white/10 px-2 py-0.5 -ml-2 rounded-lg block"
+                        inputClassName="comic-input-clean text-xs max-w-2xl"
+                        onSave={async (nextDesc) => {
+                          await updateSubject.mutateAsync({
+                            id: subjectId,
+                            description: nextDesc || null,
+                          });
+                          toast.success("Shelf note updated");
+                        }}
+                      />
+                    )}
+
+                    {books.length > 0 && (
+                      <div className="pt-1 max-w-xs">
+                        <Progress
+                          value={progress.percent}
+                          className="h-1.5 bg-white/15 [&>div]:bg-[linear-gradient(90deg,#06b6d4_0%,#fde047_52%,#ec4899_100%)]"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {sharedActionControls}
+                </div>
+              </section>
+              {/* Classic wood shelf view & dropzone */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-1 p-1 rounded-[8px] border border-white/15 bg-[rgba(16,14,28,0.75)] backdrop-blur-md">
+                    <button
+                      type="button"
+                      onClick={() => setShelfFilter("all")}
+                      className={cn(
+                        "px-3 py-1 text-xs rounded-[5px] transition-colors cursor-pointer",
+                        shelfFilter === "all"
+                          ? "comic-caption-box-subtle text-[#120e08]"
+                          : "text-white/75 hover:text-white",
+                      )}
+                    >
+                      All Books ({sortedBooks.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShelfFilter("pdfs")}
+                      className={cn(
+                        "px-3 py-1 text-xs rounded-[5px] transition-colors cursor-pointer",
+                        shelfFilter === "pdfs"
+                          ? "comic-caption-box-subtle text-[#120e08]"
+                          : "text-white/75 hover:text-white",
+                      )}
+                    >
+                      PDFs &amp; Files ({pdfBooksCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShelfFilter("playlists")}
+                      className={cn(
+                        "px-3 py-1 text-xs rounded-[5px] transition-colors cursor-pointer",
+                        shelfFilter === "playlists"
+                          ? "comic-caption-box-subtle text-[#120e08]"
+                          : "text-white/75 hover:text-white",
+                      )}
+                    >
+                      Playlists &amp; Videos ({playlistBooksCount})
+                    </button>
+                  </div>
+
+                  {books.length > 1 && (
+                    <Select value={bookSort} onValueChange={(v) => setBookSort(v as BookSortMode)}>
+                      <SelectTrigger className="h-8 w-[148px] text-xs bg-[rgba(16,14,28,0.8)] border-white/20 text-white">
+                        <ArrowUpDown className="h-3.5 w-3.5 mr-1.5 text-white/65 shrink-0" />
+                        <SelectValue placeholder="Order" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="curated">Shelf Order</SelectItem>
+                        <SelectItem value="title">Title (A–Z)</SelectItem>
+                        <SelectItem value="recent">Recently Updated</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+
+                <LibraryBookshelf
+                  books={filteredBooks}
+                  shelfColor={activeSubject.color}
+                  readOnly={isReadOnly}
+                  onAddBook={!isReadOnly ? () => setAddBookOpen(true) : undefined}
+                  onOpenBook={openBook}
+                  onDeleteBook={
+                    !isReadOnly
+                      ? async (id) => {
+                          await deleteMaterial.mutateAsync(id);
+                        }
+                      : undefined
+                  }
+                  onToggleWatched={
+                    !isReadOnly
+                      ? async (book) => {
+                          await updateMaterial.mutateAsync({
+                            id: book.id,
+                            watched: !book.watched,
+                          });
+                          toast.success(!book.watched ? "Book stamped READ" : "Marked unread");
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+
+              {/* Quiet Drag & Drop Shelf Dropzone Bar */}
+              {!isReadOnly && (
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragOverDropzone(true);
+                  }}
+                  onDragLeave={() => setIsDragOverDropzone(false)}
+                  onDrop={handleFileDrop}
+                  className={cn(
+                    "rounded-xl border border-dashed px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 backdrop-blur-md transition-colors",
+                    isDragOverDropzone
+                      ? "border-[#fde047] bg-[#fde047]/15"
+                      : "border-white/25 bg-[rgba(14,12,24,0.72)] hover:border-[#22d3ee]/70",
+                  )}
+                >
+                  <div className="flex items-center gap-3 text-xs text-[#efe5d1]/90">
+                    {isUploadingDropped ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin text-[#fde047] shrink-0" />
+                        <span className="text-[#fde047] font-medium">
+                          Binding dropped file as a book on this shelf…
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-4 w-4 text-[#67e8f9] shrink-0" />
+                        <span>
+                          Drop a{" "}
+                          <strong className="text-[#fde047]">PDF, Word, or slide deck</strong> here
+                          to shelve it straight onto this desk
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setAddBookOpen(true)}
+                    className="comic-caption-box-subtle h-8 px-3 text-[11px] gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Book</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
-    </div>
-  );
-}
 
-function MaterialGrid({
-  items,
-  readOnly = false,
-  empty,
-  onDragStart,
-  onDragOverItem,
-  onDragEnd,
-}: {
-  items: Material[];
-  readOnly?: boolean;
-  empty: string;
-  onDragStart: (id: string) => void;
-  onDragOverItem: (e: React.DragEvent, id: string) => void;
-  onDragEnd: () => void;
-}) {
-  if (items.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed bg-card/40 p-12 text-center text-muted-foreground">
-        {empty}
-      </div>
-    );
-  }
+      {/* Controlled Add Book Dialog (adds PDF/Playlist/Link as a book onto this shelf) */}
+      {!isReadOnly && (
+        <AddMaterialDialog subjectId={subjectId} open={addBookOpen} onOpenChange={setAddBookOpen} />
+      )}
 
-  return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      {items.map((material) => (
-        <MaterialCard
-          key={material.id}
-          material={material}
-          readOnly={readOnly}
-          isDraggable={!readOnly}
-          onDragStart={() => onDragStart(material.id)}
-          onDragOver={(e) => onDragOverItem(e, material.id)}
-          onDragEnd={onDragEnd}
+      {!isReadOnly && (
+        <EditSubjectDialog
+          id={subjectId}
+          initialName={activeSubject.name}
+          initialDescription={activeSubject.description}
+          initialColor={activeSubject.color}
+          open={editSubjectOpen}
+          onOpenChange={setEditSubjectOpen}
         />
-      ))}
-    </div>
+      )}
+
+      <ShareDialog
+        open={shareDialogOpen}
+        onOpenChange={setShareDialogOpen}
+        resourceType="subject"
+        resourceId={subjectId}
+        resourceTitle={activeSubject.name}
+      />
+    </AppShell>
   );
 }

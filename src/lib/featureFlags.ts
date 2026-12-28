@@ -31,8 +31,8 @@ export const FEATURE_METADATA: Record<
   { label: string; description: string; category: string }
 > = {
   ai_tutor: {
-    label: "AthenAI Study Tutor",
-    description: "Personal AI tutor grounded in your study notes and material content.",
+    label: "AI Apps Hub",
+    description: "Quick links to Gemini, ChatGPT, Claude, NotebookLM, Perplexity & more.",
     category: "ai",
   },
   quiz_flashcards: {

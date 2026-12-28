@@ -3,7 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { AtheneumLogo } from "@/components/AtheneumLogo";
+import { KamimoWordmark } from "@/components/AtheneumLogo";
+import { LiveHeaderClock } from "@/components/LiveHeaderClock";
 import { BackButton } from "@/components/BackButton";
 import {
   Cookie,
@@ -21,16 +22,16 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/cookies")({
   head: () => ({
     meta: [
-      { title: "Cookie Policy & Notice — Atheneum" },
+      { title: "Cookie Policy & Notice — Kamimo" },
       {
         name: "description",
         content:
-          "Cookie Notice and preferences for Atheneum. Essential authentication cookies, optional anonymous analytics, and data privacy controls.",
+          "Cookie Notice and preferences for Kamimo. Essential authentication cookies, optional anonymous analytics, and data privacy controls.",
       },
-      { property: "og:title", content: "Cookie Policy & Notice — Atheneum" },
+      { property: "og:title", content: "Cookie Policy & Notice — Kamimo" },
       {
         property: "og:description",
-        content: "Transparent overview of cookies and tracking controls in the Atheneum workspace.",
+        content: "Transparent overview of cookies and tracking controls in the Kamimo workspace.",
       },
     ],
   }),
@@ -51,35 +52,32 @@ function CookiePolicyPage() {
     setConsent(nextState);
     toast.success(
       enabled
-        ? "Analytics enabled. Thank you for helping improve Atheneum."
+        ? "Analytics enabled. Thank you for helping improve Kamimo."
         : "Analytics disabled. Only essential session cookies will be stored.",
     );
   };
 
   return (
-    <div className="relative min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
-      <header className="relative z-10 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 group">
-            <span className="flex items-center justify-center shrink-0">
-              <AtheneumLogo size={32} />
-            </span>
-            <div className="flex flex-col">
-              <span className="font-serif font-bold text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
-                Atheneum
-              </span>
-              <span className="font-mono text-[10px] text-muted-foreground tracking-wider uppercase">
-                Personal Study Vault
-              </span>
-            </div>
+    <div className="atheneum-css-scene relative min-h-screen text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
+      <div aria-hidden="true" className="atheneum-css-grid pointer-events-none fixed inset-0 z-0" />
+      <header className="relative z-10 border-b border-border/80 bg-background/80 backdrop-blur-md">
+        <div aria-hidden="true" className="atheneum-prismatic-rule h-[2px] w-full opacity-85" />
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link to="/" className="flex items-center group whitespace-nowrap shrink-0">
+            <KamimoWordmark height={46} />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
+            <LiveHeaderClock className="hidden sm:inline-flex" />
             <Button asChild variant="ghost" size="sm" className="text-xs h-8.5">
               <Link to="/">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Home
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Home
               </Link>
             </Button>
-            <Button asChild size="sm" className="text-xs h-8.5">
+            <Button
+              asChild
+              size="sm"
+              className="atheneum-vault-btn text-xs h-8.5 px-4 rounded-full font-semibold"
+            >
               <Link to="/auth">Sign in</Link>
             </Button>
           </div>
@@ -87,7 +85,7 @@ function CookiePolicyPage() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-        <BackButton label="Back to previous" fallback="/" />
+        <BackButton label="Back to Previous Page" fallback="/" />
 
         <div className="space-y-4 border-b border-border pb-8">
           <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-primary">
@@ -172,7 +170,7 @@ function CookiePolicyPage() {
             </h2>
             <p>
               These cookies and local storage tokens are essential to provide you with secure access
-              to Atheneum. They cannot be turned off because the platform cannot function without
+              to Kamimo. They cannot be turned off because the platform cannot function without
               them:
             </p>
             <ul className="list-disc pl-6 space-y-2 text-xs sm:text-sm">
@@ -200,7 +198,7 @@ function CookiePolicyPage() {
               <Cookie className="h-5 w-5 text-primary" /> 3. Analytics Cookies (Optional / Opt-In)
             </h2>
             <p>
-              With your permission, Atheneum records aggregate, privacy-friendly event metrics (such
+              With your permission, Kamimo records aggregate, privacy-friendly event metrics (such
               as page views and feature usage) to evaluate system stability and improve study
               workflows.
             </p>
@@ -230,7 +228,7 @@ function CookiePolicyPage() {
 
       <footer className="relative z-10 border-t border-border/80 py-10 bg-background/60 backdrop-blur-xs mt-16">
         <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted-foreground">
-          <p>© {new Date().getFullYear()} Atheneum by [BUSINESS_NAME]. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Kamimo by [BUSINESS_NAME]. All rights reserved.</p>
           <div className="flex items-center gap-4 text-xs">
             <Link to="/privacy" className="hover:text-foreground transition-colors">
               Privacy Policy

@@ -60,7 +60,7 @@ export const Route = createFileRoute("/_authenticated/shared")({
   },
   head: () => ({
     meta: [
-      { title: "Shared Library — Atheneum" },
+      { title: "Shared Library — Kamimo" },
       {
         name: "description",
         content:
@@ -200,13 +200,16 @@ function SharedLibraryPage() {
 
   return (
     <AppShell>
-      <BackButton label="Back to Studies" fallback="/dashboard" />
+      <BackButton label="Back to Library Vault" to="/dashboard" />
       {/* Header Banner */}
-      <section className="mb-6 rounded-2xl border border-border/80 bg-card p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <section className="atheneum-bento-card mb-6 overflow-hidden">
+        <div aria-hidden="true" className="atheneum-prismatic-rule h-[2.5px] w-full" />
+        <div className="p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">Peer Study Packs</p>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-primary">
+              Peer Study Packs
+            </p>
+            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
               Shared Library
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground leading-relaxed">
@@ -216,15 +219,15 @@ function SharedLibraryPage() {
           </div>
 
           <span className="font-mono text-xs text-muted-foreground tabular-nums shrink-0">
-            {retrievedList.length} SAVED PACKS
+            {retrievedList.length} saved {retrievedList.length === 1 ? "pack" : "packs"}
           </span>
         </div>
       </section>
 
       {/* Retrieve Shared Subject Box */}
-      <section className="mb-8 rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
+      <section className="atheneum-bento-card mb-8 p-5 sm:p-6">
         <div className="flex items-center gap-2.5 mb-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/25">
             <DownloadCloud className="h-4 w-4" />
           </div>
           <div>
@@ -257,7 +260,7 @@ function SharedLibraryPage() {
           <Button
             type="submit"
             disabled={isRetrieving || !retrieveInput.trim()}
-            className="h-11 px-5 font-semibold text-xs sm:text-sm gap-2 shrink-0"
+            className="atheneum-vault-btn h-11 px-6 rounded-full font-semibold text-xs sm:text-sm gap-2 shrink-0"
           >
             {isRetrieving ? (
               <>

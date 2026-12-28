@@ -40,24 +40,23 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
-  FolderOpen,
-  Loader2,
   Trash2,
   Upload,
   Share2,
 } from "lucide-react";
 import { ShareDialog } from "@/components/ShareDialog";
+import { LoadingScreen } from "@/components/LoadingScreen";
 
 export const Route = createFileRoute("/_authenticated/documents/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Academic Library — Atheneum" },
+      { title: "Academic Library — Kamimo" },
       {
         name: "description",
-        content: "Browse the documents stored in your Local PC Vault and Atelier PDF library.",
+        content: "Browse the documents stored in your Local PC Vault and Kamimo PDF library.",
       },
-      { property: "og:title", content: "Academic Library — Atheneum" },
+      { property: "og:title", content: "Academic Library — Kamimo" },
       {
         property: "og:description",
         content: "Browse your PC-saved study documents sorted by date, title, size, or format.",
@@ -103,21 +102,16 @@ function DocumentCollection() {
 
   return (
     <AppShell>
-      <BackButton label="Back to previous" fallback="/dashboard" />
+      <BackButton label="Back to Library Vault" to="/dashboard" />
       <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
         <Link
           to="/documents/upload"
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to import
+          <ArrowLeft className="h-4 w-4" /> Import files
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="gap-1.5">
-            <Link to="/viewer">
-              <FolderOpen className="h-3.5 w-3.5" /> Open Atelier PDF
-            </Link>
-          </Button>
-          <Button asChild size="sm" className="gap-1.5">
+          <Button asChild size="sm" className="atheneum-vault-btn gap-1.5 rounded-full px-4">
             <Link to="/documents/upload">
               <Upload className="h-3.5 w-3.5" /> Import files
             </Link>
@@ -125,16 +119,19 @@ function DocumentCollection() {
         </div>
       </div>
 
-      <section className="mb-8 border-b border-border pb-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <section className="atheneum-bento-card mb-8 overflow-hidden">
+        <div aria-hidden="true" className="atheneum-prismatic-rule h-[2.5px] w-full" />
+        <div className="p-6 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">Local PC Vault</p>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-primary">
+              Local PC Vault
+            </p>
+            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-bold tracking-tight">
               Your Library Documents
             </h1>
             <p className="mt-2 max-w-xl text-muted-foreground text-sm">
               Documents stored directly on your PC in high-capacity storage. Open any file in the
-              Atelier PDF Studio with persistent marginalia and reading position memory.
+              Kamimo PDF Studio with persistent marginalia and reading position memory.
             </p>
           </div>
 
@@ -161,10 +158,11 @@ function DocumentCollection() {
       </section>
 
       {documents.isLoading ? (
-        <div className="flex items-center justify-center gap-3 py-24 text-muted-foreground">
-          <Loader2 className="h-6 w-6 animate-spin" />
-          <span>Reading your PC vault…</span>
-        </div>
+        <LoadingScreen
+          fullscreen={false}
+          message="Reading your document library…"
+          subtext="Gathering your PDFs, papers, and saved reading notes"
+        />
       ) : documents.isError ? (
         <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-8 text-center">
           <h2 className="font-serif text-2xl">Something went wrong</h2>
@@ -178,7 +176,7 @@ function DocumentCollection() {
           <h2 className="font-serif text-2xl">Nothing saved on your PC vault yet</h2>
           <p className="mx-auto mt-2 max-w-sm text-muted-foreground text-sm">
             Import a PDF, Word, PowerPoint, Excel, or text document—or open any PDF directly in the
-            Atelier PDF Studio.
+            Kamimo PDF Studio.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Button asChild>
@@ -198,7 +196,7 @@ function DocumentCollection() {
             return (
               <article
                 key={doc.id}
-                className="flex flex-col justify-between rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/60"
+                className="atheneum-bento-card flex flex-col justify-between p-5"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">

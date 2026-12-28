@@ -72,104 +72,112 @@
 
 :root,
 [data-device-theme="atelier-paper"] {
-  --radius: 0.5rem;
+  --radius: 0.625rem;
   --ease-lossless: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-snappy: cubic-bezier(0.2, 0.9, 0.1, 1);
 
-  --background: #f9f8f6;
-  --foreground: #141416;
+  --background: #f5efe0;
+  --foreground: #161923;
 
-  --card: #ffffff;
-  --card-foreground: #141416;
+  --card: #fbf6e8;
+  --card-foreground: #161923;
 
-  --popover: #ffffff;
-  --popover-foreground: #141416;
+  --popover: #fbf6e8;
+  --popover-foreground: #161923;
 
-  --primary: #2563eb;
+  --primary: #0284c7;
   --primary-foreground: #ffffff;
 
-  --secondary: #f1efe9;
-  --secondary-foreground: #141416;
+  --secondary: #ebe2cc;
+  --secondary-foreground: #161923;
 
-  --muted: #f1efe9;
-  --muted-foreground: #5c5b57;
+  --muted: #ebe2cc;
+  --muted-foreground: #555967;
 
-  --accent: #eae7df;
-  --accent-foreground: #141416;
+  --accent: #e0f2fe;
+  --accent-foreground: #0c4a6e;
 
-  --destructive: #dc2626;
+  --destructive: #e11d48;
   --destructive-foreground: #ffffff;
 
-  --border: #e2dfd7;
-  --input: #e2dfd7;
-  --ring: #2563eb;
+  --border: #cfc4a8;
+  --input: #cfc4a8;
+  --ring: #06b6d4;
 
-  --reader-desk: #efece6;
-  --parchment: #ffffff;
-  --ink: #141416;
-  --gilt: #eab308;
+  --reader-desk: #e9e0ca;
+  --parchment: #fbf6e8;
+  --ink: #161923;
+  --gilt: #f59e0b;
 
-  --atelier-red: #dc2626;
-  --atelier-yellow: #eab308;
-  --atelier-blue: #2563eb;
+  --atelier-red: #e63946;
+  --atelier-yellow: #f59e0b;
+  --atelier-blue: #0284c7;
+  --atheneum-cyan: #06b6d4;
+  --atheneum-magenta: #ec4899;
+  --atheneum-amber: #f59e0b;
+  --atheneum-violet: #7c3aed;
 
-  --sidebar: #ffffff;
-  --sidebar-foreground: #141416;
-  --sidebar-primary: #2563eb;
+  --sidebar: #f8f2e2;
+  --sidebar-foreground: #161923;
+  --sidebar-primary: #0284c7;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1efe9;
-  --sidebar-accent-foreground: #141416;
-  --sidebar-border: #e2dfd7;
-  --sidebar-ring: #2563eb;
+  --sidebar-accent: #ebe2cc;
+  --sidebar-accent-foreground: #161923;
+  --sidebar-border: #cfc4a8;
+  --sidebar-ring: #06b6d4;
 }
 
 .dark,
 [data-device-theme="atelier-charcoal"] {
-  --background: #121214;
-  --foreground: #f3f2ee;
+  --background: #121622;
+  --foreground: #eef2fa;
 
-  --card: #1a1a1d;
-  --card-foreground: #f3f2ee;
+  --card: #1a2030;
+  --card-foreground: #eef2fa;
 
-  --popover: #1a1a1d;
-  --popover-foreground: #f3f2ee;
+  --popover: #1a2030;
+  --popover-foreground: #eef2fa;
 
-  --primary: #3b82f6;
-  --primary-foreground: #0b0b0d;
+  --primary: #22d3ee;
+  --primary-foreground: #08131a;
 
-  --secondary: #222226;
-  --secondary-foreground: #f3f2ee;
+  --secondary: #22293d;
+  --secondary-foreground: #eef2fa;
 
-  --muted: #222226;
-  --muted-foreground: #9c9a93;
+  --muted: #22293d;
+  --muted-foreground: #9aa6c0;
 
-  --accent: #27272c;
-  --accent-foreground: #f3f2ee;
+  --accent: #24304a;
+  --accent-foreground: #67e8f9;
 
-  --destructive: #f87171;
-  --destructive-foreground: #121214;
+  --destructive: #fb7185;
+  --destructive-foreground: #121622;
 
-  --border: #2d2d32;
-  --input: #2d2d32;
-  --ring: #3b82f6;
+  --border: #2c3650;
+  --input: #2c3650;
+  --ring: #22d3ee;
 
-  --reader-desk: #0d0d0f;
-  --parchment: #1a1a1d;
-  --ink: #f3f2ee;
-  --gilt: #facc15;
+  --reader-desk: #0d111b;
+  --parchment: #1a2030;
+  --ink: #eef2fa;
+  --gilt: #fbbf24;
 
-  --atelier-red: #f87171;
-  --atelier-yellow: #facc15;
-  --atelier-blue: #3b82f6;
+  --atelier-red: #f472b6;
+  --atelier-yellow: #fbbf24;
+  --atelier-blue: #22d3ee;
+  --atheneum-cyan: #22d3ee;
+  --atheneum-magenta: #f472b6;
+  --atheneum-amber: #fbbf24;
+  --atheneum-violet: #a78bfa;
 
-  --sidebar: #1a1a1d;
-  --sidebar-foreground: #f3f2ee;
-  --sidebar-primary: #3b82f6;
-  --sidebar-primary-foreground: #0b0b0d;
-  --sidebar-accent: #27272c;
-  --sidebar-accent-foreground: #f3f2ee;
-  --sidebar-border: #2d2d32;
-  --sidebar-ring: #3b82f6;
+  --sidebar: #161b29;
+  --sidebar-foreground: #eef2fa;
+  --sidebar-primary: #22d3ee;
+  --sidebar-primary-foreground: #08131a;
+  --sidebar-accent: #22293d;
+  --sidebar-accent-foreground: #eef2fa;
+  --sidebar-border: #2c3650;
+  --sidebar-ring: #22d3ee;
 }
 
 @layer base {
@@ -271,6 +279,807 @@
   animation: lossless-reveal 0.38s var(--ease-lossless) both;
 }
 
+/* Real Library Shelves, Wrapped Passport & 3D Open Book System */
+.library-shelf-surface {
+  position: relative;
+  perspective: 1400px;
+}
+
+.library-shelf-plank {
+  position: relative;
+  height: 18px;
+  border-radius: 2px 2px 4px 4px;
+  overflow: hidden;
+  background-color: #5a432f;
+  background-image: linear-gradient(
+    180deg,
+    #775b42 0%,
+    #634a34 22%,
+    #4c3827 72%,
+    #35261a 100%
+  );
+  border-top: 1.5px solid #1f160f;
+  border-bottom: 1.5px solid #1f160f;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 198, 0.22),
+    inset 0 -3px 5px rgba(24, 16, 10, 0.45),
+    0 10px 18px -10px rgba(0, 0, 0, 0.5);
+}
+
+.dark .library-shelf-plank {
+  background-color: #463425;
+  background-image: linear-gradient(
+    180deg,
+    #624a36 0%,
+    #4e3a29 24%,
+    #3a2a1d 74%,
+    #261b12 100%
+  );
+  border-top: 1.5px solid #17100b;
+  border-bottom: 1.5px solid #17100b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 184, 0.16),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.65),
+    0 12px 22px -10px rgba(0, 0, 0, 0.78);
+}
+
+/* Warm dark-brown illustrated bookcase frame matching reference shelf */
+.shelf-textured-frame {
+  padding: 6px;
+  border-radius: 10px;
+  background-color: #56402e;
+  background-image: linear-gradient(160deg, #684e38 0%, #523d2b 52%, #3d2c1e 100%);
+  border: 2px solid #1f160f;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 196, 0.2),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45),
+    0 18px 34px -18px rgba(24, 16, 10, 0.5),
+    0 3px 10px rgba(24, 16, 10, 0.18);
+}
+
+.dark .shelf-textured-frame {
+  background-color: #3f2e20;
+  background-image: linear-gradient(160deg, #523c2a 0%, #3d2c1e 52%, #2b1e14 100%);
+  border: 2px solid #140e09;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 184, 0.14),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.68),
+    0 22px 44px -18px rgba(0, 0, 0, 0.85),
+    0 4px 12px rgba(0, 0, 0, 0.56);
+}
+
+/* Recessed warm espresso bookcase back wall */
+.illustrated-bookcase-interior {
+  background-color: #463324;
+  background-image:
+    linear-gradient(180deg, rgba(24, 16, 10, 0.34) 0%, rgba(24, 16, 10, 0) 28%),
+    linear-gradient(90deg, rgba(24, 16, 10, 0.22) 0%, transparent 10%, transparent 90%, rgba(24, 16, 10, 0.22) 100%);
+}
+
+.dark .illustrated-bookcase-interior {
+  background-color: #332519;
+  background-image:
+    linear-gradient(180deg, rgba(10, 6, 4, 0.45) 0%, rgba(10, 6, 4, 0) 28%),
+    linear-gradient(90deg, rgba(10, 6, 4, 0.3) 0%, transparent 10%, transparent 90%, rgba(10, 6, 4, 0.3) 100%);
+}
+
+/* Inner bay row border inside opened shelves */
+.shelf-row-textured-border {
+  border-radius: 6px;
+  background-color: #423022;
+  background-image: linear-gradient(180deg, rgba(20, 13, 8, 0.3) 0%, transparent 22%);
+  border: 1.5px solid #1f160f;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 186, 0.1),
+    0 8px 18px -12px rgba(0, 0, 0, 0.45);
+}
+
+.dark .shelf-row-textured-border {
+  border-radius: 6px;
+  background-color: #2f2217;
+  background-image: linear-gradient(180deg, rgba(8, 5, 3, 0.42) 0%, transparent 22%);
+  border: 1.5px solid #140e09;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 178, 0.08),
+    0 10px 20px -12px rgba(0, 0, 0, 0.78);
+}
+
+/* Crisp illustrated clothbound spine style matching reference bookcase */
+.illustrated-book-spine {
+  border: 1.5px solid #1e1610;
+  box-shadow:
+    inset 2px 0 0 rgba(255, 248, 228, 0.2),
+    inset -2px 0 0 rgba(0, 0, 0, 0.2),
+    2px 0 5px rgba(18, 12, 8, 0.32);
+}
+
+/* White-tinted glass door overlay shown ONLY on closed hero/dashboard shelves (removed when open) */
+.shelf-hero-glass-door {
+  background: linear-gradient(
+    126deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.2) 26%,
+    rgba(245, 249, 255, 0.1) 46%,
+    rgba(255, 255, 255, 0.28) 58%,
+    rgba(255, 255, 255, 0.12) 72%,
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  backdrop-filter: blur(2.5px) brightness(1.03);
+  -webkit-backdrop-filter: blur(2.5px) brightness(1.03);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 1px 0 0 rgba(255, 255, 255, 0.55),
+    inset -1px 0 0 rgba(255, 255, 255, 0.45);
+}
+
+.dark .shelf-hero-glass-door {
+  background: linear-gradient(
+    126deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.09) 28%,
+    rgba(240, 246, 255, 0.04) 48%,
+    rgba(255, 255, 255, 0.14) 60%,
+    rgba(255, 255, 255, 0.05) 76%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+  backdrop-filter: blur(2.5px) brightness(1.04);
+  -webkit-backdrop-filter: blur(2.5px) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 1px 0 0 rgba(255, 255, 255, 0.18),
+    inset -1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+.shelf-brass-plaque {
+  background: linear-gradient(180deg, #fff2c6 0%, #e7c268 50%, #bd9336 100%);
+  color: #140f04;
+  border: 1px solid rgba(46, 32, 6, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 240, 0.92),
+    0 3px 10px rgba(0, 0, 0, 0.36);
+}
+
+.dark .shelf-brass-plaque {
+  background: linear-gradient(180deg, #f4da8e 0%, #d2a74c 52%, #9a7629 100%);
+  color: #110c02;
+  border: 1px solid rgba(255, 232, 168, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 220, 0.62),
+    0 4px 12px rgba(0, 0, 0, 0.66);
+}
+
+/* AI Studio Wrapped Passport-inspired stitched document cards & ink stamps */
+.passport-card {
+  position: relative;
+  border-radius: 14px;
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  box-shadow:
+    0 16px 36px -22px rgba(20, 20, 22, 0.22),
+    0 2px 6px rgba(20, 20, 22, 0.05);
+}
+
+.dark .passport-card {
+  box-shadow:
+    0 20px 44px -22px rgba(0, 0, 0, 0.72),
+    0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.passport-stitch-inner {
+  position: relative;
+  border-radius: 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--color-border) 92%, var(--color-primary) 16%);
+}
+
+.passport-ink-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 6px;
+  border: 1.5px solid currentColor;
+  padding: 0.2rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.9;
+  transform: rotate(-3deg);
+  user-select: none;
+}
+
+.real-library-wall {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: inset 0 18px 34px -20px rgba(34, 22, 10, 0.38);
+}
+
+.dark .real-library-wall {
+  box-shadow: inset 0 22px 42px -18px rgba(0, 0, 0, 0.78);
+}
+
+.library-book-stage {
+  perspective: 1300px;
+}
+
+.library-book-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.34s var(--ease-lossless),
+    box-shadow 0.34s var(--ease-lossless);
+  transform-origin: center bottom;
+}
+
+.library-book-3d:hover {
+  transform: translate3d(0, -12px, 22px) rotateY(-9deg);
+}
+
+.library-book-3d.is-opening {
+  z-index: 40;
+  transform: translate3d(0, -22px, 72px) scale(1.08) rotateY(-5deg);
+}
+
+.library-book-cover-front {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  backface-visibility: hidden;
+}
+
+.library-book-3d.is-opening .library-book-cover-front {
+  transform: rotateY(-134deg);
+}
+
+.library-book-pages {
+  background-color: #f3ecdc;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      #fbf7ee 0px,
+      #fbf7ee 1.5px,
+      #ded5c1 1.5px,
+      #ded5c1 2.8px,
+      #eee6d4 2.8px,
+      #eee6d4 4px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(48, 34, 16, 0.12) 0%,
+      transparent 10%,
+      transparent 90%,
+      rgba(48, 34, 16, 0.14) 100%
+    );
+}
+
+.dark .library-book-pages {
+  background-color: #cfc8b9;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      #e2dccf 0px,
+      #e2dccf 1.5px,
+      #9f9788 1.5px,
+      #9f9788 2.8px,
+      #c6bfb0 2.8px,
+      #c6bfb0 4px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.28) 0%,
+      transparent 12%,
+      transparent 88%,
+      rgba(0, 0, 0, 0.34) 100%
+    );
+}
+
+/* Tactile woven buckram / linen hardcover texture */
+.library-book-cloth {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.085) 0px,
+      rgba(255, 255, 255, 0.085) 1px,
+      transparent 1px,
+      transparent 2.5px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.095) 0px,
+      rgba(0, 0, 0, 0.095) 1px,
+      transparent 1px,
+      transparent 2.5px
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 2px,
+      rgba(0, 0, 0, 0.04) 2px,
+      rgba(0, 0, 0, 0.04) 4px
+    ),
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.2) 0%,
+      rgba(255, 255, 255, 0.04) 36%,
+      rgba(0, 0, 0, 0.26) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38);
+}
+
+/* Real Two-Page Open Book Spread Shell */
+.real-open-book-shell {
+  position: relative;
+  border-radius: 18px;
+  padding: 14px 20px 20px;
+  border: 1px solid rgba(0, 0, 0, 0.36);
+  box-shadow:
+    0 28px 58px -22px rgba(24, 18, 12, 0.52),
+    0 10px 22px -10px rgba(24, 18, 12, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.36);
+}
+
+.dark .real-open-book-shell {
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 28px 60px -22px rgba(0, 0, 0, 0.88),
+    0 10px 22px -10px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.6);
+}
+
+.real-open-book-paper {
+  background-color: #faf4e4;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(92, 68, 34, 0.022) 0px,
+      rgba(92, 68, 34, 0.022) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(38, 26, 12, 0.1) 0%,
+      rgba(255, 252, 244, 0.42) 11%,
+      transparent 34%,
+      transparent 66%,
+      rgba(255, 252, 244, 0.42) 89%,
+      rgba(38, 26, 12, 0.1) 100%
+    );
+  color: #171512;
+  border: 1px solid rgba(56, 42, 20, 0.18);
+}
+
+.dark .real-open-book-paper {
+  background-color: #19191d;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.016) 0px,
+      rgba(255, 255, 255, 0.016) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.42) 0%,
+      rgba(255, 255, 255, 0.035) 12%,
+      transparent 36%,
+      transparent 64%,
+      rgba(255, 255, 255, 0.035) 88%,
+      rgba(0, 0, 0, 0.42) 100%
+    );
+  color: #f3f2ef;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Subtle horizontal book baseline rules aligned with text rhythm */
+.book-ruled-lines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    rgba(68, 52, 30, 0.075) 27px,
+    rgba(68, 52, 30, 0.075) 28px
+  );
+  background-position: 0 6px;
+}
+
+.dark .book-ruled-lines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    rgba(255, 255, 255, 0.05) 27px,
+    rgba(255, 255, 255, 0.05) 28px
+  );
+  background-position: 0 6px;
+}
+
+/* Curved paper lighting surrounding page edges so content looks gently arched */
+.book-surround-bend {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(34, 24, 12, 0.16) 0%,
+      rgba(255, 252, 244, 0.28) 7%,
+      transparent 20%,
+      transparent 80%,
+      rgba(255, 252, 244, 0.28) 93%,
+      rgba(34, 24, 12, 0.16) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(34, 24, 12, 0.08) 0%,
+      transparent 9%,
+      transparent 91%,
+      rgba(34, 24, 12, 0.1) 100%
+    );
+}
+
+.dark .book-surround-bend {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.44) 0%,
+      rgba(255, 255, 255, 0.04) 7%,
+      transparent 20%,
+      transparent 80%,
+      rgba(255, 255, 255, 0.04) 93%,
+      rgba(0, 0, 0, 0.44) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.26) 0%,
+      transparent 9%,
+      transparent 91%,
+      rgba(0, 0, 0, 0.32) 100%
+    );
+}
+
+/* Full-height vertical center bend/fold overlay giving open pages a realistic book crease */
+.book-vertical-bend {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: min(170px, 30%);
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 252, 244, 0.26) 16%,
+    rgba(38, 28, 16, 0.035) 31%,
+    rgba(30, 20, 10, 0.11) 45%,
+    rgba(22, 15, 8, 0.21) 49.4%,
+    rgba(255, 252, 245, 0.42) 50.6%,
+    rgba(30, 20, 10, 0.15) 52.8%,
+    rgba(38, 28, 16, 0.04) 68%,
+    rgba(255, 252, 244, 0.26) 84%,
+    transparent 100%
+  );
+}
+
+.dark .book-vertical-bend {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.04) 16%,
+    rgba(0, 0, 0, 0.1) 31%,
+    rgba(0, 0, 0, 0.3) 45%,
+    rgba(0, 0, 0, 0.54) 49.4%,
+    rgba(255, 255, 255, 0.085) 50.6%,
+    rgba(0, 0, 0, 0.34) 52.8%,
+    rgba(0, 0, 0, 0.11) 68%,
+    rgba(255, 255, 255, 0.04) 84%,
+    transparent 100%
+  );
+}
+
+/* Global full-height vertical center bend giving every page a realistic open-book texture */
+.page-book-bend {
+  position: fixed;
+  inset-block: 0;
+  left: 50%;
+  width: min(190px, 30vw);
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 30;
+  mix-blend-mode: multiply;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(60, 44, 24, 0.015) 20%,
+    rgba(46, 32, 16, 0.045) 38%,
+    rgba(32, 22, 10, 0.1) 46.5%,
+    rgba(20, 14, 6, 0.16) 49.5%,
+    rgba(255, 255, 255, 0) 50.6%,
+    rgba(32, 22, 10, 0.09) 52.8%,
+    rgba(46, 32, 16, 0.035) 64%,
+    rgba(60, 44, 24, 0.01) 80%,
+    transparent 100%
+  );
+}
+
+.dark .page-book-bend {
+  mix-blend-mode: normal;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.018) 20%,
+    rgba(0, 0, 0, 0.05) 38%,
+    rgba(0, 0, 0, 0.16) 46.5%,
+    rgba(0, 0, 0, 0.34) 49.5%,
+    rgba(255, 255, 255, 0.035) 50.6%,
+    rgba(0, 0, 0, 0.18) 52.8%,
+    rgba(0, 0, 0, 0.055) 64%,
+    rgba(255, 255, 255, 0.018) 80%,
+    transparent 100%
+  );
+}
+
+/* Hide the global page split line whenever an open book spread is displayed */
+body:has(.real-open-book-shell) .page-book-bend {
+  display: none;
+}
+
+/* Textured clothbound hardcover board + stacked page edges pinned on BOTH sides of every page */
+.page-book-edge-left,
+.page-book-edge-right {
+  position: fixed;
+  inset-block: 0;
+  width: 34px;
+  pointer-events: none;
+  z-index: 31;
+  display: flex;
+  align-items: stretch;
+}
+
+.page-book-edge-left {
+  left: 0;
+  box-shadow: 6px 0 18px -6px rgba(24, 18, 12, 0.26);
+}
+
+.page-book-edge-right {
+  right: 0;
+  flex-direction: row-reverse;
+  box-shadow: -6px 0 18px -6px rgba(24, 18, 12, 0.26);
+}
+
+.dark .page-book-edge-left {
+  box-shadow: 6px 0 22px -6px rgba(0, 0, 0, 0.62);
+}
+
+.dark .page-book-edge-right {
+  box-shadow: -6px 0 22px -6px rgba(0, 0, 0, 0.62);
+}
+
+.page-book-cover-strip {
+  width: 15px;
+  flex-shrink: 0;
+  background-color: #1c2432;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.085) 0px,
+      rgba(255, 255, 255, 0.085) 1px,
+      transparent 1px,
+      transparent 2.5px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.16) 0px,
+      rgba(0, 0, 0, 0.16) 1px,
+      transparent 1px,
+      transparent 2.5px
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(0, 0, 0, 0.36) 100%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.18);
+}
+
+.page-book-edge-right .page-book-cover-strip {
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.18);
+}
+
+.dark .page-book-cover-strip {
+  background-color: #0e1016;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+.dark .page-book-edge-right .page-book-cover-strip {
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+.page-book-stack-strip {
+  width: 19px;
+  flex-shrink: 0;
+  background-color: #f3ecdc;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      #fcf8ef 0px,
+      #fcf8ef 1.5px,
+      #d4c8b1 1.5px,
+      #d4c8b1 2.8px,
+      #ebe2ce 2.8px,
+      #ebe2ce 4px
+    ),
+    linear-gradient(90deg, rgba(36, 24, 10, 0.22) 0%, rgba(36, 24, 10, 0.05) 68%, transparent 100%);
+  border-inline: 1px solid rgba(56, 42, 20, 0.26);
+}
+
+.page-book-edge-right .page-book-stack-strip {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      #fcf8ef 0px,
+      #fcf8ef 1.5px,
+      #d4c8b1 1.5px,
+      #d4c8b1 2.8px,
+      #ebe2ce 2.8px,
+      #ebe2ce 4px
+    ),
+    linear-gradient(270deg, rgba(36, 24, 10, 0.22) 0%, rgba(36, 24, 10, 0.05) 68%, transparent 100%);
+}
+
+.dark .page-book-stack-strip {
+  background-color: #2b2926;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      #4b4741 0px,
+      #4b4741 1.5px,
+      #1b1917 1.5px,
+      #1b1917 2.8px,
+      #36332e 2.8px,
+      #36332e 4px
+    ),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.54) 0%, rgba(0, 0, 0, 0.14) 68%, transparent 100%);
+  border-inline: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.dark .page-book-edge-right .page-book-stack-strip {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      #4b4741 0px,
+      #4b4741 1.5px,
+      #1b1917 1.5px,
+      #1b1917 2.8px,
+      #36332e 2.8px,
+      #36332e 4px
+    ),
+    linear-gradient(270deg, rgba(0, 0, 0, 0.54) 0%, rgba(0, 0, 0, 0.14) 68%, transparent 100%);
+}
+
+@media (max-width: 767px) {
+  .page-book-edge-left,
+  .page-book-edge-right {
+    width: 12px;
+  }
+  .page-book-cover-strip {
+    width: 5px;
+  }
+  .page-book-stack-strip {
+    width: 7px;
+  }
+  .real-open-book-shell {
+    padding: 10px 12px 14px;
+  }
+}
+
+.book-center-gutter-left {
+  background: linear-gradient(
+    270deg,
+    rgba(24, 17, 10, 0.24) 0%,
+    rgba(28, 20, 12, 0.12) 22%,
+    rgba(32, 24, 14, 0.04) 52%,
+    rgba(255, 252, 244, 0.24) 76%,
+    transparent 100%
+  );
+}
+
+.dark .book-center-gutter-left {
+  background: linear-gradient(
+    270deg,
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(0, 0, 0, 0.32) 24%,
+    rgba(0, 0, 0, 0.12) 54%,
+    rgba(255, 255, 255, 0.03) 78%,
+    transparent 100%
+  );
+}
+
+.book-center-gutter-right {
+  background: linear-gradient(
+    90deg,
+    rgba(24, 17, 10, 0.24) 0%,
+    rgba(28, 20, 12, 0.12) 22%,
+    rgba(32, 24, 14, 0.04) 52%,
+    rgba(255, 252, 244, 0.24) 76%,
+    transparent 100%
+  );
+}
+
+.dark .book-center-gutter-right {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(0, 0, 0, 0.32) 24%,
+    rgba(0, 0, 0, 0.12) 54%,
+    rgba(255, 255, 255, 0.03) 78%,
+    transparent 100%
+  );
+}
+
+@keyframes book-spread-open {
+  0% {
+    opacity: 0;
+    transform: perspective(1400px) rotateX(3deg) translate3d(0, 18px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) rotateX(0deg) translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-book-spread {
+  animation: book-spread-open 0.46s var(--ease-lossless) both;
+}
+
+@keyframes chapter-page-turn {
+  0% {
+    opacity: 0;
+    transform: perspective(1000px) rotateY(-4deg) translate3d(14px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) rotateY(0deg) translate3d(0, 0, 0);
+  }
+}
+
+.animate-chapter-page {
+  animation: chapter-page-turn 0.3s var(--ease-lossless) both;
+}
+
+.book-gutter-shadow {
+  background: linear-gradient(
+    90deg,
+    rgba(20, 20, 22, 0.18) 0%,
+    rgba(20, 20, 22, 0.06) 24%,
+    transparent 100%
+  );
+}
+
+.dark .book-gutter-shadow {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.48) 0%,
+    rgba(0, 0, 0, 0.18) 28%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-book-3d,
+  .library-book-cover-front,
+  .animate-book-spread,
+  .animate-chapter-page {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
 @utility rule-heading {
   border-bottom: 1px solid var(--color-border);
   padding-bottom: 0.5rem;
@@ -346,4 +1155,2236 @@ textarea:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* ============================================================================
+   ATELIER PDF VIEWER (Scoped under .atelier-pdf-root)
+   ============================================================================ */
+.atelier-pdf-root,
+.atelier-pdf-root.atelier-light {
+  --bg-canvas: #fbf6e9;
+  --bg-surface: #fffdf7;
+  --bg-surface-alt: #f2ebd7;
+  --ink: #1d1d1f;
+  --ink-muted: #5c5850;
+  --border-ink: rgba(29, 29, 31, 0.12);
+  --shadow-ink: rgba(29, 29, 31, 0.12);
+
+  --primary-red: #e63946;
+  --primary-red-hover: #cf2b38;
+  --primary-red-ink: #ffffff;
+  --primary-red-soft: #fce4e6;
+
+  --primary-blue: #2b59c3;
+  --primary-blue-hover: #2148a3;
+  --primary-blue-ink: #ffffff;
+  --primary-blue-soft: #e3ebfa;
+
+  --primary-yellow: #ffc93c;
+  --primary-yellow-hover: #f0b622;
+  --primary-yellow-ink: #1d1d1f;
+  --primary-yellow-soft: #fff2c6;
+
+  --focus-ring: #ffc93c;
+  --paper-line: rgba(29, 29, 31, 0.11);
+  --paper-dot: rgba(29, 29, 31, 0.2);
+
+  --passport-cover: #1f2f46;
+  --passport-cover-inner: #273b56;
+  --passport-stitch: rgba(232, 215, 167, 0.65);
+  --passport-edge: #efe7d2;
+  --passport-edge-line: rgba(29, 29, 31, 0.16);
+  --passport-endpaper: #f6efe0;
+  --passport-shadow: rgba(20, 26, 36, 0.24);
+
+  background-color: var(--bg-canvas);
+  color: var(--ink);
+}
+
+.atelier-pdf-root.atelier-dark,
+.dark .atelier-pdf-root:not(.atelier-light) {
+  --bg-canvas: #16211d;
+  --bg-surface: #1e2b26;
+  --bg-surface-alt: #121b18;
+  --ink: #e8f0e4;
+  --ink-muted: #a4b5a9;
+  --border-ink: rgba(232, 240, 228, 0.12);
+  --shadow-ink: rgba(0, 0, 0, 0.35);
+
+  --primary-red: #e63946;
+  --primary-red-hover: #cf2b38;
+  --primary-red-ink: #ffffff;
+  --primary-red-soft: #362124;
+
+  --primary-blue: #2b59c3;
+  --primary-blue-hover: #2148a3;
+  --primary-blue-ink: #ffffff;
+  --primary-blue-soft: #1e2d45;
+
+  --primary-yellow: #ffc93c;
+  --primary-yellow-hover: #f0b622;
+  --primary-yellow-ink: #16211d;
+  --primary-yellow-soft: #332e1e;
+
+  --focus-ring: #ffc93c;
+  --paper-line: rgba(232, 240, 228, 0.11);
+  --paper-dot: rgba(232, 240, 228, 0.18);
+
+  --passport-cover: #0f1a18;
+  --passport-cover-inner: #162622;
+  --passport-stitch: rgba(164, 181, 169, 0.45);
+  --passport-edge: #24332d;
+  --passport-edge-line: rgba(232, 240, 228, 0.14);
+  --passport-endpaper: #192621;
+  --passport-shadow: rgba(0, 0, 0, 0.52);
+}
+
+.atelier-pdf-root :focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.atelier-theme-svg .atelier-sun-core,
+.atelier-theme-svg .atelier-sun-ray,
+.atelier-theme-svg .atelier-moon-path {
+  transition:
+    stroke-dashoffset 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease,
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atelier-theme-svg .atelier-sun-core,
+  .atelier-theme-svg .atelier-sun-ray,
+  .atelier-theme-svg .atelier-moon-path {
+    transition-duration: 1ms !important;
+  }
+}
+
+.atelier-pdf-root .sketch-panel {
+  position: relative;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-ink);
+}
+
+.atelier-pdf-root .sketch-card {
+  position: relative;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-ink);
+  border-radius: 14px;
+}
+
+.atelier-pdf-root .sketch-btn {
+  position: relative;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.atelier-pdf-root .sketch-btn-sm {
+  position: relative;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.atelier-pdf-root .sketch-btn:disabled,
+.atelier-pdf-root .sketch-btn-sm:disabled {
+  cursor: not-allowed;
+}
+
+.atelier-pdf-root .sketch-input {
+  position: relative;
+  background-color: var(--bg-surface-alt);
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.atelier-pdf-root .sketch-input:focus {
+  border-color: var(--primary-blue);
+  background-color: var(--bg-surface);
+}
+
+.atelier-pdf-root .btn-red {
+  background-color: var(--primary-red);
+  color: var(--primary-red-ink);
+}
+.atelier-pdf-root .btn-red:hover:not(:disabled) {
+  background-color: var(--primary-red-hover);
+}
+
+.atelier-pdf-root .btn-blue {
+  background-color: var(--primary-blue);
+  color: var(--primary-blue-ink);
+}
+.atelier-pdf-root .btn-blue:hover:not(:disabled) {
+  background-color: var(--primary-blue-hover);
+}
+
+.atelier-pdf-root .btn-yellow {
+  background-color: var(--primary-yellow);
+  color: var(--primary-yellow-ink);
+}
+.atelier-pdf-root .btn-yellow:hover:not(:disabled) {
+  background-color: var(--primary-yellow-hover);
+}
+
+.atelier-pdf-root .btn-paper {
+  background-color: transparent;
+  color: var(--ink);
+}
+.atelier-pdf-root .btn-paper:hover:not(:disabled) {
+  background-color: var(--bg-surface-alt);
+}
+
+.atelier-pdf-root .paper-ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    var(--paper-line) 27px,
+    var(--paper-line) 28px
+  );
+  background-position: 0 8px;
+}
+
+.atelier-pdf-root .paper-dotted {
+  background-image: radial-gradient(var(--paper-dot) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+.atelier-pdf-root .paper-grid {
+  background-image:
+    linear-gradient(to right, var(--paper-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.passport-book-stage {
+  perspective: 2400px;
+  perspective-origin: 50% 48%;
+}
+
+.passport-book-cover {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    var(--passport-cover-inner) 0%,
+    var(--passport-cover) 52%,
+    var(--passport-cover-inner) 100%
+  );
+  border-radius: 16px;
+  box-shadow:
+    0 18px 38px -12px var(--passport-shadow),
+    0 4px 12px -2px var(--passport-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+}
+
+.passport-book-stitch-frame {
+  position: relative;
+  border: 1px dashed var(--passport-stitch);
+  border-radius: 12px;
+}
+
+.passport-spread-surface {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.passport-flip-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.passport-flip-leaf-forward {
+  left: 50%;
+  right: 0;
+  transform-origin: left center;
+  animation: passportFlipForward 620ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.passport-flip-leaf-backward {
+  left: 0;
+  right: 50%;
+  transform-origin: right center;
+  animation: passportFlipBackward 620ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.passport-flip-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background-color: #ffffff;
+}
+
+.passport-flip-face-back {
+  transform: rotateY(180deg);
+}
+
+.passport-flip-shade-forward {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: passportShadeForward 620ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.passport-flip-shade-backward {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: passportShadeBackward 620ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.passport-flip-cast-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  pointer-events: none;
+  z-index: 18;
+}
+
+.passport-flip-cast-forward {
+  left: 0;
+  animation: passportCastShadowForward 620ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.passport-flip-cast-backward {
+  right: 0;
+  animation: passportCastShadowBackward 620ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+@keyframes passportFlipForward {
+  0% {
+    transform: rotateY(0deg) translateZ(1px);
+  }
+  45% {
+    transform: rotateY(-82deg) translateZ(18px);
+  }
+  100% {
+    transform: rotateY(-180deg) translateZ(1px);
+  }
+}
+
+@keyframes passportFlipBackward {
+  0% {
+    transform: rotateY(0deg) translateZ(1px);
+  }
+  45% {
+    transform: rotateY(82deg) translateZ(18px);
+  }
+  100% {
+    transform: rotateY(180deg) translateZ(1px);
+  }
+}
+
+@keyframes passportShadeForward {
+  0% {
+    background: linear-gradient(90deg, rgba(16, 20, 28, 0.02) 0%, rgba(16, 20, 28, 0) 60%);
+  }
+  40% {
+    background: linear-gradient(
+      90deg,
+      rgba(16, 20, 28, 0.24) 0%,
+      rgba(16, 20, 28, 0.06) 45%,
+      rgba(255, 255, 255, 0.14) 85%
+    );
+  }
+  100% {
+    background: linear-gradient(90deg, rgba(16, 20, 28, 0) 35%, rgba(16, 20, 28, 0.18) 100%);
+  }
+}
+
+@keyframes passportShadeBackward {
+  0% {
+    background: linear-gradient(270deg, rgba(16, 20, 28, 0.02) 0%, rgba(16, 20, 28, 0) 60%);
+  }
+  40% {
+    background: linear-gradient(
+      270deg,
+      rgba(16, 20, 28, 0.24) 0%,
+      rgba(16, 20, 28, 0.06) 45%,
+      rgba(255, 255, 255, 0.14) 85%
+    );
+  }
+  100% {
+    background: linear-gradient(270deg, rgba(16, 20, 28, 0) 35%, rgba(16, 20, 28, 0.18) 100%);
+  }
+}
+
+@keyframes passportCastShadowForward {
+  0% {
+    background: linear-gradient(270deg, rgba(16, 20, 28, 0) 0%, transparent 60%);
+  }
+  55% {
+    background: linear-gradient(270deg, rgba(16, 20, 28, 0.22) 0%, transparent 55%);
+  }
+  100% {
+    background: linear-gradient(270deg, rgba(16, 20, 28, 0) 0%, transparent 55%);
+  }
+}
+
+@keyframes passportCastShadowBackward {
+  0% {
+    background: linear-gradient(90deg, rgba(16, 20, 28, 0) 0%, transparent 60%);
+  }
+  55% {
+    background: linear-gradient(90deg, rgba(16, 20, 28, 0.22) 0%, transparent 55%);
+  }
+  100% {
+    background: linear-gradient(90deg, rgba(16, 20, 28, 0) 0%, transparent 55%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .passport-flip-leaf-forward,
+  .passport-flip-leaf-backward,
+  .passport-flip-shade-forward,
+  .passport-flip-shade-backward,
+  .passport-flip-cast-forward,
+  .passport-flip-cast-backward {
+    animation-duration: 1ms !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- *
+ * Atheneum 3D Book-Flipping Loading Screen Animation
+ * Pure compositor-driven (transform, opacity) with dual light/dark tokens
+ * -------------------------------------------------------------------------- */
+
+.book-loader-stage {
+  position: relative;
+  width: 196px;
+  height: 146px;
+  perspective: 960px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.book-loader-stage-md {
+  transform: scale(0.78);
+}
+
+.book-loader-stage-sm {
+  transform: scale(0.58);
+}
+
+.book-loader-shadow {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 176px;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(23, 21, 18, 0.22) 0%, rgba(23, 21, 18, 0) 72%);
+  pointer-events: none;
+}
+
+.dark .book-loader-shadow {
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0) 72%);
+}
+
+.book-loader-book {
+  position: relative;
+  width: 184px;
+  height: 120px;
+  transform-style: preserve-3d;
+  transform: rotateX(22deg);
+}
+
+/* Hardcover clothbound outer boards */
+.book-loader-cover {
+  position: absolute;
+  top: 0;
+  width: 92px;
+  height: 120px;
+  transform: translateZ(-2px);
+  background: linear-gradient(160deg, #1f4d5c 0%, #163743 60%, #102933 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 24px -10px rgba(16, 41, 51, 0.55);
+}
+
+.dark .book-loader-cover {
+  background: linear-gradient(160deg, #215161 0%, #183a46 60%, #112a33 100%);
+  border-color: rgba(243, 242, 238, 0.18);
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.72);
+}
+
+.book-loader-cover-left {
+  left: 0;
+  border-radius: 6px 2px 2px 6px;
+}
+
+.book-loader-cover-right {
+  right: 0;
+  border-radius: 2px 6px 6px 2px;
+}
+
+/* Static base paper stacks on left & right */
+.book-loader-stack {
+  position: absolute;
+  top: 5px;
+  width: 85px;
+  height: 108px;
+  transform: translateZ(0px);
+  background-color: #fbf6e8;
+  border: 1px solid #d4c8ab;
+}
+
+.dark .book-loader-stack {
+  background-color: #242429;
+  border-color: #3a3a42;
+}
+
+.book-loader-stack-left {
+  left: 6px;
+  border-radius: 4px 1px 1px 4px;
+  background-image: linear-gradient(
+    90deg,
+    rgba(23, 21, 18, 0.04) 0%,
+    rgba(23, 21, 18, 0.01) 70%,
+    rgba(23, 21, 18, 0.15) 100%
+  );
+  box-shadow:
+    -2px 2px 0 #ebe3ce,
+    -4px 3px 0 #dfd5bc;
+}
+
+.dark .book-loader-stack-left {
+  background-image: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.08) 0%,
+    rgba(0, 0, 0, 0.04) 70%,
+    rgba(0, 0, 0, 0.42) 100%
+  );
+  box-shadow:
+    -2px 2px 0 #1c1c20,
+    -4px 3px 0 #151518;
+}
+
+.book-loader-stack-right {
+  right: 6px;
+  border-radius: 1px 4px 4px 1px;
+  background-image: linear-gradient(
+    270deg,
+    rgba(23, 21, 18, 0.04) 0%,
+    rgba(23, 21, 18, 0.01) 70%,
+    rgba(23, 21, 18, 0.15) 100%
+  );
+  box-shadow:
+    2px 2px 0 #ebe3ce,
+    4px 3px 0 #dfd5bc;
+}
+
+.dark .book-loader-stack-right {
+  background-image: linear-gradient(
+    270deg,
+    rgba(0, 0, 0, 0.08) 0%,
+    rgba(0, 0, 0, 0.04) 70%,
+    rgba(0, 0, 0, 0.42) 100%
+  );
+  box-shadow:
+    2px 2px 0 #1c1c20,
+    4px 3px 0 #151518;
+}
+
+/* Central stitched spine positioned underneath the turning leaf hinge */
+.book-loader-spine {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 10px;
+  height: 120px;
+  transform: translateX(-50%) translateZ(0.5px);
+  background: linear-gradient(90deg, #0d232b 0%, #245768 48%, #0d232b 100%);
+  border-radius: 2px;
+}
+
+.book-loader-ribbon {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  width: 10px;
+  height: 22px;
+  transform: translateX(-50%) translateZ(-4px);
+  background: linear-gradient(180deg, #b83b3b 0%, #992c2c 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+}
+
+/* Turning 3D paper leaves — negative staggered delays keep pages fanned from frame 0 */
+.book-loader-leaf {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 85px;
+  height: 108px;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  animation: bookLoaderPageTurn 2.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
+}
+
+.book-loader-leaf-1 {
+  animation-delay: 0s;
+}
+
+.book-loader-leaf-2 {
+  animation-delay: -0.44s;
+}
+
+.book-loader-leaf-3 {
+  animation-delay: -0.88s;
+}
+
+.book-loader-leaf-4 {
+  animation-delay: -1.32s;
+}
+
+.book-loader-leaf-5 {
+  animation-delay: -1.76s;
+}
+
+.book-loader-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border: 1px solid #cfc3a5;
+  padding: 14px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow: hidden;
+}
+
+.dark .book-loader-face {
+  border-color: #464652;
+}
+
+.book-loader-face-front {
+  border-radius: 1px 4px 4px 1px;
+  background: linear-gradient(90deg, #e5dac0 0%, #fcf8ec 18%, #f8f2e1 100%);
+  box-shadow: inset 3px 0 6px -4px rgba(23, 21, 18, 0.18);
+}
+
+.dark .book-loader-face-front {
+  background: linear-gradient(90deg, #19191e 0%, #2c2c34 18%, #26262d 100%);
+  box-shadow: inset 3px 0 8px -4px rgba(0, 0, 0, 0.55);
+}
+
+.book-loader-face-back {
+  border-radius: 4px 1px 1px 4px;
+  transform: rotateY(180deg);
+  background: linear-gradient(270deg, #e5dac0 0%, #fcf8ec 18%, #f8f2e1 100%);
+  box-shadow: inset -3px 0 6px -4px rgba(23, 21, 18, 0.18);
+}
+
+.dark .book-loader-face-back {
+  background: linear-gradient(270deg, #19191e 0%, #2c2c34 18%, #26262d 100%);
+  box-shadow: inset -3px 0 8px -4px rgba(0, 0, 0, 0.55);
+}
+
+/* Faint printed archival ink lines on each page */
+.book-loader-line {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  background-color: rgba(23, 21, 18, 0.14);
+}
+
+.dark .book-loader-line {
+  background-color: rgba(243, 242, 238, 0.16);
+}
+
+.book-loader-line-accent {
+  width: 44%;
+  height: 2.5px;
+  background-color: rgba(37, 99, 235, 0.45);
+  margin-bottom: 3px;
+}
+
+.dark .book-loader-line-accent {
+  background-color: rgba(96, 165, 250, 0.55);
+}
+
+.book-loader-line-short {
+  width: 68%;
+}
+
+.book-loader-line-med {
+  width: 84%;
+}
+
+.book-loader-line-full {
+  width: 100%;
+}
+
+.book-loader-progress-bar {
+  width: 42%;
+  animation: bookLoaderProgress 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@keyframes bookLoaderPageTurn {
+  0% {
+    transform: translateZ(2px) rotateY(0deg);
+  }
+  18% {
+    transform: translateZ(3px) rotateY(-18deg);
+  }
+  50% {
+    transform: translateZ(4px) rotateY(-90deg);
+  }
+  82% {
+    transform: translateZ(2.5px) rotateY(-162deg);
+  }
+  100% {
+    transform: translateZ(1px) rotateY(-180deg);
+  }
+}
+
+@keyframes bookLoaderProgress {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-loader-leaf {
+    animation: bookLoaderReducedFade 1.8s ease-in-out infinite;
+    transform: rotateY(0deg);
+  }
+
+  .book-loader-progress-bar {
+    animation: none;
+    transform: translateX(65%);
+  }
+}
+
+@keyframes bookLoaderReducedFade {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ============================================================================
+   ANIMATED COLORFUL GRADIENT HERO (Night Study Desk Scene)
+   ============================================================================ */
+.hero-aurora-backdrop {
+  background: linear-gradient(
+    125deg,
+    rgba(245, 158, 11, 0.28) 0%,
+    rgba(230, 57, 70, 0.26) 24%,
+    rgba(99, 102, 241, 0.3) 50%,
+    rgba(14, 165, 233, 0.28) 76%,
+    rgba(245, 158, 11, 0.24) 100%
+  );
+  background-size: 260% 260%;
+  animation: heroAuroraShift 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hero-frame-gradient {
+  background: linear-gradient(
+    120deg,
+    #f59e0b 0%,
+    #e63946 25%,
+    #6366f1 50%,
+    #0ea5e9 75%,
+    #f59e0b 100%
+  );
+  background-size: 240% 240%;
+  animation: heroBorderShift 12s ease-in-out infinite;
+}
+
+.hero-scene-kenburns {
+  animation: heroKenBurns 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.hero-orb-blue {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.42) 0%, rgba(37, 99, 235, 0.16) 42%, transparent 72%);
+  animation: heroOrbFloatA 13s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.hero-orb-amber {
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.42) 0%, rgba(230, 57, 70, 0.18) 44%, transparent 72%);
+  animation: heroOrbFloatB 15s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.hero-orb-violet {
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.36) 0%, rgba(236, 72, 153, 0.14) 45%, transparent 72%);
+  animation: heroOrbFloatC 17s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.hero-rain-layer {
+  background-image: repeating-linear-gradient(
+    102deg,
+    transparent 0px,
+    transparent 24px,
+    rgba(186, 230, 253, 0.12) 24px,
+    rgba(186, 230, 253, 0.12) 25px
+  );
+  background-size: 200% 200%;
+  animation: heroRainFall 1.9s linear infinite;
+  will-change: transform, opacity;
+}
+
+.hero-cta-gradient {
+  background: linear-gradient(110deg, #f59e0b 0%, #e63946 48%, #4f46e5 100%);
+  background-size: 200% 200%;
+  animation: heroCtaShift 7s ease-in-out infinite;
+}
+
+@keyframes heroAuroraShift {
+  0%,
+  100% {
+    transform: translate3d(-2%, -1%, 0) scale(1.04);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translate3d(2%, 1%, 0) scale(1.1);
+    opacity: 0.96;
+  }
+}
+
+@keyframes heroBorderShift {
+  0%,
+  100% {
+    filter: hue-rotate(0deg);
+  }
+  50% {
+    filter: hue-rotate(28deg);
+  }
+}
+
+@keyframes heroKenBurns {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.09) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+
+@keyframes heroOrbFloatA {
+  0% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(8%, 6%, 0) scale(1.15);
+    opacity: 0.85;
+  }
+}
+
+@keyframes heroOrbFloatB {
+  0% {
+    transform: translate3d(4%, 4%, 0) scale(1.05);
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(-8%, -5%, 0) scale(1.18);
+    opacity: 0.8;
+  }
+}
+
+@keyframes heroOrbFloatC {
+  0% {
+    transform: translate3d(0%, 6%, 0) scale(0.95);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate3d(6%, -6%, 0) scale(1.12);
+    opacity: 0.72;
+  }
+}
+
+@keyframes heroRainFall {
+  0% {
+    transform: translate3d(0, -18px, 0);
+  }
+  100% {
+    transform: translate3d(-10px, 18px, 0);
+  }
+}
+
+@keyframes heroCtaShift {
+  0%,
+  100% {
+    filter: hue-rotate(0deg) brightness(1);
+  }
+  50% {
+    filter: hue-rotate(18deg) brightness(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-aurora-backdrop,
+  .hero-frame-gradient,
+  .hero-scene-kenburns,
+  .hero-orb-blue,
+  .hero-orb-amber,
+  .hero-orb-violet,
+  .hero-rain-layer,
+  .hero-cta-gradient,
+  .atheneum-vault-btn,
+  .atheneum-sparkle {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   ATHENEUM ILLUSTRATED CYBER-STUDY THEME (Video-Matched Accents)
+   ============================================================================ */
+.atheneum-prismatic-title {
+  background: linear-gradient(
+    98deg,
+    #f8fafc 0%,
+    #bae6fd 22%,
+    #fde68a 46%,
+    #f9a8d4 72%,
+    #67e8f9 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(9, 13, 24, 0.82))
+    drop-shadow(0 0 22px rgba(34, 211, 238, 0.25));
+}
+
+.atheneum-vault-btn {
+  background: linear-gradient(96deg, #06b6d4 0%, #6366f1 48%, #ec4899 100%);
+  background-size: 200% 200%;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 0 24px -4px rgba(34, 211, 238, 0.58),
+    0 0 32px -6px rgba(236, 72, 153, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  animation: heroCtaShift 7s ease-in-out infinite;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 180ms ease;
+}
+
+.atheneum-vault-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.atheneum-prismatic-rule {
+  background: linear-gradient(
+    90deg,
+    var(--atheneum-cyan) 0%,
+    var(--atheneum-violet) 38%,
+    var(--atheneum-magenta) 70%,
+    var(--atheneum-amber) 100%
+  );
+}
+
+.atheneum-bento-card {
+  position: relative;
+  border-radius: 16px;
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  transition:
+    border-color 180ms ease,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease;
+}
+
+.atheneum-bento-card:hover {
+  border-color: color-mix(in srgb, var(--atheneum-cyan) 58%, var(--border));
+  box-shadow: 0 10px 28px -16px color-mix(in srgb, var(--atheneum-cyan) 42%, transparent);
+}
+
+.atheneum-book-spine-glow {
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms ease;
+}
+
+.atheneum-book-spine-glow:hover,
+.atheneum-book-spine-glow:focus-visible {
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 2px #22d3ee,
+    0 0 22px -2px rgba(34, 211, 238, 0.62),
+    0 12px 26px -10px rgba(0, 0, 0, 0.55);
+}
+
+.atheneum-sparkle {
+  animation: atheneumTwinkle 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.atheneum-sparkle-delay {
+  animation-delay: 1.3s;
+}
+
+.atheneum-sparkle-delay-2 {
+  animation-delay: 2.2s;
+}
+
+@keyframes atheneumTwinkle {
+  0%,
+  100% {
+    transform: scale(0.86) rotate(0deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.16) rotate(12deg);
+    opacity: 1;
+  }
+}
+
+.atheneum-display-bezel {
+  background:
+    radial-gradient(ellipse at 20% 14%, rgba(34, 211, 238, 0.14) 0%, transparent 52%),
+    radial-gradient(ellipse at 82% 84%, rgba(236, 72, 153, 0.14) 0%, transparent 54%),
+    linear-gradient(160deg, rgba(22, 27, 42, 0.94) 0%, rgba(12, 16, 26, 0.96) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  box-shadow:
+    0 34px 90px -24px rgba(2, 6, 23, 0.85),
+    0 0 0 1px rgba(34, 211, 238, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Light-paper counterpart so every bezel/card adapts cleanly when toggled to Light */
+[data-device-theme="atelier-paper"] .atheneum-display-bezel {
+  background:
+    radial-gradient(ellipse at 18% 12%, rgba(6, 182, 212, 0.12) 0%, transparent 50%),
+    radial-gradient(ellipse at 84% 86%, rgba(236, 72, 153, 0.1) 0%, transparent 52%),
+    linear-gradient(160deg, rgba(252, 248, 238, 0.98) 0%, rgba(244, 237, 220, 0.98) 100%);
+  border: 1px solid #cfc4a8;
+  box-shadow:
+    0 24px 60px -24px rgba(22, 25, 35, 0.22),
+    0 0 0 1px rgba(2, 132, 199, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Adaptive prismatic headline for Light Paper mode */
+[data-device-theme="atelier-paper"] .atheneum-prismatic-title {
+  background: linear-gradient(
+    98deg,
+    #0f172a 0%,
+    #0284c7 30%,
+    #7c3aed 60%,
+    #db2777 88%,
+    #0891b2 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: none;
+}
+
+/* Pure CSS illustrated midnight-slate desk/study scene (zero images, zero video) */
+.atheneum-css-scene {
+  background:
+    radial-gradient(circle at 12% 22%, rgba(251, 191, 36, 0.2) 0%, rgba(251, 191, 36, 0.04) 24%, transparent 48%),
+    radial-gradient(circle at 86% 24%, rgba(56, 189, 248, 0.24) 0%, rgba(99, 102, 241, 0.08) 28%, transparent 54%),
+    radial-gradient(circle at 52% 96%, rgba(236, 72, 153, 0.18) 0%, rgba(99, 102, 241, 0.12) 32%, transparent 62%),
+    linear-gradient(180deg, #0b101d 0%, #101627 52%, #151b2c 100%);
+}
+
+[data-device-theme="atelier-paper"] .atheneum-css-scene {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(245, 158, 11, 0.16) 0%, transparent 44%),
+    radial-gradient(circle at 88% 22%, rgba(6, 182, 212, 0.18) 0%, transparent 48%),
+    radial-gradient(circle at 52% 98%, rgba(236, 72, 153, 0.12) 0%, transparent 56%),
+    linear-gradient(180deg, #f7f2e4 0%, #f1e9d5 58%, #ebe1c9 100%);
+}
+
+/* Subtle architectural window/notebook grid overlay */
+.atheneum-css-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+[data-device-theme="atelier-paper"] .atheneum-css-grid {
+  background-image:
+    linear-gradient(to right, rgba(22, 25, 35, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(22, 25, 35, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Illustrated desk edge horizon silhouette built with pure CSS */
+.atheneum-css-desk-edge {
+  background:
+    linear-gradient(90deg, rgba(251, 191, 36, 0.22) 0%, rgba(34, 211, 238, 0.25) 50%, rgba(236, 72, 153, 0.22) 100%) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgba(30, 39, 62, 0.72) 0%, rgba(12, 16, 28, 0.94) 100%);
+}
+
+[data-device-theme="atelier-paper"] .atheneum-css-desk-edge {
+  background:
+    linear-gradient(90deg, rgba(245, 158, 11, 0.35) 0%, rgba(2, 132, 199, 0.35) 50%, rgba(236, 72, 153, 0.28) 100%) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgba(235, 226, 204, 0.85) 0%, rgba(224, 213, 186, 0.95) 100%);
+}
+
+/* Subtle global ambient wash for all interior pages */
+.atheneum-ambient-wash {
+  background:
+    radial-gradient(ellipse 60% 40% at 8% 0%, rgba(34, 211, 238, 0.08) 0%, transparent 70%),
+    radial-gradient(ellipse 52% 38% at 94% 6%, rgba(236, 72, 153, 0.07) 0%, transparent 70%),
+    radial-gradient(ellipse 56% 42% at 50% 100%, rgba(99, 102, 241, 0.08) 0%, transparent 72%);
+}
+
+[data-device-theme="atelier-paper"] .atheneum-ambient-wash {
+  background:
+    radial-gradient(ellipse 60% 40% at 8% 0%, rgba(6, 182, 212, 0.07) 0%, transparent 70%),
+    radial-gradient(ellipse 52% 38% at 94% 6%, rgba(245, 158, 11, 0.08) 0%, transparent 70%),
+    radial-gradient(ellipse 56% 42% at 50% 100%, rgba(236, 72, 153, 0.05) 0%, transparent 72%);
+}
+
+/* Illustrated window-pane panels for pure-CSS hero backdrop */
+.atheneum-window-pane {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 58, 138, 0.22) 0%,
+    rgba(15, 23, 42, 0.36) 55%,
+    rgba(251, 191, 36, 0.12) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+[data-device-theme="atelier-paper"] .atheneum-window-pane {
+  background: linear-gradient(
+    180deg,
+    rgba(186, 230, 253, 0.45) 0%,
+    rgba(254, 243, 199, 0.3) 65%,
+    rgba(251, 207, 232, 0.25) 100%
+  );
+  border: 1px solid rgba(22, 25, 35, 0.08);
+}
+
+/* ============================================================================
+   SKETCHY & GLAZED HEADER + COMIC CAPTION TYPOGRAPHY
+   ============================================================================ */
+:root {
+  --font-comic-caption: "Comic Neue", "Comic Sans MS", "Chalkboard SE", cursive, sans-serif;
+}
+
+.comic-caption-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  background-image:
+    radial-gradient(rgba(194, 134, 8, 0.34) 1px, transparent 1.15px),
+    linear-gradient(100deg, #fef08a 0%, #fde047 52%, #facc15 100%);
+  background-size:
+    6px 6px,
+    100% 100%;
+  background-position:
+    0 0,
+    0 0;
+  color: #120e08 !important;
+  border: 2px solid #120e08;
+  border-radius: 3px;
+  font-family: var(--font-comic-caption) !important;
+  font-style: italic !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.055em;
+  text-shadow:
+    1px 1px 0 rgba(239, 68, 68, 0.28),
+    -0.5px -0.5px 0 rgba(34, 211, 238, 0.28);
+  box-shadow:
+    -3px 3px 0 #ef4444,
+    2px -2px 0 #22d3ee,
+    3.5px -1px 0 rgba(74, 222, 128, 0.85),
+    -7px 8px 0 rgba(10, 8, 12, 0.42);
+  transform: rotate(-0.6deg);
+}
+
+.comic-caption-box * {
+  color: #120e08 !important;
+  font-family: var(--font-comic-caption) !important;
+  font-style: italic !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+}
+
+.comic-caption-box-subtle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  background-image:
+    radial-gradient(rgba(194, 134, 8, 0.26) 0.9px, transparent 1.1px),
+    linear-gradient(100deg, #fef9c3 0%, #fef08a 58%, #fde047 100%);
+  background-size:
+    5px 5px,
+    100% 100%;
+  color: #120e08 !important;
+  border: 1.5px solid #120e08;
+  border-radius: 3px;
+  font-family: var(--font-comic-caption) !important;
+  font-style: italic !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.055em;
+  box-shadow:
+    -2px 2.5px 0 #ef4444,
+    1.5px -1.5px 0 #22d3ee,
+    -5px 5px 0 rgba(10, 8, 12, 0.35);
+  transform: rotate(-0.35deg);
+}
+
+.comic-caption-box-subtle * {
+  color: #120e08 !important;
+  font-family: var(--font-comic-caption) !important;
+  font-style: italic !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+}
+
+button.comic-caption-box:hover,
+a.comic-caption-box:hover {
+  transform: translateY(-2px) rotate(-1.1deg);
+  filter: brightness(1.04);
+}
+
+button.comic-caption-box:active,
+a.comic-caption-box:active {
+  transform: translateY(0) rotate(-0.6deg);
+}
+
+.comic-vault .i2-mode-active {
+  background-image:
+    radial-gradient(rgba(194, 134, 8, 0.28) 0.9px, transparent 1px),
+    linear-gradient(100deg, #fef08a 0%, #fde047 56%, #facc15 100%);
+  background-size:
+    5px 5px,
+    100% 100%;
+  color: #120e08 !important;
+  border: 1.5px solid #120e08;
+  box-shadow:
+    -2px 2px 0 #ef4444,
+    1.5px -1.5px 0 #22d3ee,
+    -4px 4px 0 rgba(10, 8, 12, 0.35);
+}
+
+.comic-vault .i2-mode-active * {
+  color: #120e08 !important;
+}
+
+.comic-caption-text {
+  font-family: var(--font-comic-caption) !important;
+  font-style: italic !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em;
+  text-shadow:
+    -1px 1px 0 rgba(239, 68, 68, 0.48),
+    1px -1px 0 rgba(34, 211, 238, 0.45);
+}
+
+/* Scoped comic narration typography for all text inside Library Vault (/dashboard) */
+.comic-vault,
+.comic-vault h1,
+.comic-vault h2,
+.comic-vault h3,
+.comic-vault h4,
+.comic-vault p,
+.comic-vault span,
+.comic-vault a,
+.comic-vault button,
+.comic-vault label,
+.comic-vault th,
+.comic-vault td,
+.comic-vault strong,
+.comic-vault input,
+.comic-vault textarea,
+.comic-vault select {
+  font-family: var(--font-comic-caption) !important;
+  font-style: italic !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.045em;
+}
+
+/* Keep small crisp ink shadow on light/dark Library Vault text for punchy readability */
+.comic-vault h1,
+.comic-vault h2,
+.comic-vault h3,
+.comic-vault h4 {
+  letter-spacing: 0.055em;
+}
+
+.comic-vault h1.vault-classic-title,
+.comic-vault p.vault-classic-title {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-style: normal !important;
+  letter-spacing: 0.08em;
+}
+
+.comic-vault p.vault-classic-title {
+  font-weight: 400 !important;
+  letter-spacing: 0.12em;
+}
+
+.comic-vault .i2-brass-plaque {
+  background-image:
+    radial-gradient(rgba(194, 134, 8, 0.34) 0.9px, transparent 1.1px),
+    linear-gradient(100deg, #fef08a 0%, #fde047 55%, #facc15 100%);
+  background-size:
+    5px 5px,
+    100% 100%;
+  color: #120e08 !important;
+  border: 2px solid #120e08;
+  box-shadow:
+    -2.5px 2.5px 0 #ef4444,
+    1.5px -1.5px 0 #22d3ee,
+    -5px 5px 0 rgba(10, 8, 12, 0.45);
+  transform: rotate(-0.5deg);
+}
+
+.comic-vault .i2-brass-plaque span {
+  color: #120e08 !important;
+}
+
+.sketchy-header {
+  overflow: visible;
+  background-image:
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.04) 24%,
+      rgba(34, 211, 238, 0.06) 44%,
+      rgba(255, 255, 255, 0.12) 56%,
+      rgba(236, 72, 153, 0.07) 78%,
+      rgba(255, 255, 255, 0.03) 100%
+    ),
+    radial-gradient(rgba(255, 255, 255, 0.065) 0.8px, transparent 1px),
+    linear-gradient(180deg, rgba(16, 20, 36, 0.72) 0%, rgba(12, 14, 26, 0.64) 100%);
+  background-size:
+    100% 100%,
+    7px 7px,
+    100% 100%;
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  border-bottom: 2px solid #0b0d14;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(34, 211, 238, 0.24),
+    0 10px 28px -12px rgba(0, 0, 0, 0.78),
+    0 4px 18px -10px rgba(34, 211, 238, 0.42);
+}
+
+.sketchy-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 8%,
+    rgba(255, 255, 255, 0.14) 22%,
+    transparent 34%,
+    transparent 64%,
+    rgba(253, 224, 71, 0.08) 74%,
+    rgba(255, 255, 255, 0.1) 80%,
+    transparent 92%
+  );
+  z-index: 1;
+}
+
+.sketchy-header,
+.sketchy-header a,
+.sketchy-header button,
+.sketchy-header span {
+  font-family: var(--font-comic-caption) !important;
+  font-style: italic !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em;
+}
+
+.sketchy-header nav a {
+  text-shadow:
+    -1px 1px 0 rgba(239, 68, 68, 0.42),
+    1px -1px 0 rgba(34, 211, 238, 0.4);
+}
+
+[data-device-theme="atelier-paper"] .sketchy-header {
+  background-image:
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.52) 0%,
+      rgba(255, 255, 255, 0.18) 28%,
+      rgba(2, 132, 199, 0.07) 48%,
+      rgba(255, 255, 255, 0.44) 64%,
+      rgba(250, 204, 21, 0.1) 82%,
+      rgba(255, 255, 255, 0.12) 100%
+    ),
+    radial-gradient(rgba(22, 25, 35, 0.06) 0.8px, transparent 1px),
+    linear-gradient(180deg, rgba(251, 246, 232, 0.78) 0%, rgba(244, 237, 220, 0.72) 100%);
+  background-size:
+    100% 100%,
+    7px 7px,
+    100% 100%;
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-bottom: 2px solid #161412;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(239, 68, 68, 0.2),
+    0 8px 24px -12px rgba(22, 25, 35, 0.26);
+}
+
+[data-device-theme="atelier-paper"] .sketchy-header nav a {
+  text-shadow:
+    -0.8px 0.8px 0 rgba(239, 68, 68, 0.22),
+    0.8px -0.8px 0 rgba(2, 132, 199, 0.22);
+}
+
+.sketchy-nav-pill {
+  position: relative;
+  border-radius: 6px;
+  color: #120e08 !important;
+  background-image:
+    radial-gradient(rgba(194, 134, 8, 0.28) 0.9px, transparent 1px),
+    linear-gradient(100deg, #fef08a 0%, #fde047 56%, #facc15 100%);
+  background-size:
+    5px 5px,
+    100% 100%;
+  border: 1.5px solid #120e08;
+  box-shadow:
+    -2px 2px 0 #ef4444,
+    1.5px -1.5px 0 #22d3ee,
+    -4px 4px 0 rgba(10, 8, 12, 0.35);
+  transform: rotate(-0.8deg);
+}
+
+.sketchy-nav-pill span,
+.sketchy-nav-pill svg {
+  color: #120e08 !important;
+}
+
+.sketchy-nav-pill {
+  text-shadow: none !important;
+}
+
+[data-device-theme="atelier-paper"] .sketchy-nav-pill {
+  background-image:
+    radial-gradient(rgba(194, 134, 8, 0.3) 0.9px, transparent 1px),
+    linear-gradient(100deg, #fef08a 0%, #fde047 56%, #facc15 100%);
+  background-size:
+    5px 5px,
+    100% 100%;
+  border: 1.5px solid #120e08;
+  box-shadow:
+    -2px 2px 0 #ef4444,
+    1.5px -1.5px 0 #0284c7,
+    -4px 4px 0 rgba(22, 25, 35, 0.28);
+}
+
+.sketchy-svg-border {
+  stroke-dasharray: 280;
+  stroke-dashoffset: 0;
+  animation: sketchyStrokeDraw 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sketchy-divider-path {
+  stroke-dasharray: 38 14 22 10;
+  animation: sketchyLineMarch 16s linear infinite;
+}
+
+.sketchy-wordmark {
+  color: #120e08 !important;
+  font-family: var(--font-comic-caption) !important;
+  font-style: italic !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em;
+  text-shadow:
+    1px 1px 0 rgba(239, 68, 68, 0.26),
+    -0.6px -0.6px 0 rgba(34, 211, 238, 0.28);
+}
+
+[data-device-theme="atelier-paper"] .sketchy-wordmark {
+  color: #120e08 !important;
+  text-shadow:
+    1px 1px 0 rgba(239, 68, 68, 0.24),
+    -0.6px -0.6px 0 rgba(2, 132, 199, 0.24);
+}
+
+.sketchy-header-badge:hover {
+  transform: translateY(-1px) rotate(-1.2deg);
+}
+
+@keyframes sketchyStrokeDraw {
+  0% {
+    stroke-dashoffset: 280;
+    opacity: 0.25;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sketchyLineMarch {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -168;
+  }
+}
+
+/* ============================================================================
+   I1 BANNER & I2-STYLE ILLUSTRATED SVG WOODEN BOOKCASE (/dashboard)
+   ============================================================================ */
+.i1-banner-hotspot {
+  transition:
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease;
+}
+
+.i1-banner-hotspot:hover,
+.i1-banner-hotspot:focus-visible {
+  background-color: rgba(34, 211, 238, 0.08);
+  box-shadow:
+    0 0 0 2px rgba(34, 211, 238, 0.85),
+    0 0 26px -2px rgba(34, 211, 238, 0.55);
+}
+
+.i1-banner-hotspot-pink:hover,
+.i1-banner-hotspot-pink:focus-visible {
+  background-color: rgba(236, 72, 153, 0.1);
+  box-shadow:
+    0 0 0 2px rgba(244, 114, 182, 0.9),
+    0 0 28px -2px rgba(236, 72, 153, 0.65);
+}
+
+.i2-add-shelf-btn {
+  background: linear-gradient(96deg, #ff8f70 0%, #ff5c8a 52%, #ec4899 100%);
+  color: #160c14;
+  border: 2px solid #16111d;
+  box-shadow:
+    3px 3px 0 #16111d,
+    0 0 22px -6px rgba(255, 92, 138, 0.65);
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms ease,
+    filter 160ms ease;
+}
+
+.i2-add-shelf-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow:
+    4px 4px 0 #16111d,
+    0 0 28px -4px rgba(255, 92, 138, 0.8);
+  filter: brightness(1.06);
+}
+
+.i2-add-shelf-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #16111d;
+}
+
+.i2-mode-active {
+  background: linear-gradient(
+    115deg,
+    rgba(34, 211, 238, 0.2) 0%,
+    rgba(99, 102, 241, 0.2) 55%,
+    rgba(236, 72, 153, 0.22) 100%
+  );
+  border: 1.5px solid rgba(34, 211, 238, 0.85);
+  box-shadow:
+    0 0 18px -6px rgba(34, 211, 238, 0.6),
+    0 0 20px -8px rgba(236, 72, 153, 0.5);
+}
+
+.i2-bookcase-shell {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(20, 14, 10, 0.14) 0px,
+      rgba(20, 14, 10, 0.14) 2px,
+      transparent 2px,
+      transparent 34px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(89, 59, 40, 0.84) 0%,
+      rgba(68, 44, 29, 0.82) 52%,
+      rgba(46, 29, 19, 0.86) 100%
+    );
+  backdrop-filter: blur(5px);
+  border: 2.5px solid #14101c;
+  box-shadow:
+    0 24px 60px -22px rgba(4, 7, 16, 0.88),
+    inset 0 2px 0 rgba(255, 224, 178, 0.22);
+}
+
+.i2-bookcase-bay {
+  background:
+    linear-gradient(180deg, rgba(16, 11, 8, 0.52) 0%, rgba(16, 11, 8, 0.14) 24%, transparent 62%),
+    linear-gradient(180deg, rgba(45, 31, 25, 0.78) 0%, rgba(36, 24, 20, 0.84) 100%);
+  border: 2px solid #14101c;
+  box-shadow: inset 0 12px 24px -10px rgba(0, 0, 0, 0.72);
+}
+
+.i2-lamp-cone {
+  background: radial-gradient(
+    ellipse 60% 85% at 50% 0%,
+    rgba(255, 212, 121, 0.34) 0%,
+    rgba(255, 176, 76, 0.12) 48%,
+    transparent 82%
+  );
+  animation: i2LampGlow 6s ease-in-out infinite alternate;
+  will-change: opacity;
+}
+
+@keyframes i2LampGlow {
+  0% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.i2-wood-plank {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 222, 170, 0.24) 0%,
+      transparent 28%,
+      rgba(14, 9, 6, 0.36) 100%
+    ),
+    linear-gradient(180deg, #7a5235 0%, #5c3b24 55%, #3d2515 100%);
+  border-top: 2px solid #14101c;
+  border-bottom: 2px solid #14101c;
+}
+
+.i2-brass-plaque {
+  background: linear-gradient(180deg, #f3d68b 0%, #d4a64a 52%, #a97c29 100%);
+  color: #1f1407;
+  border: 2px solid #14101c;
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 250, 220, 0.65);
+}
+
+.i2-pdf-binder {
+  background: linear-gradient(90deg, #d7d4cb 0%, #c8c3b8 68%, #aaa59a 100%);
+  color: #1b191d;
+  border: 1.5px solid #14101c;
+  box-shadow:
+    inset -3px 0 0 rgba(0, 0, 0, 0.16),
+    inset 2px 0 0 rgba(255, 255, 255, 0.38);
+}
+
+.i2-vhs-sleeve {
+  border: 1.5px solid #14101c;
+  box-shadow:
+    inset 2px 0 0 rgba(255, 255, 255, 0.22),
+    inset -3px 0 0 rgba(0, 0, 0, 0.28);
+}
+
+.i2-hardcover-spine {
+  border: 1.5px solid #14101c;
+  box-shadow:
+    inset 2px 0 0 rgba(255, 255, 255, 0.18),
+    inset -2px 0 0 rgba(0, 0, 0, 0.28);
+}
+
+.i2-shelf-item {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease;
+}
+
+.i2-shelf-item:hover,
+.i2-shelf-item:focus-visible {
+  transform: translateY(-6px);
+  z-index: 20;
+  box-shadow:
+    0 0 0 2px #22d3ee,
+    0 0 18px -2px rgba(34, 211, 238, 0.72),
+    0 10px 18px -8px rgba(0, 0, 0, 0.72);
+}
+
+.i2-bookcase-window-glow {
+  background:
+    radial-gradient(ellipse 30% 60% at 2% 40%, rgba(56, 189, 248, 0.16) 0%, transparent 72%),
+    radial-gradient(ellipse 30% 60% at 98% 44%, rgba(236, 72, 153, 0.14) 0%, transparent 72%);
+}
+
+/* ============================================================================
+   PURE-CODE ANIMATED STUDY ROOM SCENE (StudyRoomScene.tsx)
+   ============================================================================ */
+@keyframes studyroom-rain-fall {
+  0% {
+    transform: translate3d(0, -140px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-18px, 400px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes studyroom-spider-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate3d(0, 12px, 0) rotate(1.5deg);
+  }
+}
+
+@keyframes studyroom-lamp-breathe {
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes studyroom-window-twinkle {
+  0%,
+  100% {
+    opacity: 0.52;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes studyroom-dust-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.18;
+  }
+  50% {
+    transform: translate3d(8px, -16px, 0);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-4px, -30px, 0);
+    opacity: 0.15;
+  }
+}
+
+@keyframes studyroom-screen-pulse {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes studyroom-title-flicker {
+  0%,
+  96%,
+  100% {
+    opacity: 1;
+  }
+  97.5% {
+    opacity: 0.9;
+  }
+  98.5% {
+    opacity: 1;
+  }
+}
+
+.studyroom-rain-streak {
+  animation: studyroom-rain-fall linear infinite;
+  will-change: transform, opacity;
+}
+
+.studyroom-spider-group {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: studyroom-spider-bob 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.studyroom-lamp-glow {
+  animation: studyroom-lamp-breathe 3.6s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.studyroom-city-twinkle {
+  animation: studyroom-window-twinkle 4.2s ease-in-out infinite;
+}
+
+.studyroom-dust {
+  animation: studyroom-dust-drift 7s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.studyroom-screen-glow {
+  animation: studyroom-screen-pulse 5.2s ease-in-out infinite;
+}
+
+.studyroom-neon-title {
+  color: #ffffff;
+  text-shadow:
+    -3px 1px 0 rgba(34, 211, 238, 0.92),
+    3px -1px 0 rgba(236, 72, 153, 0.88),
+    0 0 26px rgba(192, 132, 252, 0.55),
+    0 8px 20px rgba(8, 5, 16, 0.82);
+  animation: studyroom-title-flicker 8s ease-in-out infinite;
+}
+
+.studyroom-enter-btn {
+  background: linear-gradient(95deg, #8b5cf6 0%, #c026d3 52%, #ec4899 100%);
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(168, 85, 247, 0.35),
+    0 0 28px rgba(217, 70, 239, 0.65),
+    0 12px 28px -10px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transition:
+    transform 170ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 170ms ease,
+    filter 170ms ease;
+}
+
+.studyroom-enter-btn:hover,
+.studyroom-enter-btn:focus-visible {
+  transform: translateY(-2px) scale(1.03);
+  filter: brightness(1.08);
+  box-shadow:
+    0 0 0 2px rgba(244, 114, 182, 0.72),
+    0 0 38px rgba(236, 72, 153, 0.82),
+    0 16px 32px -10px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.studyroom-enter-btn:active {
+  transform: translateY(0) scale(0.99);
+}
+
+/* ============================================================================
+   INTERACTIVE DUAL-MONITOR & LAPTOP STUDY DESK (/subjects/$subjectId)
+   ============================================================================ */
+.desk-monitor-frame {
+  background: linear-gradient(180deg, #282c3f 0%, #1b1e2d 62%, #11131e 100%);
+  border: 2.5px solid #0b0d14;
+  box-shadow:
+    0 20px 44px -18px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    -3px 0 0 rgba(168, 85, 247, 0.22),
+    3px 0 0 rgba(34, 211, 238, 0.2);
+}
+
+.desk-monitor-right {
+  box-shadow:
+    0 20px 44px -18px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    -3px 0 0 rgba(34, 211, 238, 0.2),
+    3px 0 0 rgba(236, 72, 153, 0.24);
+}
+
+.desk-monitor-active-cyan {
+  border-color: #22d3ee;
+  box-shadow:
+    0 0 0 2px rgba(34, 211, 238, 0.65),
+    0 0 34px -6px rgba(34, 211, 238, 0.68),
+    0 20px 44px -18px rgba(0, 0, 0, 0.88);
+}
+
+.desk-monitor-active-pink {
+  border-color: #f472b6;
+  box-shadow:
+    0 0 0 2px rgba(244, 114, 182, 0.7),
+    0 0 34px -6px rgba(236, 72, 153, 0.68),
+    0 20px 44px -18px rgba(0, 0, 0, 0.88);
+}
+
+.desk-monitor-screen {
+  border: 1.5px solid #090b12;
+  background-color: #111422;
+}
+
+.desk-laptop-lid {
+  background: linear-gradient(180deg, #3c4257 0%, #262a3a 60%, #191c28 100%);
+  border: 2.5px solid #0b0d14;
+  border-bottom: none;
+  box-shadow:
+    0 -12px 32px -16px rgba(0, 0, 0, 0.82),
+    0 18px 40px -18px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.desk-laptop-screen {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.04) 0.8px, transparent 1px),
+    linear-gradient(180deg, #161a2c 0%, #111424 100%);
+  background-size:
+    6px 6px,
+    100% 100%;
+  border: 1.5px solid #090b12;
+}
+
+.desk-laptop-base {
+  background: linear-gradient(180deg, #c2c8d8 0%, #8a92a8 45%, #555c72 100%);
+  border: 2px solid #0b0d14;
+  box-shadow:
+    0 18px 34px -12px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.desk-book-tile {
+  box-shadow:
+    inset 2px 0 0 rgba(255, 255, 255, 0.16),
+    inset -3px 0 0 rgba(0, 0, 0, 0.32),
+    0 6px 14px -8px rgba(0, 0, 0, 0.8);
+}
+
+.comic-vault .comic-keep-clean,
+.comic-vault input.comic-input-clean,
+.comic-vault textarea.comic-input-clean {
+  font-family: "DM Sans", "Plus Jakarta Sans", system-ui, sans-serif !important;
+  font-style: normal !important;
+  text-transform: none !important;
+  letter-spacing: 0.005em !important;
+}
+
+.comic-vault .shelf-brass-plaque {
+  background-image:
+    radial-gradient(rgba(194, 134, 8, 0.34) 0.9px, transparent 1.1px),
+    linear-gradient(100deg, #fef08a 0%, #fde047 55%, #facc15 100%) !important;
+  background-size:
+    5px 5px,
+    100% 100% !important;
+  color: #120e08 !important;
+  border: 2px solid #120e08 !important;
+  box-shadow:
+    -2.5px 2.5px 0 #ef4444,
+    1.5px -1.5px 0 #22d3ee,
+    -5px 5px 0 rgba(10, 8, 12, 0.45) !important;
+  transform: rotate(-0.5deg);
+}
+
+.comic-vault .shelf-brass-plaque span {
+  color: #120e08 !important;
+}
+
+.comic-shelf-title {
+  font-family: var(--font-comic-caption) !important;
+  font-style: italic !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em;
+  text-shadow:
+    -2px 2px 0 rgba(239, 68, 68, 0.55),
+    2px -1.5px 0 rgba(34, 211, 238, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.75);
+}
+
+@keyframes desk-steam-rise {
+  0% {
+    transform: translate3d(0, 14px, 0) scaleX(0.95);
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.62;
+  }
+  72% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate3d(-8px, -26px, 0) scaleX(1.12);
+    opacity: 0;
+  }
+}
+
+.desk-steam-wisp {
+  animation: desk-steam-rise 5.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.desk-steam-wisp-delay {
+  animation-delay: -1.8s;
+  animation-duration: 6.2s;
+}
+
+.desk-steam-wisp-delay-2 {
+  animation-delay: -3.5s;
+  animation-duration: 4.9s;
+}
+
+/* ============================================================================
+   HOLOGRAM YOUTUBE PLAYLIST & VIDEO VIEWER
+   ============================================================================ */
+.holo-panel {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(34, 211, 238, 0.14) 0%, transparent 65%),
+    radial-gradient(ellipse 70% 50% at 90% 100%, rgba(236, 72, 153, 0.1) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(4, 24, 44, 0.84) 0%, rgba(3, 14, 28, 0.9) 100%);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1.5px solid rgba(34, 211, 238, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.2),
+    0 0 42px -8px rgba(34, 211, 238, 0.45),
+    0 0 60px -22px rgba(236, 72, 153, 0.35),
+    inset 0 0 36px rgba(34, 211, 238, 0.12),
+    0 24px 60px -20px rgba(0, 0, 0, 0.88);
+}
+
+.holo-scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(34, 211, 238, 0.045) 0px,
+    rgba(34, 211, 238, 0.045) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.holo-sweep {
+  height: 110px;
+  top: -110px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(34, 211, 238, 0.09) 52%,
+    rgba(165, 243, 252, 0.16) 56%,
+    transparent 100%
+  );
+  animation: holo-sweep-move 7.5s linear infinite;
+}
+
+.holo-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  z-index: 20;
+  border-color: #67e8f9;
+  filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.9));
+}
+
+.holo-corner-tl {
+  top: 6px;
+  left: 6px;
+  border-top: 2.5px solid #67e8f9;
+  border-left: 2.5px solid #67e8f9;
+}
+
+.holo-corner-tr {
+  top: 6px;
+  right: 6px;
+  border-top: 2.5px solid #67e8f9;
+  border-right: 2.5px solid #67e8f9;
+}
+
+.holo-corner-bl {
+  bottom: 6px;
+  left: 6px;
+  border-bottom: 2.5px solid #67e8f9;
+  border-left: 2.5px solid #67e8f9;
+}
+
+.holo-corner-br {
+  bottom: 6px;
+  right: 6px;
+  border-bottom: 2.5px solid #67e8f9;
+  border-right: 2.5px solid #67e8f9;
+}
+
+.holo-viewport {
+  border: 1.5px solid rgba(103, 232, 249, 0.55);
+  box-shadow:
+    0 0 28px -8px rgba(34, 211, 238, 0.58),
+    inset 0 0 14px rgba(34, 211, 238, 0.16);
+}
+
+.holo-btn {
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  background: rgba(4, 26, 46, 0.65);
+  color: #cffafe;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.holo-btn:hover:not(:disabled) {
+  border-color: #67e8f9;
+  background: rgba(34, 211, 238, 0.2);
+  box-shadow: 0 0 14px -2px rgba(34, 211, 238, 0.55);
+}
+
+.holo-btn-primary {
+  border: 1px solid #a5f3fc;
+  background: linear-gradient(95deg, rgba(6, 182, 212, 0.88) 0%, rgba(14, 165, 233, 0.92) 100%);
+  color: #031524;
+  box-shadow: 0 0 20px -4px rgba(34, 211, 238, 0.72);
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.holo-btn-primary:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.holo-emitter-cone {
+  background: linear-gradient(
+    180deg,
+    rgba(34, 211, 238, 0.28) 0%,
+    rgba(34, 211, 238, 0.08) 55%,
+    transparent 100%
+  );
+  clip-path: polygon(0% 0%, 100% 0%, 72% 100%, 28% 100%);
+}
+
+.holo-emitter-bar {
+  background: linear-gradient(90deg, transparent 0%, #22d3ee 28%, #e0f2fe 50%, #22d3ee 72%, transparent 100%);
+  box-shadow:
+    0 0 20px rgba(34, 211, 238, 0.9),
+    0 0 40px rgba(34, 211, 238, 0.45);
+}
+
+.holo-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+
+.holo-eq i {
+  display: block;
+  width: 2.5px;
+  border-radius: 1px;
+  background: #67e8f9;
+  animation: holo-eq-bounce 0.9s ease-in-out infinite alternate;
+}
+
+.holo-eq i:nth-child(2) {
+  animation-delay: -0.35s;
+}
+
+.holo-eq i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+
+.holo-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.holo-scrollbar::-webkit-scrollbar-track {
+  background: rgba(6, 20, 36, 0.45);
+}
+
+.holo-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(34, 211, 238, 0.42);
+  border-radius: 999px;
+}
+
+@keyframes holo-sweep-move {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(780px);
+  }
+}
+
+@keyframes holo-eq-bounce {
+  0% {
+    height: 3px;
+  }
+  100% {
+    height: 11px;
+  }
+}
+
+@keyframes holo-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes holo-flicker {
+  0% {
+    opacity: 0.72;
+  }
+  45% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.88;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.animate-holo-reveal {
+  animation: holo-reveal 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-holo-flicker {
+  animation: holo-flicker 240ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sketchy-svg-border,
+  .sketchy-divider-path,
+  .i2-lamp-cone,
+  .studyroom-rain-streak,
+  .studyroom-spider-group,
+  .studyroom-lamp-glow,
+  .studyroom-city-twinkle,
+  .studyroom-dust,
+  .studyroom-screen-glow,
+  .studyroom-neon-title,
+  .desk-steam-wisp,
+  .holo-sweep,
+  .holo-eq i,
+  .animate-holo-reveal,
+  .animate-holo-flicker {
+    animation: none !important;
+  }
 }

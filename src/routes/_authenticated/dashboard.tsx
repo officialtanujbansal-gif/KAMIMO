@@ -1,13 +1,17 @@
-import { useMemo, useRef, useState, useEffect, useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
+import { BackButton } from "@/components/BackButton";
 import { AddSubjectDialog } from "@/components/AddSubjectDialog";
-import { SubjectCard } from "@/components/MaterialCard";
+import { LibraryBackdrop } from "@/components/LibraryBackdrop";
+import {
+  VaultBookcaseI2,
+  materialMatchesFilter,
+  type VaultTypeFilter,
+  type VaultViewMode,
+} from "@/components/VaultBookcaseI2";
 import { ContinueStudyingCard } from "@/components/ContinueStudyingCard";
 import { OnboardingChecklistCard } from "@/components/OnboardingChecklistCard";
-import { ExamCountdownCard } from "@/components/ExamCountdownCard";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -22,43 +26,40 @@ import {
   useAllMaterials,
   useDeleteSubject,
   useSubjects,
-  useCreateSubject,
-  useCreateMaterial,
 } from "@/lib/atheneum";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useSharedWithMe } from "@/lib/shares";
-import { STARTER_PACK, updateOnboardingStep } from "@/lib/onboarding";
-import { toast } from "sonner";
-import {
-  Plus,
-  Sun,
-  Sunset,
-  Moon,
-  Coffee,
-  LayoutGrid,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  BookOpen,
-  Sparkles,
-  ArrowUpDown,
-  FileText,
-} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ArrowUpDown, BookOpen, LayoutGrid, Library, List, Plus } from "lucide-react";
+
+const DASHBOARD_VIEW_STORAGE_KEY = "atheneum_dashboard_view";
+
+function loadInitialViewMode(): VaultViewMode {
+  if (typeof window === "undefined") return "bookshelf";
+  try {
+    const saved = window.localStorage.getItem(DASHBOARD_VIEW_STORAGE_KEY);
+    if (saved === "bookshelf" || saved === "grid" || saved === "list") return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return "bookshelf";
+}
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Scholar Workspace — Atheneum" },
+      { title: "Library Vault — Kamimo" },
       {
         name: "description",
         content:
-          "Track subjects, lecture progress, and Atelier PDF manuscripts in Atheneum, saved locally on your PC.",
+          "Browse your subjects as real wooden library shelves, open PDFs directly in the viewer, and explore YouTube playlists as VHS sleeves.",
       },
-      { property: "og:title", content: "Scholar Workspace — Atheneum" },
+      { property: "og:title", content: "Library Vault — Kamimo" },
       {
         property: "og:description",
-        content: "Subjects, progress, and manuscripts gathered in one Atelier workspace.",
+        content:
+          "Full physical wooden library archive with shelves, binders, playlists, and notes.",
       },
     ],
   }),
@@ -67,411 +68,231 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function Dashboard() {
   const [sortMode, setSortMode] = useState<SubjectSortMode>("recent");
+  const [viewMode, setViewMode] = useState<VaultViewMode>(loadInitialViewMode);
+  const [typeFilter, setTypeFilter] = useState<VaultTypeFilter>("all");
+  const [addSubjectOpen, setAddSubjectOpen] = useState(false);
+
   const subjects = useSubjects(sortMode);
   const materials = useAllMaterials();
   const removeSubject = useDeleteSubject();
-  const createSubject = useCreateSubject();
-  const createMaterial = useCreateMaterial();
-  const { displayName, userId } = useUserProfile();
-
-  const [addSubjectOpen, setAddSubjectOpen] = useState(false);
-  const [isSeedingStarter, setIsSeedingStarter] = useState(false);
-
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const checkScroll = useCallback(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    const { scrollLeft, scrollWidth, clientWidth } = el;
-    setCanScrollLeft(scrollLeft > 8);
-    setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 8);
-  }, []);
+  const { userId } = useUserProfile();
 
   useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    checkScroll();
-    el.addEventListener("scroll", checkScroll, { passive: true });
-    window.addEventListener("resize", checkScroll);
-    return () => {
-      el.removeEventListener("scroll", checkScroll);
-      window.removeEventListener("resize", checkScroll);
-    };
-  }, [checkScroll, subjects.data]);
-
-  const handleScroll = (direction: "left" | "right") => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    const scrollAmount = 340;
-    el.scrollBy({
-      left: direction === "left" ? -scrollAmount : scrollAmount,
-      behavior: "smooth",
-    });
-  };
-
-  // Time-of-day dynamic scholarly greeting
-  const { greeting, TimeIcon, timeColor, period, promptMessage } = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour >= 5 && hour < 12) {
-      return {
-        greeting: "Good Morning",
-        TimeIcon: Sun,
-        timeColor: "text-primary",
-        period: "Morning Reading",
-        promptMessage:
-          "Your PC study vault is ready. Focus on morning lectures, primary manuscripts, and syllabus milestones.",
-      };
+    try {
+      window.localStorage.setItem(DASHBOARD_VIEW_STORAGE_KEY, viewMode);
+    } catch {
+      // ignore storage errors
     }
-    if (hour >= 12 && hour < 17) {
-      return {
-        greeting: "Good Afternoon",
-        TimeIcon: Sunset,
-        timeColor: "text-primary",
-        period: "Midday Seminar",
-        promptMessage:
-          "Maintain your reading cadence across course playlists and keep marginalia synced directly on your computer.",
-      };
-    }
-    if (hour >= 17 && hour < 22) {
-      return {
-        greeting: "Good Evening",
-        TimeIcon: Moon,
-        timeColor: "text-primary",
-        period: "Evening Colloquium",
-        promptMessage:
-          "Review completed lecture milestones, test your recall with quizzes, and annotate key PDFs for tomorrow.",
-      };
-    }
-    return {
-      greeting: "Late Night Focus",
-      TimeIcon: Coffee,
-      timeColor: "text-primary",
-      period: "Nocturnal Reading Room",
-      promptMessage:
-        "Quiet midnight concentration. Annotate manuscripts calmly with your progress stored locally on this PC.",
-    };
-  }, []);
+  }, [viewMode]);
 
-  const all = materials.data ?? [];
+  const all = useMemo(() => materials.data ?? [], [materials.data]);
   const subjectList = subjects.data ?? [];
   const overall = subjectProgress(all);
 
-  const handleLoadStarterPack = async () => {
-    setIsSeedingStarter(true);
-    try {
-      for (const pack of STARTER_PACK) {
-        const newSubject = await createSubject.mutateAsync({
-          name: pack.name,
-          description: pack.description,
-          color: pack.color,
-        });
+  const filterCounts = useMemo(
+    () => ({
+      all: all.length,
+      pdfs: all.filter((m) => materialMatchesFilter(m, "pdfs")).length,
+      playlists: all.filter((m) => materialMatchesFilter(m, "playlists")).length,
+      notes: all.filter((m) => materialMatchesFilter(m, "notes")).length,
+    }),
+    [all],
+  );
 
-        for (const mat of pack.materials) {
-          await createMaterial.mutateAsync({
-            subject_id: newSubject.id,
-            title: mat.title,
-            kind: mat.kind,
-            url: `https://www.youtube.com/watch?v=${mat.youtube_id}`,
-            youtube_id: mat.youtube_id,
-            duration_seconds: mat.duration_seconds,
-            notes: mat.notes,
-          });
-        }
-      }
-
-      updateOnboardingStep("subjectCreated", true, userId || undefined);
-      updateOnboardingStep("materialAdded", true, userId || undefined);
-
-      toast.success("Starter curriculum loaded onto your PC vault.");
-    } catch (err) {
-      console.error(err);
-      toast.error("Could not load starter pack. Please try creating a subject manually.");
-    } finally {
-      setIsSeedingStarter(false);
-    }
-  };
+  const filterOptions: Array<{ id: VaultTypeFilter; label: string; count: number }> = [
+    { id: "all", label: "All", count: filterCounts.all },
+    { id: "pdfs", label: "PDFs", count: filterCounts.pdfs },
+    { id: "playlists", label: "YouTube Playlists", count: filterCounts.playlists },
+    { id: "notes", label: "Notes", count: filterCounts.notes },
+  ];
 
   return (
-    <AppShell>
-      {/* 1. Scholar Hero Dashboard Banner */}
-      <section className="mb-8 relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 sm:p-7">
-        <div className="relative z-10">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-serif text-primary font-semibold">Atheneum Atelier</span>
-              <span className="text-muted-foreground/50">·</span>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                <TimeIcon className={`h-3.5 w-3.5 ${timeColor}`} />
-                <span>{period}</span>
-              </span>
+    <AppShell variant="fullbleed">
+      <div className="comic-vault relative min-h-[calc(100vh-3.5rem)] w-full text-[#f8f3e8]">
+        {/* Full-bleed illustrated rainy-window library room backdrop */}
+        <LibraryBackdrop />
+
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          {/* Complete Library Vault Archive — opens directly onto the Physical Archive */}
+          <section
+            id="library-vault-archive"
+            aria-label="Library Vault Physical Archive"
+            className="w-full"
+          >
+            {/* Back to Study Room navigation */}
+            <div className="mb-3">
+              <BackButton
+                label="Back to Study Room"
+                to="/home"
+                className="comic-caption-box-subtle mb-0 px-3 py-1.5 text-[11px] hover:brightness-105"
+              />
             </div>
 
-            <div className="hidden sm:flex items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-              <span>{subjectList.length} SUBJECTS</span>
-              <span>·</span>
-              <span>{all.length} STUDY ITEMS</span>
-            </div>
-          </div>
-
-          <div className="mt-3 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
-            {/* Left Column: Greeting & Overall Progress */}
-            <div className="lg:col-span-7 flex flex-col justify-between gap-4 min-w-0">
-              <div>
-                <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                  {greeting}, <span className="text-primary">{displayName}</span>
+            {/* Heading Row — classic Library Vault title retained */}
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-4 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+              <div className="min-w-0">
+                <h1 className="vault-classic-title font-mono text-xl sm:text-2xl font-bold uppercase tracking-[0.08em] text-[#fdf7ec] leading-tight">
+                  Library Vault · Physical Archive
                 </h1>
-                <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground leading-relaxed font-body">
-                  {promptMessage}
+                <p className="vault-classic-title mt-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[#e7dcc5]/90 tabular-nums">
+                  {all.length} {all.length === 1 ? "material" : "materials"} · {subjectList.length}{" "}
+                  {subjectList.length === 1 ? "shelf collection" : "shelf collections"}
+                  {all.length > 0 ? ` · ${overall.percent}% stamped read` : ""}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-border/70 bg-background/60 p-3.5 sm:p-4">
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="font-serif font-semibold text-foreground flex items-center gap-1.5 truncate">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span className="truncate">Overall Syllabus Completion</span>
-                  </span>
-                  <span className="font-mono text-primary font-bold text-sm shrink-0 ml-2 tabular-nums">
-                    {overall.percent}%
-                  </span>
-                </div>
-                <Progress value={overall.percent} className="h-2" />
-                <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted-foreground mt-2 font-mono tabular-nums">
-                  <span>
-                    {overall.watched} OF {overall.total} MATERIALS COMPLETED
-                  </span>
-                  <span>{subjectList.length} SUBJECTS</span>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setAddSubjectOpen(true)}
+                className="comic-caption-box inline-flex h-10 items-center gap-2 px-4 text-xs cursor-pointer shrink-0 transition-transform hover:-translate-y-0.5 active:translate-y-0"
+              >
+                <Plus className="h-4 w-4 stroke-[2.5]" />
+                <span>Add to Shelf</span>
+              </button>
             </div>
 
-            {/* Right Column: Exam Countdown & Quick Reader Entry */}
-            <div className="lg:col-span-5 flex flex-col justify-between gap-3 w-full min-w-0">
-              <ExamCountdownCard />
-              <div className="flex items-center gap-2">
-                <Button asChild size="sm" className="flex-1 h-9 text-xs gap-1.5">
-                  <Link
-                    to="/viewer"
-                    search={{
-                      path: undefined,
-                      url: undefined,
-                      name: undefined,
-                      subjectId: undefined,
-                      token: undefined,
-                    }}
-                  >
-                    <FileText className="h-3.5 w-3.5" />
-                    <span>Open Atelier PDF Reader</span>
-                  </Link>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAddSubjectOpen(true)}
-                  className="h-9 text-xs gap-1.5"
+            {/* Live View / Type Filter / Sort Toolbar harmonized with warm library wood */}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e8cfa0]/25 bg-[#19121e]/82 p-2.5 backdrop-blur-md shadow-[0_14px_34px_-18px_rgba(0,0,0,0.85)]">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* View Mode Toggle: Bookshelf / Grid / List */}
+                <div
+                  role="group"
+                  aria-label="Shelf view mode"
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-black/35 p-1"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Subject</span>
-                </Button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("bookshelf")}
+                    aria-pressed={viewMode === "bookshelf"}
+                    className={cn(
+                      "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer",
+                      viewMode === "bookshelf"
+                        ? "i2-mode-active text-white"
+                        : "border border-transparent text-[#d6cab8]/85 hover:text-white hover:bg-white/10",
+                    )}
+                  >
+                    <Library className="h-3.5 w-3.5" />
+                    <span>Physical Bookshelf</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("grid")}
+                    aria-pressed={viewMode === "grid"}
+                    className={cn(
+                      "inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer",
+                      viewMode === "grid"
+                        ? "i2-mode-active text-white"
+                        : "border border-transparent text-[#d6cab8]/85 hover:text-white hover:bg-white/10",
+                    )}
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    <span>Grid</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("list")}
+                    aria-pressed={viewMode === "list"}
+                    className={cn(
+                      "inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer",
+                      viewMode === "list"
+                        ? "i2-mode-active text-white"
+                        : "border border-transparent text-[#d6cab8]/85 hover:text-white hover:bg-white/10",
+                    )}
+                  >
+                    <List className="h-3.5 w-3.5" />
+                    <span>List</span>
+                  </button>
+                </div>
+
+                <span className="hidden xl:block h-5 w-px bg-white/15" aria-hidden="true" />
+
+                {/* Type Filters */}
+                <div
+                  role="group"
+                  aria-label="Filter materials by type"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {filterOptions.map((opt) => {
+                    const active = typeFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setTypeFilter(opt.id)}
+                        aria-pressed={active}
+                        className={cn(
+                          "inline-flex h-7 items-center gap-1.5 rounded-[3px] border px-2.5 text-[10.5px] transition-all cursor-pointer tabular-nums",
+                          active
+                            ? "comic-caption-box-subtle text-[#120e08]"
+                            : "border-white/20 bg-black/35 text-[#fef3c7]/90 hover:text-white hover:border-[#fde047]/65",
+                        )}
+                      >
+                        <span>{opt.label}</span>
+                        <span className="opacity-80">[{opt.count}]</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Sort Dropdown */}
+              <div className="shrink-0">
+                <Select value={sortMode} onValueChange={(v) => setSortMode(v as SubjectSortMode)}>
+                  <SelectTrigger className="h-8 w-[176px] text-xs bg-black/45 border-[#fde047]/35 text-[#fef9c3]">
+                    <ArrowUpDown className="h-3.5 w-3.5 mr-1.5 text-[#fde047] shrink-0" />
+                    <SelectValue placeholder="Sort shelves" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="recent">Sort: Shelf Order</SelectItem>
+                    <SelectItem value="exam">Sort: Exam Date</SelectItem>
+                    <SelectItem value="alphabetical">Sort: Title (A–Z)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
+
+            {/* Full Illustrated SVG Wooden Bookcase / Grid / List */}
+            {subjects.isLoading ? (
+              <div className="i2-bookcase-shell rounded-[16px] p-4 sm:p-5">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {[0, 1].map((i) => (
+                    <Skeleton key={i} className="h-[250px] w-full rounded-md bg-white/10" />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <VaultBookcaseI2
+                subjects={subjectList}
+                allMaterials={all}
+                typeFilter={typeFilter}
+                viewMode={viewMode}
+                onAddSubject={() => setAddSubjectOpen(true)}
+                onDeleteSubject={async (id) => {
+                  await removeSubject.mutateAsync(id);
+                }}
+              />
+            )}
+          </section>
+
+          {/* First-Run Checklist & Resume Book tucked cleanly beneath the bookcase */}
+          <div className="mt-8 space-y-6">
+            <OnboardingChecklistCard
+              hasSubjects={subjectList.length > 0}
+              hasMaterials={all.length > 0}
+              onOpenAddSubject={() => setAddSubjectOpen(true)}
+              userId={userId || undefined}
+            />
+
+            <ContinueStudyingCard subjects={subjectList} materials={all} />
           </div>
-        </div>
-      </section>
 
-      {/* 2. First-Run Onboarding Checklist */}
-      <OnboardingChecklistCard
-        hasSubjects={subjectList.length > 0}
-        hasMaterials={all.length > 0}
-        onOpenAddSubject={() => setAddSubjectOpen(true)}
-        userId={userId || undefined}
-      />
-
-      {/* 3. Prominent "Continue where you left off" Card */}
-      <ContinueStudyingCard subjects={subjectList} materials={all} />
-
-      {/* 4. Subject Curricula Carousel & Sort Controls */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
-            <BookOpen className="h-3.5 w-3.5" />
-          </div>
-          <div>
-            <h2 className="font-serif font-bold text-lg text-foreground tracking-tight leading-none">
-              Your Subject Curricula
-            </h2>
-            <span className="text-[11px] text-muted-foreground font-body tabular-nums">
-              {subjectList.length} active courses and reading lists
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5">
-            <Link to="/viewer">
-              <FileText className="h-3.5 w-3.5 text-primary" />
-              <span>Open Atelier PDF</span>
-            </Link>
-          </Button>
-
-          <Select value={sortMode} onValueChange={(v) => setSortMode(v as SubjectSortMode)}>
-            <SelectTrigger className="h-8 w-[142px] text-xs bg-card border-border/80">
-              <ArrowUpDown className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
-              <SelectValue placeholder="Sort subjects" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recent">Recent Activity</SelectItem>
-              <SelectItem value="exam">Exam Date</SelectItem>
-              <SelectItem value="alphabetical">Title (A–Z)</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => handleScroll("left")}
-              disabled={!canScrollLeft}
-              className="h-8 w-8 rounded-lg disabled:opacity-30 border-border/80 bg-card"
-              aria-label="Scroll subjects left"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => handleScroll("right")}
-              disabled={!canScrollRight}
-              className="h-8 w-8 rounded-lg disabled:opacity-30 border-border/80 bg-card"
-              aria-label="Scroll subjects right"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
+          {/* Shared with Me Shelf */}
+          <SharedWithMeSection />
         </div>
       </div>
 
-      {subjects.isLoading ? (
-        <div className="flex gap-4 overflow-x-hidden py-2">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton
-              key={i}
-              className="h-48 w-[280px] sm:w-[320px] shrink-0 rounded-xl flex-none"
-            />
-          ))}
-        </div>
-      ) : subjectList.length === 0 ? (
-        /* Empty State with 1-Click Academic Starter Pack */
-        <div className="rounded-xl border border-dashed border-border/80 bg-card/60 p-8 sm:p-12 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary mb-4">
-            <LayoutGrid className="h-6 w-6" />
-          </div>
-          <h3 className="font-serif font-bold text-xl text-foreground">
-            Your Academic Library is Empty
-          </h3>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground leading-relaxed">
-            Begin by organizing your university subjects, YouTube course playlists, and PDF
-            manuscripts on your PC. Or load our sample curriculum with one click.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Button
-              onClick={handleLoadStarterPack}
-              disabled={isSeedingStarter}
-              className="gap-2 font-medium"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>{isSeedingStarter ? "Loading Pack…" : "Load Academic Starter Pack"}</span>
-            </Button>
-            <AddSubjectDialog
-              open={addSubjectOpen}
-              onOpenChange={setAddSubjectOpen}
-              trigger={
-                <Button variant="outline">
-                  <Plus className="mr-2 h-4 w-4" /> Create Custom Subject
-                </Button>
-              }
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="relative group/carousel -mx-4 px-4 sm:-mx-6 sm:px-6">
-          {/* Edge fade indicators */}
-          <div
-            className={`pointer-events-none absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-background to-transparent z-20 transition-opacity duration-300 ${
-              canScrollLeft ? "opacity-100" : "opacity-0"
-            }`}
-          />
-          <div
-            className={`pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent z-20 transition-opacity duration-300 ${
-              canScrollRight ? "opacity-100" : "opacity-0"
-            }`}
-          />
-
-          {/* Left-to-Right Horizontal Scroll Track */}
-          <div
-            ref={scrollContainerRef}
-            className="flex gap-4 sm:gap-5 overflow-x-auto pb-4 pt-1 px-1 scroll-smooth snap-x snap-mandatory focus:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none"
-            style={{
-              scrollbarWidth: "thin",
-              WebkitOverflowScrolling: "touch",
-            }}
-          >
-            {subjectList.map((subject) => {
-              const progress = subjectProgress(all.filter((m) => m.subject_id === subject.id));
-              return (
-                <div
-                  key={subject.id}
-                  className="w-[280px] sm:w-[320px] shrink-0 snap-start flex-none"
-                >
-                  <SubjectCard
-                    id={subject.id}
-                    name={subject.name}
-                    description={subject.description}
-                    color={subject.color}
-                    done={progress.watched}
-                    total={progress.total}
-                    percent={progress.percent}
-                    onDelete={async () => {
-                      await removeSubject.mutateAsync(subject.id);
-                      toast.success("Subject deleted");
-                    }}
-                  />
-                </div>
-              );
-            })}
-
-            {/* Quick Add Subject Tile Card */}
-            <div className="w-[220px] sm:w-[260px] shrink-0 snap-start flex-none">
-              <AddSubjectDialog
-                open={addSubjectOpen}
-                onOpenChange={setAddSubjectOpen}
-                trigger={
-                  <button
-                    type="button"
-                    className="h-full min-h-[185px] w-full rounded-xl border border-dashed border-border/80 bg-card/40 hover:bg-card hover:border-primary/50 flex flex-col items-center justify-center p-6 text-center transition-all group/add cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 group-hover/add:bg-primary group-hover/add:text-primary-foreground transition-all duration-200 mb-3">
-                      <Plus className="h-5 w-5" />
-                    </div>
-                    <span className="font-serif font-bold text-sm text-foreground group-hover/add:text-primary transition-colors">
-                      New Subject
-                    </span>
-                    <span className="text-[11px] text-muted-foreground mt-1 font-body">
-                      Add course or reading list
-                    </span>
-                  </button>
-                }
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 5. Shared with me section */}
-      <SharedWithMeSection />
+      {/* Controlled Add Subject Shelf Dialog */}
+      <AddSubjectDialog open={addSubjectOpen} onOpenChange={setAddSubjectOpen} />
     </AppShell>
   );
 }
@@ -485,21 +306,15 @@ function SharedWithMeSection() {
   }
 
   return (
-    <section className="mt-10 mb-6 border-t pt-8">
-      <div className="mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
-            <BookOpen className="h-3.5 w-3.5" />
-          </div>
-          <div>
-            <h2 className="font-serif font-bold text-lg text-foreground tracking-tight leading-none">
-              Shared with Me
-            </h2>
-            <span className="text-[11px] text-muted-foreground font-body tabular-nums">
-              {sharedItems.length} courses and documents shared with you
-            </span>
-          </div>
-        </div>
+    <section className="mt-14 mb-6 border-t border-white/15 pt-8">
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <h2 className="comic-caption-box gap-2 px-3.5 py-1 text-base sm:text-lg leading-tight">
+          <BookOpen className="h-4 w-4 shrink-0" />
+          <span>Borrowed &amp; Shared Shelves...</span>
+        </h2>
+        <span className="comic-caption-box-subtle px-2.5 py-0.5 text-[11px] tabular-nums">
+          {sharedItems.length} shared with you
+        </span>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -513,17 +328,16 @@ function SharedWithMeSection() {
             <Link
               key={item.share.id}
               to={linkTarget}
-              className="group block rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50"
+              className="atheneum-bento-card group block p-4"
             >
               <div className="flex items-start justify-between gap-2 mb-2">
                 <span
                   className="h-2.5 w-2.5 rounded-full mt-1 shrink-0"
                   style={{ backgroundColor: item.color || "#2563EB" }}
                 />
-                <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                <span className="text-[11px] font-mono text-muted-foreground">
                   {item.share.role}
                   {item.share.can_edit ? " · Edit" : ""}
-                  {item.share.can_download ? " · Download" : ""}
                 </span>
               </div>
 
@@ -536,11 +350,9 @@ function SharedWithMeSection() {
                 </p>
               )}
 
-              <div className="mt-4 pt-3 border-t flex items-center justify-between text-[11px] text-muted-foreground">
+              <div className="mt-4 pt-3 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>By {item.ownerName || "Scholar"}</span>
-                <span className="uppercase text-[10px] font-mono font-medium tracking-wider text-primary">
-                  {item.resourceType}
-                </span>
+                <span className="font-mono text-primary">{item.resourceType}</span>
               </div>
             </Link>
           );

@@ -170,6 +170,64 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidPdfDocument(data) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'collection', 'favorite', 'source', 'pageCount', 'lastPage', 'size', 'addedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'name', 'collection', 'favorite', 'source', 'cloudFileId', 'pageCount', 'lastPage', 'size', 'sha256', 'addedAt', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 300
+        && data.collection is string && data.collection.size() >= 1 && data.collection.size() <= 120
+        && data.favorite is bool
+        && data.source in ['local', 'google']
+        && (!data.keys().hasAny(['cloudFileId']) || data.cloudFileId == null || (data.cloudFileId is string && data.cloudFileId.size() <= 256))
+        && data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 20000
+        && data.lastPage is number && data.lastPage >= 1 && data.lastPage <= 20000
+        && data.size is number && data.size >= 0 && data.size <= 500000000
+        && (!data.keys().hasAny(['sha256']) || data.sha256 == null || (data.sha256 is string && data.sha256.size() <= 64))
+        && data.addedAt is number && data.addedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPdfPageAnnotations(data) {
+      return data.keys().hasAll(['userId', 'docId', 'page', 'itemsJson', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'docId', 'page', 'itemsJson', 'updatedAt'])
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.docId is string && isValidId(data.docId)
+        && data.page is number && data.page >= 1 && data.page <= 20000
+        && data.itemsJson is string && data.itemsJson.size() <= 200000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPdfBookmark(data) {
+      return data.keys().hasAll(['id', 'userId', 'docId', 'page', 'label', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'docId', 'page', 'label', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.docId is string && isValidId(data.docId)
+        && data.page is number && data.page >= 1 && data.page <= 20000
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioNote(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'body', 'checklistJson', 'paperStyle', 'strokesJson', 'pinned', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'docId', 'docName', 'title', 'body', 'checklistJson', 'paperStyle', 'strokesJson', 'pinned', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && (!data.keys().hasAny(['docId']) || data.docId == null || isValidId(data.docId))
+        && (!data.keys().hasAny(['docName']) || data.docName == null || (data.docName is string && data.docName.size() <= 300))
+        && data.title is string && data.title.size() <= 240
+        && data.body is string && data.body.size() <= 60000
+        && data.checklistJson is string && data.checklistJson.size() <= 40000
+        && data.paperStyle in ['clean', 'ruled', 'dotted', 'grid']
+        && data.strokesJson is string && data.strokesJson.size() <= 150000
+        && data.pinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Admins lookup (read self only if verified admin; no client writes)
@@ -358,6 +416,115 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isValidId(playlistId) && isVerified() && (isOwnerUid(existing().userId) || isAdmin());
+    }
+
+    // PDF Document Metadata + Annotations & Bookmarks Subcollections (Master Gate)
+    match /pdfDocuments/{docId} {
+      allow get: if isValidId(docId) && isSignedIn() && (resource == null || isOwnerUid(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(docId) && isVerified()
+        && isValidPdfDocument(incoming())
+        && incoming().id == docId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && isVerified() && isValidPdfDocument(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwnerUid(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'collection', 'favorite', 'pageCount', 'lastPage', 'size', 'sha256', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(docId) && isVerified() && (isOwnerUid(existing().userId) || isAdmin());
+
+      match /annotations/{pageKey} {
+        allow get: if isValidId(docId) && isValidId(pageKey)
+          && isSignedIn()
+          && (
+            resource == null ||
+            isOwnerUid(existing().userId) ||
+            (exists(/databases/$(database)/documents/pdfDocuments/$(docId))
+              && get(/databases/$(database)/documents/pdfDocuments/$(docId)).data.userId == request.auth.uid) ||
+            isAdmin()
+          );
+        allow list: if isValidId(docId) && isSignedIn()
+          && (existing().userId == request.auth.uid || isAdmin());
+        allow create: if isValidId(docId) && isValidId(pageKey) && isVerified()
+          && isValidPdfPageAnnotations(incoming())
+          && incoming().docId == docId
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/pdfDocuments/$(docId))
+          && get(/databases/$(database)/documents/pdfDocuments/$(docId)).data.userId == request.auth.uid;
+        allow update: if isValidId(docId) && isValidId(pageKey) && isVerified()
+          && isValidPdfPageAnnotations(incoming())
+          && incoming().userId == existing().userId
+          && incoming().docId == existing().docId
+          && incoming().page == existing().page
+          && incoming().updatedAt == request.time
+          && (
+            (isOwnerUid(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['itemsJson', 'updatedAt'])) ||
+            isAdmin()
+          );
+        allow delete: if isValidId(docId) && isValidId(pageKey) && isVerified()
+          && (isOwnerUid(existing().userId) || isAdmin());
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(docId) && isValidId(bookmarkId)
+          && isSignedIn()
+          && (
+            resource == null ||
+            isOwnerUid(existing().userId) ||
+            (exists(/databases/$(database)/documents/pdfDocuments/$(docId))
+              && get(/databases/$(database)/documents/pdfDocuments/$(docId)).data.userId == request.auth.uid) ||
+            isAdmin()
+          );
+        allow list: if isValidId(docId) && isSignedIn()
+          && (existing().userId == request.auth.uid || isAdmin());
+        allow create: if isValidId(docId) && isValidId(bookmarkId) && isVerified()
+          && isValidPdfBookmark(incoming())
+          && incoming().id == bookmarkId
+          && incoming().docId == docId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/pdfDocuments/$(docId))
+          && get(/databases/$(database)/documents/pdfDocuments/$(docId)).data.userId == request.auth.uid;
+        allow update: if isValidId(docId) && isValidId(bookmarkId) && isVerified()
+          && isValidPdfBookmark(incoming())
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().docId == existing().docId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isOwnerUid(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['page', 'label', 'updatedAt'])) ||
+            isAdmin()
+          );
+        allow delete: if isValidId(docId) && isValidId(bookmarkId) && isVerified()
+          && (isOwnerUid(existing().userId) || isAdmin());
+      }
+    }
+
+    // Studio Notes (attached to PDF or standalone)
+    match /studioNotes/{noteId} {
+      allow get: if isValidId(noteId) && isSignedIn() && (resource == null || isOwnerUid(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(noteId) && isVerified()
+        && isValidStudioNote(incoming())
+        && incoming().id == noteId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(noteId) && isVerified() && isValidStudioNote(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwnerUid(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['docId', 'docName', 'title', 'body', 'checklistJson', 'paperStyle', 'strokesJson', 'pinned', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(noteId) && isVerified() && (isOwnerUid(existing().userId) || isAdmin());
     }
   }
 }

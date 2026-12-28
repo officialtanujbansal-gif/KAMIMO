@@ -1,13 +1,7 @@
 /**
- * Robust IndexedDB storage for offline & local document caching.
- * Ensures study files (PDFs, DOCX, etc.) can always be saved and read seamlessly
- * even if backend cloud storage has connection or credential issues.
- */
-
-/**
  * Robust IndexedDB & In-Memory storage for offline & local document caching.
- * Ensures study files (PDFs, DOCX, etc.) can always be saved and read seamlessly
- * even if backend cloud storage has connection, iframe sandbox, or credential issues.
+ * Stores each file binary ONCE in IndexedDB (preventing quota stalls on large PDFs)
+ * while indexing lightweight path/name aliases in memory for instant retrieval.
  */
 
 const DB_NAME = "atheneum_files_db";
@@ -42,7 +36,7 @@ function openDB(): Promise<IDBDatabase> {
         settled = true;
         reject(new Error("IndexedDB open timed out"));
       }
-    }, 3500);
+    }, 4500);
 
     try {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -115,6 +109,40 @@ function ensureBlob(raw: unknown, mimeType = "application/octet-stream"): Blob |
   return null;
 }
 
+/**
+ * Registers instant in-memory alias keys without duplicating bytes in IndexedDB.
+ */
+export function registerLocalFileAliases(
+  aliases: string[],
+  fileOrBlob: File | Blob,
+  fileName?: string,
+): void {
+  if (!fileOrBlob) return;
+  const name = fileName || (fileOrBlob instanceof File ? fileOrBlob.name : "document");
+  const entry = {
+    blob: fileOrBlob,
+    name,
+    type: fileOrBlob.type || "application/octet-stream",
+    timestamp: Date.now(),
+  };
+  for (const rawAlias of aliases) {
+    const clean = (rawAlias || "").trim();
+    if (!clean) continue;
+    const norm = normalizeStoreKey(clean);
+    memoryBlobCache.set(clean, entry);
+    memoryBlobCache.set(clean.toLowerCase(), entry);
+    if (norm) {
+      memoryBlobCache.set(norm, entry);
+      memoryBlobCache.set(norm.toLowerCase(), entry);
+      const leaf = norm.split("/").pop();
+      if (leaf) {
+        memoryBlobCache.set(leaf, entry);
+        memoryBlobCache.set(leaf.toLowerCase(), entry);
+      }
+    }
+  }
+}
+
 export async function saveLocalFile(
   path: string,
   fileOrBlob: File | Blob,
@@ -129,29 +157,10 @@ export async function saveLocalFile(
     (fileOrBlob instanceof File ? fileOrBlob.name : rawPath.split("/").pop() || "document");
   const mimeType = fileOrBlob.type || "application/octet-stream";
 
-  // 1. Immediately cache in memory under all alias keys for instant synchronous retrieval
-  const entry = {
-    blob: fileOrBlob,
-    name,
-    type: mimeType,
-    timestamp: Date.now(),
-  };
+  // 1. Immediately register lightweight memory aliases for instant retrieval
+  registerLocalFileAliases([rawPath, normalized, name], fileOrBlob, name);
 
-  memoryBlobCache.set(rawPath, entry);
-  memoryBlobCache.set(normalized, entry);
-  memoryBlobCache.set(rawPath.toLowerCase(), entry);
-  memoryBlobCache.set(normalized.toLowerCase(), entry);
-  if (name) {
-    memoryBlobCache.set(name, entry);
-    memoryBlobCache.set(name.toLowerCase(), entry);
-  }
-  const leafName = normalized.split("/").pop();
-  if (leafName) {
-    memoryBlobCache.set(leafName, entry);
-    memoryBlobCache.set(leafName.toLowerCase(), entry);
-  }
-
-  // 2. Persist to IndexedDB
+  // 2. Persist ONCE to IndexedDB (convert File -> clean Blob slice for Safari/iFrame reliability)
   try {
     const db = await openDB();
     const record: StoredFileRecord = {
@@ -167,17 +176,9 @@ export async function saveLocalFile(
       const tx = db.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
       const req = store.put(record);
-
-      // Also store normalized alias if distinct
-      if (normalized !== rawPath) {
-        store.put({ ...record, path: normalized });
-      }
-      if (name && name !== rawPath && name !== normalized) {
-        store.put({ ...record, path: `name:${name}` });
-      }
-
       req.onsuccess = () => resolve();
       req.onerror = () => reject(req.error);
+      tx.onerror = () => reject(tx.error);
     });
   } catch (err) {
     console.warn("Could not cache file in IndexedDB (relying on in-memory storage):", err);
@@ -251,13 +252,7 @@ export async function getLocalFile(path: string): Promise<Blob | null> {
       });
 
       if (directResult && directResult.size > 0) {
-        // Hydrate memory cache
-        memoryBlobCache.set(cleanPath, {
-          blob: directResult,
-          name: filename,
-          type: directResult.type,
-          timestamp: Date.now(),
-        });
+        registerLocalFileAliases([cleanPath, normalized, filename], directResult, filename);
         return directResult;
       }
     }
@@ -268,8 +263,14 @@ export async function getLocalFile(path: string): Promise<Blob | null> {
         const tx = db.transaction(STORE_NAME, "readonly");
         const store = tx.objectStore(STORE_NAME);
         const req = store.openCursor();
-        const decodedTarget = decodeURIComponent(cleanPath).toLowerCase();
-        const decodedNorm = decodeURIComponent(normalized).toLowerCase();
+        let decodedTarget = cleanPath.toLowerCase();
+        let decodedNorm = normalized.toLowerCase();
+        try {
+          decodedTarget = decodeURIComponent(cleanPath).toLowerCase();
+          decodedNorm = decodeURIComponent(normalized).toLowerCase();
+        } catch {
+          // ignore malformed URI sequence
+        }
         const targetFilename = filename.toLowerCase();
 
         req.onsuccess = (event) => {
@@ -293,13 +294,11 @@ export async function getLocalFile(path: string): Promise<Blob | null> {
           ) {
             const b = ensureBlob(rec.data, rec.type);
             if (b && b.size > 0) {
-              // Hydrate memory cache
-              memoryBlobCache.set(cleanPath, {
-                blob: b,
-                name: rec.name || filename,
-                type: b.type,
-                timestamp: Date.now(),
-              });
+              registerLocalFileAliases(
+                [cleanPath, normalized, rec.name || filename],
+                b,
+                rec.name || filename,
+              );
               resolve(b);
               return;
             }
@@ -329,7 +328,6 @@ export async function getAllLocalFiles(): Promise<StoredFileRecord[]> {
       req.onerror = () => resolve([]);
     });
   } catch {
-    // Fall back to memory cache records
     const records: StoredFileRecord[] = [];
     for (const [path, item] of memoryBlobCache.entries()) {
       records.push({

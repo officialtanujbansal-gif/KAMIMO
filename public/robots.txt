@@ -1,4 +1,4 @@
-# Atheneum Robots Directive
+# Kamimo Robots Directive
 User-agent: *
 Allow: /
 Allow: /how-to-use

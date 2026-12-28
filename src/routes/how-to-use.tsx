@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/BackButton";
-import { AtheneumLogo } from "@/components/AtheneumLogo";
+import { KamimoWordmark } from "@/components/AtheneumLogo";
+import { LiveHeaderClock } from "@/components/LiveHeaderClock";
 import { openAiAssistant } from "@/lib/aiAssistantEvents";
 import { openVaultStash } from "@/lib/vaultStashEvents";
 import {
@@ -18,16 +19,16 @@ import {
 export const Route = createFileRoute("/how-to-use")({
   head: () => ({
     meta: [
-      { title: "Core Work & How To Use — Atheneum" },
+      { title: "Core Work & How To Use — Kamimo" },
       {
         name: "description",
         content:
-          "Complete scholar guide to Atheneum. How to organize subjects, track YouTube playlists, read local PDFs in Atelier, and save study data on your PC.",
+          "Complete scholar guide to Kamimo. How to organize subjects, track YouTube playlists, read local PDFs in Kamimo, and save study data on your PC.",
       },
-      { property: "og:title", content: "Core Work & How To Use — Atheneum" },
+      { property: "og:title", content: "Core Work & How To Use — Kamimo" },
       {
         property: "og:description",
-        content: "Master the 5-step core study workflow in Atheneum.",
+        content: "Master the 5-step core study workflow in Kamimo.",
       },
     ],
   }),
@@ -46,13 +47,13 @@ function HowToUsePage() {
       actionLink: "/dashboard",
       proTips: [
         "Pick distinct colors per subject for rapid visual recognition.",
-        "Add course descriptions to give AthenAI richer contextual hints.",
+        "Add course descriptions to keep your study goals and context handy when copying to AI apps.",
       ],
     },
     {
       step: "02",
       title: "Curriculum Playlists & Video Lectures",
-      desc: "Connect whole YouTube playlists or standalone videos. Atheneum syncs per-video timestamps down to the second, marks completed lectures, and displays your last session checkpoint banner so you can resume grinding immediately.",
+      desc: "Connect whole YouTube playlists or standalone videos. Kamimo syncs per-video timestamps down to the second, marks completed lectures, and displays your last session checkpoint banner so you can resume grinding immediately.",
       badge: "Step 02 · Lectures",
       icon: <Play className="h-5 w-5 text-[#DC2626] dark:text-[#F87171] fill-current" />,
       actionText: "Browse Shared Library",
@@ -64,28 +65,28 @@ function HowToUsePage() {
     },
     {
       step: "03",
-      title: "Atelier PDF Reader & Local Document Vault",
-      desc: "Open PDF research papers directly from your PC or drop Word (.docx), text notes, and presentations into your local vault. Read inside the distraction-free Atelier PDF studio with page resume, marginalia, zoom, and rotation.",
-      badge: "Step 03 · Atelier PDF",
+      title: "Integrated File & PDF Reading Inside Chapters",
+      desc: "Attach PDFs, Word documents (.docx), slides, or text notes as chapters inside any subject book. The reader appears only when you open a chapter or file — keeping your library shelves quiet and distraction-free.",
+      badge: "Step 03 · Chapters",
       icon: <FileText className="h-5 w-5 text-primary" />,
-      actionText: "Open Atelier PDF",
-      actionLink: "/viewer",
+      actionText: "Browse Library Vault",
+      actionLink: "/documents",
       proTips: [
-        "PDFs render locally via high-performance web workers with page progress saved on your PC.",
-        "Word documents (.docx) convert cleanly into semantic, readable text.",
+        "PDFs render locally with zoom, search, thumbnails, and reading position saved on your PC.",
+        "Word documents (.docx) open cleanly right inside your opened book spread.",
       ],
     },
     {
       step: "04",
-      title: "Screen-Aware AI Study Intelligence (AthenAI)",
-      desc: "AthenAI opens on demand from the header or inside the PDF companion drawer to generate practice quizzes, concise summaries, or formula sheets.",
-      badge: "Step 04 · AI Tutor",
+      title: "Quick-Launch AI Apps (Gemini, ChatGPT, Claude & more)",
+      desc: "Open the AI Apps hub from the bottom-right button, the desk Notes, or inside the PDF companion drawer to copy ready-made study prompts and launch Gemini, ChatGPT, Claude, NotebookLM, Perplexity, and more.",
+      badge: "Step 04 · AI Apps",
       icon: <Sparkles className="h-5 w-5 text-primary" />,
       onClick: () => openAiAssistant(),
-      actionText: "Ask AthenAI Tutor",
+      actionText: "Open AI Apps Hub",
       proTips: [
-        "Toggle 'Screen Access' on/off depending on whether you want contextual or general help.",
-        "Expand the drawer width for side-by-side reading and quizzing.",
+        "Click any starter prompt chip (Summarize, Quiz, Flashcards) to copy it with your active context.",
+        "Every AI app link opens in a fresh tab so your study desk stays right where you left it.",
       ],
     },
     {
@@ -104,27 +105,24 @@ function HowToUsePage() {
   ];
 
   return (
-    <div className="relative min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
+    <div className="atheneum-css-scene relative min-h-screen text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
+      <div aria-hidden="true" className="atheneum-css-grid pointer-events-none fixed inset-0 z-0" />
       {/* Top Header */}
-      <header className="relative z-10 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 group">
-            <span className="flex items-center justify-center shrink-0">
-              <AtheneumLogo size={32} />
-            </span>
-            <div className="flex flex-col">
-              <span className="font-serif font-bold text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
-                Atheneum
-              </span>
-              <span className="font-mono text-[10px] text-muted-foreground tracking-wider uppercase">
-                Personal Study Vault
-              </span>
-            </div>
+      <header className="relative z-10 border-b border-border/80 bg-background/80 backdrop-blur-md">
+        <div aria-hidden="true" className="atheneum-prismatic-rule h-[2px] w-full opacity-85" />
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link to="/" className="flex items-center group whitespace-nowrap shrink-0">
+            <KamimoWordmark height={46} />
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Button asChild size="sm" className="text-xs h-8.5 font-medium">
-              <Link to="/dashboard">Go to Studies</Link>
+          <div className="flex items-center gap-3 shrink-0">
+            <LiveHeaderClock className="hidden sm:inline-flex" />
+            <Button
+              asChild
+              size="sm"
+              className="atheneum-vault-btn text-xs h-8.5 px-4 rounded-full font-semibold"
+            >
+              <Link to="/dashboard">Open Library</Link>
             </Button>
           </div>
         </div>
@@ -132,7 +130,7 @@ function HowToUsePage() {
 
       {/* Main Guide Content */}
       <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-        <BackButton label="Back to previous" fallback="/dashboard" />
+        <BackButton label="Back to Previous Page" fallback="/dashboard" />
 
         {/* Hero Section */}
         <div className="space-y-4 border-b border-border pb-8 text-center sm:text-left">
@@ -142,10 +140,10 @@ function HowToUsePage() {
           </div>
 
           <h1 className="font-serif text-3xl sm:text-5xl font-bold tracking-tight text-foreground">
-            How To Use Atheneum
+            How To Use Kamimo
           </h1>
           <p className="max-w-2xl text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Atheneum unites course curriculum playlists, local PDF reading, and optional AI tutoring
+            Kamimo unites course curriculum playlists, local PDF reading, and optional AI tutoring
             into one calm, distraction-free workspace.
           </p>
         </div>
@@ -153,10 +151,7 @@ function HowToUsePage() {
         {/* Step-by-Step Cards */}
         <div className="mt-10 space-y-8">
           {CORE_WORKFLOWS.map((wf) => (
-            <div
-              key={wf.step}
-              className="p-6 rounded-2xl border border-border/80 bg-card/80 shadow-md hover:border-primary/40 transition-all space-y-4 group"
-            >
+            <div key={wf.step} className="atheneum-bento-card p-6 space-y-4 group">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-background border border-border/70 shadow-2xs group-hover:scale-105 transition-transform">
@@ -232,7 +227,7 @@ function HowToUsePage() {
               </kbd>
             </div>
             <div className="p-3 rounded-xl border bg-card/60 flex items-center justify-between">
-              <span className="text-muted-foreground">Slide AthenAI Intelligence:</span>
+              <span className="text-muted-foreground">Open AI Apps Launcher:</span>
               <Button
                 type="button"
                 variant="ghost"
@@ -240,7 +235,7 @@ function HowToUsePage() {
                 onClick={() => openAiAssistant()}
                 className="h-6 text-[10px] font-bold"
               >
-                Open Drawer
+                Open Hub
               </Button>
             </div>
           </div>

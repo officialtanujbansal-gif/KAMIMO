@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getActiveUserId } from "./userPrivateState";
-import { getAllLocalFiles, getLocalFile, removeLocalFile, saveLocalFile } from "./file-store";
+import {
+  getAllLocalFiles,
+  getLocalFile,
+  registerLocalFileAliases,
+  removeLocalFile,
+  saveLocalFile,
+} from "./file-store";
 import { uploadFileToGoogleDrive, getLocalActiveStorageProvider } from "./google-drive";
 import {
   deleteFileFromConnectedPcFolder,
@@ -30,15 +36,28 @@ export const ALLOWED_EXTENSIONS = new Set([
   "pdf",
   "docx",
   "doc",
+  "rtf",
+  "odt",
   "pptx",
   "ppt",
+  "odp",
   "xlsx",
   "xls",
+  "ods",
   "csv",
   "tsv",
   "txt",
   "md",
   "markdown",
+  "json",
+  "log",
+  "xml",
+  "yaml",
+  "yml",
+  "html",
+  "css",
+  "js",
+  "ts",
   "png",
   "jpg",
   "jpeg",
@@ -48,21 +67,48 @@ export const ALLOWED_EXTENSIONS = new Set([
   "bmp",
 ]);
 
+function isAllowedMimeType(mime: string): boolean {
+  const clean = (mime || "").toLowerCase().trim();
+  if (!clean) return false;
+  if (clean === "application/pdf") return true;
+  if (clean.startsWith("text/") || clean.startsWith("image/")) return true;
+  if (
+    clean.includes("wordprocessingml") ||
+    clean.includes("msword") ||
+    clean.includes("presentationml") ||
+    clean.includes("powerpoint") ||
+    clean.includes("spreadsheetml") ||
+    clean.includes("ms-excel") ||
+    clean.includes("opendocument") ||
+    clean === "application/rtf" ||
+    clean === "application/json"
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function validateDocumentFile(file: File): { valid: boolean; error?: string } {
+  if (!file) {
+    return { valid: false, error: "No file selected." };
+  }
+  if (file.size === 0) {
+    return { valid: false, error: `“${file.name}” appears to be empty (0 bytes).` };
+  }
   if (file.size > MAX_DOCUMENT_SIZE_BYTES) {
     return {
       valid: false,
       error: `“${file.name}” exceeds the 50 MB limit (${formatBytes(file.size)}).`,
     };
   }
-  const ext = file.name.split(".").pop()?.toLowerCase() || "";
-  if (!ALLOWED_EXTENSIONS.has(ext)) {
-    return {
-      valid: false,
-      error: `“${file.name}” has an unsupported type (.${ext || "unknown"}). Allowed: PDF, Word, PowerPoint, Excel, CSV, Text, Markdown, and Images.`,
-    };
+  const ext = file.name.includes(".") ? file.name.split(".").pop()?.toLowerCase() || "" : "";
+  if (ALLOWED_EXTENSIONS.has(ext) || isAllowedMimeType(file.type)) {
+    return { valid: true };
   }
-  return { valid: true };
+  return {
+    valid: false,
+    error: `“${file.name}” has an unsupported type (.${ext || "unknown"}). Allowed: PDF, Word, PowerPoint, Excel, CSV, Text, Markdown, and Images.`,
+  };
 }
 
 export const documentsKey = ["documents"] as const;
@@ -153,7 +199,8 @@ export type UploadDocumentOptions = {
 
 /**
  * Saves uploaded files directly into the user's PC storage:
- *   - IndexedDB binary vault (`saveLocalFile`)
+ *   - IndexedDB binary vault (`saveLocalFile`, stored once under docId)
+ *   - Instant in-memory aliases (`registerLocalFileAliases`)
  *   - Connected PC folder (if linked via File System Access API)
  *   - Optionally Google Drive if the user has connected Drive
  *   - Sorted local metadata registry (`atheneum_docs_${userId}`)
@@ -201,14 +248,28 @@ export async function uploadDocument(
       }
     }
 
-    // Always persist physical file on the user's PC (IndexedDB + linked PC folder)
-    await saveLocalFile(finalStorageUrl, file, documentName);
-    await saveLocalFile(docId, file, documentName);
-    if (driveFileId) {
-      await saveLocalFile(driveFileId, file, documentName);
+    // Persist physical file ONCE on the user's PC (IndexedDB) + register instant memory aliases
+    try {
+      await saveLocalFile(docId, file, documentName);
+      registerLocalFileAliases(
+        [docId, finalStorageUrl, driveFileId || "", file.name, documentName],
+        file,
+        documentName,
+      );
+    } catch (saveErr) {
+      console.warn("IndexedDB save notice (using in-memory vault):", saveErr);
+      registerLocalFileAliases(
+        [docId, finalStorageUrl, driveFileId || "", file.name, documentName],
+        file,
+        documentName,
+      );
     }
-    await saveLocalFile(file.name, file, documentName);
-    await writeFileToConnectedPcFolder(docId, documentName, file);
+
+    try {
+      await writeFileToConnectedPcFolder(docId, documentName, file);
+    } catch {
+      // optional PC folder mirror failed safely
+    }
 
     const now = new Date().toISOString();
     const newDocRecord: DocumentRow = {

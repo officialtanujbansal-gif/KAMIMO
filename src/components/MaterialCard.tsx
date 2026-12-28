@@ -106,7 +106,7 @@ export function MaterialCard({
     queryKey: ["playlist-items", material.playlist_id],
     queryFn: () => getPlaylistItems(material.playlist_id, false),
     enabled: isPlaylistMaterial && Boolean(material.playlist_id),
-    staleTime: 10 * 60 * 1000,
+    staleTime: 60 * 60 * 1000,
   });
   const playlistThumb = material.youtube_id
     ? youtubeThumbnail(material.youtube_id)
@@ -269,7 +269,7 @@ export function MaterialCard({
             {material.kind === "document" && (
               <DropdownMenuItem asChild>
                 <Link to="/viewer" search={viewerSearch}>
-                  Open in Atelier Reader
+                  Open in Kamimo Reader
                 </Link>
               </DropdownMenuItem>
             )}
@@ -293,7 +293,7 @@ export function MaterialCard({
 
             <DropdownMenuSeparator />
             <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-              AthenAI Tutor
+              AI Apps
             </div>
             <DropdownMenuItem
               onClick={() =>
@@ -459,7 +459,7 @@ export function MaterialCard({
             <Button asChild size="sm" variant="default" className="h-8 text-xs">
               <Link to="/viewer" search={viewerSearch}>
                 <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-                {storedPath ? "Read in Atelier" : "Open in Viewer"}
+                {storedPath ? "Read in Kamimo" : "Open in Viewer"}
               </Link>
             </Button>
             {!storedPath && (
@@ -555,10 +555,10 @@ export function MaterialCard({
           </div>
         )}
 
-        {/* One-click AthenAI Tutor Actions */}
+        {/* One-click AI Apps Actions */}
         <div className="pt-2 border-t flex flex-wrap items-center gap-1.5">
           <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-medium mr-0.5">
-            <Sparkles className="h-3 w-3 text-primary" /> Tutor:
+            <Sparkles className="h-3 w-3 text-primary" /> AI Apps:
           </span>
           <button
             type="button"

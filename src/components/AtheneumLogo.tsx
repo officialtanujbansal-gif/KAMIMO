@@ -1,114 +1,121 @@
 import React from "react";
+import { cn } from "@/lib/utils";
 
-export interface AtheneumLogoProps extends React.SVGProps<SVGSVGElement> {
+export const KAMIMO_FULL_DARK_BG = "/assets/aistudio/kamimo-full-dark-bg_1c882bbc.png";
+export const KAMIMO_FULL_TRANSPARENT_DARK =
+  "/assets/aistudio/kamimo-full-transparent-for-dark_17f1a923.png";
+export const KAMIMO_FULL_TRANSPARENT_LIGHT =
+  "/assets/aistudio/kamimo-full-transparent-for-light_9f86480f.png";
+export const KAMIMO_WORDMARK_SRC = "/assets/aistudio/kamimo-wordmark_71fc8099.png";
+
+export interface AtheneumLogoProps {
   size?: number | string;
   className?: string;
   showGlow?: boolean;
-  variant?: "default" | "subtle" | "ai";
+  variant?: "default" | "subtle" | "ai" | "tile";
 }
 
 /**
- * Atheneum Atelier Book & Manuscript Emblem
- * Crafted in crisp paper/charcoal with balanced Red (#DC2626), Yellow (#EAB308), and Blue (#2563EB) Atelier accents.
+ * Complete Kamimo Brand Logo — includes Kanji (紙も), Romaji (kamimo),
+ * English tagline (YOUR PERSONAL STUDY VAULT), and Hiragana (かみも).
+ * Uses transparent artwork in both light and dark modes.
  */
-export function AtheneumLogo({ size = 32, className = "", ...props }: AtheneumLogoProps) {
-  const width = typeof size === "number" ? `${size}px` : size;
-  const height = typeof size === "number" ? `${size}px` : size;
+export function AtheneumLogo({
+  size = 48,
+  className = "",
+  variant = "default",
+}: AtheneumLogoProps) {
+  const px = typeof size === "number" ? `${size}px` : size;
+
+  if (variant === "tile") {
+    return (
+      <img
+        src={KAMIMO_FULL_DARK_BG}
+        alt="Kamimo — 紙も かみも — Your Personal Study Vault"
+        draggable={false}
+        style={{ width: px, height: px }}
+        className={cn(
+          "inline-block shrink-0 rounded-lg object-contain ring-1 ring-white/15 select-none",
+          className,
+        )}
+      />
+    );
+  }
 
   return (
-    <svg
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ width, height }}
-      className={`inline-block shrink-0 select-none ${className}`}
-      aria-label="Atheneum Emblem"
-      role="img"
-      {...props}
+    <span
+      style={{ width: px, height: px }}
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center select-none",
+        className,
+      )}
     >
-      {/* Crisp folio cover */}
-      <rect
-        x="8"
-        y="6"
-        width="48"
-        height="52"
-        rx="6"
-        className="fill-[#FFFFFF] stroke-[#141416] dark:fill-[#1A1A1D] dark:stroke-[#F3F2EE]"
-        strokeWidth="2.5"
+      <img
+        src={KAMIMO_FULL_TRANSPARENT_LIGHT}
+        alt="Kamimo — 紙も かみも — Your Personal Study Vault"
+        draggable={false}
+        className="h-full w-full object-contain dark:hidden"
       />
-      {/* Cobalt Blue spine band */}
-      <path
-        d="M 10 8 C 8.9 8 8 8.9 8 10 L 8 54 C 8 55.1 8.9 56 10 56 L 18 56 L 18 8 Z"
-        className="fill-[#2563EB] dark:fill-[#3B82F6]"
+      <img
+        src={KAMIMO_FULL_TRANSPARENT_DARK}
+        alt="Kamimo — 紙も かみも — Your Personal Study Vault"
+        draggable={false}
+        className="hidden h-full w-full object-contain dark:block drop-shadow-[0_2px_10px_rgba(34,211,238,0.18)]"
       />
-      {/* Red editorial rule */}
-      <line
-        x1="25"
-        y1="20"
-        x2="47"
-        y2="20"
-        className="stroke-[#DC2626] dark:stroke-[#F87171]"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      {/* Neutral text lines */}
-      <line
-        x1="25"
-        y1="29"
-        x2="44"
-        y2="29"
-        className="stroke-[#141416] dark:stroke-[#F3F2EE]"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
-      <line
-        x1="25"
-        y1="36"
-        x2="47"
-        y2="36"
-        className="stroke-[#5C5B57] dark:stroke-[#9C9A93]"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      {/* Yellow ribbon bookmark */}
-      <path
-        d="M 38 41 L 46 41 L 46 53 L 42 49.5 L 38 53 Z"
-        className="fill-[#EAB308] dark:fill-[#FACC15]"
-      />
-    </svg>
+    </span>
   );
 }
 
 /**
- * AthenAI Triad Emblem
+ * Complete Kamimo logo with crisp horizontal wordmark and multi-script tagline beside it.
+ * Used across headers, footers, and standalone page chrome.
  */
-export function AthenAiLogo({ size = 20, className = "", ...props }: AtheneumLogoProps) {
-  const width = typeof size === "number" ? `${size}px` : size;
-  const height = typeof size === "number" ? `${size}px` : size;
+export function KamimoWordmark({
+  height = 46,
+  className = "",
+  showTagline = true,
+  subtitle = "紙も · かみも · Personal Study Vault",
+}: {
+  height?: number | string;
+  className?: string;
+  showTagline?: boolean;
+  subtitle?: string;
+}) {
+  const numericHeight = typeof height === "number" ? height : 46;
+  const wordmarkHeight = Math.max(18, Math.round(numericHeight * 0.44));
+  const compactSubtitle = numericHeight <= 48;
 
   return (
-    <svg
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ width, height }}
-      className={`inline-block shrink-0 select-none ${className}`}
-      aria-label="AthenAI Emblem"
-      role="img"
-      {...props}
-    >
-      <circle cx="22" cy="24" r="9" className="fill-[#DC2626] dark:fill-[#F87171]" />
-      <rect
-        x="34"
-        y="15"
-        width="17"
-        height="17"
-        rx="3"
-        className="fill-[#EAB308] dark:fill-[#FACC15]"
-      />
-      <path d="M 32 34 L 51 52 L 13 52 Z" className="fill-[#2563EB] dark:fill-[#3B82F6]" />
-    </svg>
+    <span className={cn("inline-flex items-center gap-2.5 shrink-0 select-none", className)}>
+      <AtheneumLogo size={numericHeight} />
+      <span className="flex flex-col items-start justify-center leading-none">
+        <img
+          src={KAMIMO_WORDMARK_SRC}
+          alt="Kamimo"
+          draggable={false}
+          style={{ height: `${wordmarkHeight}px` }}
+          className="w-auto object-contain select-none"
+        />
+        {showTagline && (
+          <span
+            className={cn(
+              "mt-1 whitespace-nowrap font-sans font-semibold tracking-[0.04em] text-muted-foreground",
+              compactSubtitle ? "hidden sm:block text-[9.5px]" : "text-[11px]",
+            )}
+          >
+            {subtitle}
+          </span>
+        )}
+      </span>
+    </span>
   );
+}
+
+/**
+ * Compact Kamimo emblem tile for small inline badges and icons.
+ */
+export function AthenAiLogo({ size = 28, className = "" }: AtheneumLogoProps) {
+  return <AtheneumLogo size={size} variant="tile" className={className} />;
 }
 
 export interface AtheneumBrandLockupProps {
@@ -120,30 +127,55 @@ export interface AtheneumBrandLockupProps {
 }
 
 /**
- * Clean Atelier Editorial Brand Lockup
+ * Complete Kamimo Brand Lockup with transparent logo and crisp text beside or below it.
  */
 export function AtheneumBrandLockup({
   className = "",
-  logoSize = 28,
+  logoSize = 56,
+  showSubtitle = true,
   orientation = "horizontal",
 }: AtheneumBrandLockupProps) {
   if (orientation === "vertical") {
     return (
-      <div className={`flex flex-col items-center text-center gap-2 ${className}`}>
-        <AtheneumLogo size={logoSize} />
-        <span className="font-serif font-semibold text-2xl tracking-tight text-foreground">
-          Atheneum
-        </span>
+      <div className={cn("flex flex-col items-center text-center gap-3", className)}>
+        <AtheneumLogo size={Math.max(120, logoSize * 2.2)} />
+        <img
+          src={KAMIMO_WORDMARK_SRC}
+          alt="Kamimo"
+          draggable={false}
+          className="h-7 w-auto object-contain select-none"
+        />
+        {showSubtitle && (
+          <span className="text-xs font-medium tracking-wide text-muted-foreground">
+            紙も · かみも · Your Personal Study Vault
+          </span>
+        )}
       </div>
     );
   }
 
   return (
-    <div className={`flex items-center gap-2.5 ${className}`}>
-      <AtheneumLogo size={logoSize} />
-      <span className="font-serif font-semibold text-lg tracking-tight text-foreground whitespace-nowrap">
-        Atheneum
-      </span>
+    <div className={cn("flex items-center gap-3.5", className)}>
+      <AtheneumLogo size={Math.max(46, logoSize)} />
+      <div className="flex flex-col items-start justify-center min-w-0 leading-tight">
+        <img
+          src={KAMIMO_WORDMARK_SRC}
+          alt="Kamimo"
+          draggable={false}
+          style={{ height: `${Math.max(20, Math.round(logoSize * 0.36))}px` }}
+          className="w-auto object-contain select-none"
+        />
+        {showSubtitle && (
+          <>
+            <span className="mt-1 text-xs font-semibold tracking-wide text-foreground/90">
+              紙も · かみも
+            </span>
+            <span className="mt-0.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              Your Personal Study Vault
+            </span>
+          </>
+        )}
+      </div>
     </div>
   );
 }

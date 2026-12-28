@@ -121,7 +121,7 @@ export function WelcomeDialog() {
                 <span className="flex items-center justify-center shrink-0">
                   <AtheneumLogo size={16} />
                 </span>
-                <span>Atheneum Studies</span>
+                <span>Kamimo Studies</span>
               </div>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-muted-foreground">
                 <TimeIcon className={`h-3.5 w-3.5 ${timeColor}`} />
@@ -137,13 +137,15 @@ export function WelcomeDialog() {
           </div>
 
           {/* Small Inspiring Quote */}
-          <div className="mt-3.5 rounded-lg bg-card/70 backdrop-blur border border-border/50 p-2.5 text-[11px] shadow-xs">
-            <p className="italic text-foreground/80 leading-relaxed font-serif">
-              &ldquo;{selectedQuote.quote}&rdquo;
-            </p>
-            <p className="mt-1 text-right font-sans text-[10px] text-muted-foreground font-medium">
-              — {selectedQuote.author}
-            </p>
+          <div className="mt-3.5 rounded-lg bg-background/70 border border-border/60 p-3.5 text-[11px]">
+            <div className="min-w-0">
+              <p className="italic text-foreground/85 leading-relaxed font-serif">
+                &ldquo;{selectedQuote.quote}&rdquo;
+              </p>
+              <p className="mt-1 text-right font-sans text-[10px] text-muted-foreground font-medium">
+                — {selectedQuote.author}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -160,9 +162,11 @@ export function WelcomeDialog() {
             <Progress value={overall.percent} className="h-1.5" />
             <div className="flex justify-between text-[10px] text-muted-foreground">
               <span>
-                {overall.done} of {overall.total} completed
+                {overall.watched} of {overall.total} chapters done
               </span>
-              <span>{subjectList.length} subjects</span>
+              <span>
+                {subjectList.length} {subjectList.length === 1 ? "book" : "books"}
+              </span>
             </div>
           </div>
 
@@ -201,8 +205,8 @@ export function WelcomeDialog() {
               className="w-full text-[11px] h-7.5 justify-center px-2"
               onClick={handleDismiss}
             >
-              <Link to="/viewer">
-                <BookOpen className="mr-1 h-3 w-3 text-primary" /> Atelier Reader
+              <Link to="/documents">
+                <BookOpen className="mr-1 h-3 w-3 text-primary" /> Library Vault
               </Link>
             </Button>
             <Button

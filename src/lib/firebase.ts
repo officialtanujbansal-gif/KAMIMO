@@ -108,15 +108,26 @@ export async function testFirestoreConnection(): Promise<boolean> {
     await getDocFromServer(doc(db, "test", "connection"));
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes("the client is offline")) {
-      console.error("Please check your Firebase configuration.");
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.onLine &&
+      error instanceof Error &&
+      error.message.includes("the client is offline")
+    ) {
+      console.warn("Firestore initial connection check delayed; retrying automatically.");
     }
     return false;
   }
 }
 
 if (typeof window !== "undefined") {
-  void testFirestoreConnection();
+  window.setTimeout(() => {
+    try {
+      void testFirestoreConnection();
+    } catch {
+      // Ignore startup connectivity probe failures
+    }
+  }, 0);
 }
 
 export {

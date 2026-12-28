@@ -86,7 +86,7 @@ export function EditUsernameDialog({
                     Edit Username
                   </DialogTitle>
                   <DialogDescription className="text-xs text-muted-foreground">
-                    Update your scholar name displayed across Atheneum.
+                    Update your scholar name displayed across Kamimo.
                   </DialogDescription>
                 </div>
               </div>

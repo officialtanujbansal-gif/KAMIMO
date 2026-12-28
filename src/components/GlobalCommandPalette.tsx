@@ -17,6 +17,7 @@ import { inferSubjectCategory } from "@/lib/subjectCategories";
 import { AthenAiLogo } from "@/components/AtheneumLogo";
 import {
   BookOpen,
+  FileEdit,
   FileText,
   Play,
   ListVideo,
@@ -28,6 +29,14 @@ import {
   HardDrive,
   HelpCircle,
 } from "lucide-react";
+
+const OPEN_COMMAND_EVENT = "atheneum:open-command-palette";
+
+export function openCommandPalette() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(OPEN_COMMAND_EVENT));
+  }
+}
 
 export function GlobalCommandPalette() {
   const [open, setOpen] = useState(false);
@@ -43,9 +52,14 @@ export function GlobalCommandPalette() {
         setOpen((prev) => !prev);
       }
     };
+    const handleOpen = () => setOpen(true);
 
     document.addEventListener("keydown", down);
-    return () => document.removeEventListener("keydown", down);
+    window.addEventListener(OPEN_COMMAND_EVENT, handleOpen);
+    return () => {
+      document.removeEventListener("keydown", down);
+      window.removeEventListener(OPEN_COMMAND_EVENT, handleOpen);
+    };
   }, []);
 
   const handleSelect = (callback: () => void) => {
@@ -76,7 +90,7 @@ export function GlobalCommandPalette() {
       >
         <Search className="h-3.5 w-3.5 group-hover:text-primary transition-colors shrink-0" />
         <span className="text-muted-foreground group-hover:text-foreground font-sans truncate text-xs">
-          Search Atheneum…
+          Search Kamimo…
         </span>
         <kbd className="pointer-events-none hidden lg:inline-flex h-4.5 select-none items-center gap-0.5 rounded border border-border/80 bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0 ml-auto">
           <span className="text-xs">⌘</span>K
@@ -88,7 +102,7 @@ export function GlobalCommandPalette() {
         type="button"
         onClick={() => setOpen(true)}
         className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg border border-border/70 bg-card/60 hover:bg-card hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all cursor-pointer shadow-2xs shrink-0"
-        title="Search Atheneum"
+        title="Search Kamimo"
         aria-label="Search"
       >
         <Search className="h-3.5 w-3.5" />
@@ -101,36 +115,8 @@ export function GlobalCommandPalette() {
             No scholarly nodes or commands found.
           </CommandEmpty>
 
-          {/* Quick AI & Actions */}
-          <CommandGroup heading="Atelier Workspace">
-            <CommandItem
-              onSelect={() =>
-                handleSelect(() => {
-                  navigate({
-                    to: "/viewer",
-                    search: {
-                      path: undefined,
-                      url: undefined,
-                      name: undefined,
-                      subjectId: undefined,
-                      token: undefined,
-                    },
-                  });
-                })
-              }
-              className="cursor-pointer gap-2"
-            >
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
-                <FileText className="h-3.5 w-3.5" />
-              </div>
-              <div className="flex flex-col">
-                <span className="font-medium text-sm">Open Atelier PDF Reader</span>
-                <span className="text-[10px] text-muted-foreground">
-                  Open any PDF from your PC with marginalia &amp; page resume
-                </span>
-              </div>
-            </CommandItem>
-
+          {/* Quick Actions */}
+          <CommandGroup heading="Library Workspace">
             <CommandItem
               onSelect={() =>
                 handleSelect(() => {
@@ -143,9 +129,9 @@ export function GlobalCommandPalette() {
                 <AthenAiLogo size={18} />
               </div>
               <div className="flex flex-col">
-                <span className="font-medium text-sm">Ask AthenAI Study Assistant</span>
+                <span className="font-medium text-sm">Open AI Apps</span>
                 <span className="text-[10px] text-muted-foreground">
-                  Open sliding study intelligence drawer
+                  Launch Gemini, ChatGPT, Claude, Perplexity &amp; NotebookLM
                 </span>
               </div>
             </CommandItem>
@@ -182,10 +168,10 @@ export function GlobalCommandPalette() {
               </div>
               <div className="flex flex-col">
                 <span className="font-medium text-sm">
-                  Switch to {isDark ? "Atelier Paper (Light)" : "Atelier Charcoal (Dark)"}
+                  Switch to {isDark ? "Kamimo Paper (Light)" : "Kamimo Charcoal (Dark)"}
                 </span>
                 <span className="text-[10px] text-muted-foreground">
-                  Toggle unified Atelier editorial &amp; PDF reading surface
+                  Toggle unified Kamimo editorial &amp; PDF reading surface
                 </span>
               </div>
             </CommandItem>
@@ -202,7 +188,7 @@ export function GlobalCommandPalette() {
                 <HelpCircle className="h-3.5 w-3.5" />
               </div>
               <div className="flex flex-col">
-                <span className="font-medium text-sm">How To Use Atheneum</span>
+                <span className="font-medium text-sm">How To Use Kamimo</span>
                 <span className="text-[10px] text-muted-foreground">
                   Complete study guide to playlists, documents, timestamps &amp; AI
                 </span>
@@ -327,19 +313,16 @@ export function GlobalCommandPalette() {
           <CommandSeparator />
 
           {docList.length > 0 && (
-            <CommandGroup heading="Documents & PDFs">
+            <CommandGroup heading="Reading Chapters">
               {docList.map((doc) => (
                 <CommandItem
                   key={doc.id}
                   onSelect={() =>
                     handleSelect(() => {
                       navigate({
-                        to: "/viewer",
-                        search: {
-                          url: doc.url,
-                          name: doc.title,
-                          subjectId: doc.subject_id,
-                        },
+                        to: "/subjects/$subjectId",
+                        params: { subjectId: doc.subject_id },
+                        search: { chapter: doc.id },
                       });
                     })
                   }

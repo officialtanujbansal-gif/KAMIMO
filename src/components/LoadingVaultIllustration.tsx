@@ -9,14 +9,14 @@ export interface LoadingVaultIllustrationProps {
 }
 
 /**
- * Atheneum Loading Screen Vault Illustration (With Mobile Phone)
+ * Kamimo Loading Screen Vault Illustration (With Mobile Phone)
  * Faithful recreation of the official brand artwork featuring:
  * - The smartphone showcasing the personal study dashboard
  * - The 3D open vault book with glowing cyan interior, keyhole on front door
  * - Orbiting neon blue ribbon ring
  * - Floating productivity tags on the left
  * - Top-right 4-point sparkle star
- * - Full ATHENEUM brand wordmark with "Personal Study Vault" & "WITH Athen AI"
+ * - Full KAMIMO brand wordmark with "Personal Study Vault" & "WITH Kamimo AI"
  * - 4 core value badges at the bottom: ORGANIZE, SECURE, FOCUS, ACHIEVE
  */
 export function LoadingVaultIllustration({
@@ -35,7 +35,7 @@ export function LoadingVaultIllustration({
           style={{ width: typeof size === "number" ? `${size}px` : size, maxWidth: "100%" }}
           className="overflow-visible"
           role="img"
-          aria-label="Atheneum Study Vault with Mobile"
+          aria-label="Kamimo Study Vault with Mobile"
         >
           <defs>
             {/* Phone Screen Gradient */}
@@ -116,7 +116,7 @@ export function LoadingVaultIllustration({
             {/* Top Speaker / Dynamic Notch */}
             <rect x="56" y="8" width="43" height="4" rx="2" fill="#0F172A" />
 
-            {/* Screen UI - Header (Hamburger, Atheneum Title, Search) */}
+            {/* Screen UI - Header (Hamburger, Kamimo Title, Search) */}
             <path
               d="M 16 24 L 25 24 M 16 28 L 25 28"
               stroke="#64748B"
@@ -132,7 +132,7 @@ export function LoadingVaultIllustration({
               fontFamily="sans-serif"
               fontWeight="600"
             >
-              Atheneum
+              Kamimo
             </text>
             <circle cx="132" cy="25" r="3" stroke="#64748B" strokeWidth="1.2" />
             <path d="M 134 27 L 137 30" stroke="#64748B" strokeWidth="1.2" strokeLinecap="round" />
@@ -404,9 +404,9 @@ export function LoadingVaultIllustration({
         </svg>
       </div>
 
-      {/* Brand Lockup: ATHENEUM + Subtitle + WITH Athen AI */}
+      {/* Brand Lockup: KAMIMO + Subtitle + WITH Kamimo AI */}
       <div className="flex flex-col items-center text-center mt-3">
-        {/* Wordmark ATHENEUM with stylized Greek Delta A and Xi E */}
+        {/* Wordmark KAMIMO with stylized Greek Delta A and Xi E */}
         <div className="flex items-center justify-center gap-1.5 font-bold text-2xl sm:text-3xl tracking-[0.25em] uppercase text-foreground">
           {/* Stylized Delta A */}
           <span className="relative inline-flex items-center justify-center">
@@ -434,19 +434,9 @@ export function LoadingVaultIllustration({
         <div className="flex items-center gap-2 mt-1.5 text-[10px] sm:text-xs tracking-[0.28em] uppercase text-muted-foreground font-semibold">
           <span className="h-1.5 w-1.5 rounded-sm bg-primary" />
           <span className="h-px w-8 bg-primary/50" />
-          <span className="text-foreground/85">Personal Study Vault</span>
+          <span className="text-foreground/85">Kamimo · Personal Study Vault</span>
           <span className="h-px w-8 bg-primary/50" />
           <span className="h-1.5 w-1.5 rounded-sm bg-primary" />
-        </div>
-
-        {/* WITH Athen AI Tag */}
-        <div className="flex items-center gap-2 mt-2.5">
-          <span className="text-[10px] tracking-widest uppercase font-bold text-muted-foreground">
-            WITH
-          </span>
-          <div className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-0.5 text-xs font-semibold text-primary-foreground shadow-xs border border-primary/40">
-            <span>Athen AI</span>
-          </div>
         </div>
       </div>
 

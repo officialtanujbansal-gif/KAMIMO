@@ -1,10 +1,9 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { useAllMaterials, useSubjects, useUpdateMaterial, type Material } from "@/lib/atheneum";
 import { getPlaylistItems, type PlaylistItem } from "@/lib/playlist.functions";
@@ -21,6 +20,8 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  BookOpen,
+  ArrowRight,
 } from "lucide-react";
 
 type PlaylistSearch = {
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/_authenticated/playlist")({
   },
   head: () => ({
     meta: [
-      { title: "Lecture Theater — Atheneum" },
+      { title: "Lecture Theater — Kamimo" },
       {
         name: "description",
         content: "Watch lecture videos and playlists with real-time notes and syllabus tracking.",
@@ -101,6 +102,9 @@ function PlaylistPage() {
   const [activePlaylistVideoId, setActivePlaylistVideoId] = useState<string | null>(
     searchV || null,
   );
+  // Page 0 = Contents page (no video preview). Pages 1..N = single video page (no content log).
+  const [currentPage, setCurrentPage] = useState<number>(searchV ? 1 : 0);
+  const hasAppliedInitialSearchVRef = useRef(false);
 
   useEffect(() => {
     if (!activeMaterial && initialActive) {
@@ -109,7 +113,19 @@ function PlaylistPage() {
     }
   }, [activeMaterial, initialActive]);
 
-  const currentPlaylistId = searchList || activeMaterial?.playlist_id || null;
+  const normalizedSearchList = useMemo(() => {
+    if (!searchList) return null;
+    const parsed = parseYouTubeUrl(searchList);
+    return parsed?.playlistId || searchList.trim() || null;
+  }, [searchList]);
+
+  const currentPlaylistId = useMemo(() => {
+    if (normalizedSearchList) return normalizedSearchList;
+    if (activeMaterial?.playlist_id) return activeMaterial.playlist_id;
+    if (activeMaterial?.url) return parseYouTubeUrl(activeMaterial.url)?.playlistId || null;
+    return null;
+  }, [normalizedSearchList, activeMaterial?.playlist_id, activeMaterial?.url]);
+
   const playlistQuery = useQuery({
     queryKey: ["playlist-items", currentPlaylistId],
     queryFn: () => getPlaylistItems(currentPlaylistId, true),
@@ -117,34 +133,95 @@ function PlaylistPage() {
     staleTime: 10 * 60 * 1000,
   });
 
-  const playlistItems: PlaylistItem[] = playlistQuery.data?.items ?? [];
+  const playlistItems = useMemo<PlaylistItem[]>(
+    () => playlistQuery.data?.items ?? [],
+    [playlistQuery.data?.items],
+  );
   const playlistMeta = playlistQuery.data?.playlist;
 
+  // Keep active playlist video valid and honor explicit ?v= query once on initial load.
   useEffect(() => {
-    if (currentPlaylistId && playlistItems.length > 0) {
-      if (!activePlaylistVideoId || !playlistItems.some((v) => v.id === activePlaylistVideoId)) {
-        setActivePlaylistVideoId(playlistItems[0].id);
+    if (!currentPlaylistId || playlistItems.length === 0) return;
+
+    if (searchV && !hasAppliedInitialSearchVRef.current) {
+      const idx = playlistItems.findIndex((v) => v.id === searchV);
+      if (idx >= 0) {
+        hasAppliedInitialSearchVRef.current = true;
+        setActivePlaylistVideoId(playlistItems[idx].id);
+        setCurrentPage(idx + 1);
+        return;
       }
+      hasAppliedInitialSearchVRef.current = true;
     }
-  }, [currentPlaylistId, playlistItems, activePlaylistVideoId]);
 
-  const handleSelectMaterial = (m: Material) => {
-    setActiveMaterial(m);
-    setLectureNotes(m.notes || "");
-    setActivePlaylistVideoId(m.youtube_id || null);
-  };
+    if (!activePlaylistVideoId || !playlistItems.some((v) => v.id === activePlaylistVideoId)) {
+      setActivePlaylistVideoId(playlistItems[0].id);
+    }
+  }, [currentPlaylistId, playlistItems, activePlaylistVideoId, searchV]);
 
-  const currentYoutubeId = activePlaylistVideoId || activeMaterial?.youtube_id || searchV || "";
+  const totalPages = currentPlaylistId ? playlistItems.length : videoMaterials.length;
+
+  const activePlaylistIdx = useMemo(() => {
+    if (!currentPlaylistId || playlistItems.length === 0) return -1;
+    if (currentPage >= 1 && currentPage <= playlistItems.length) {
+      return currentPage - 1;
+    }
+    const found = playlistItems.findIndex((v) => v.id === activePlaylistVideoId);
+    return found >= 0 ? found : 0;
+  }, [currentPlaylistId, playlistItems, currentPage, activePlaylistVideoId]);
 
   const activePlaylistItem = useMemo(() => {
     if (!currentPlaylistId || playlistItems.length === 0) return null;
-    return playlistItems.find((v) => v.id === activePlaylistVideoId) ?? playlistItems[0] ?? null;
-  }, [currentPlaylistId, playlistItems, activePlaylistVideoId]);
+    if (activePlaylistIdx >= 0 && playlistItems[activePlaylistIdx]) {
+      return playlistItems[activePlaylistIdx];
+    }
+    return playlistItems[0] ?? null;
+  }, [currentPlaylistId, playlistItems, activePlaylistIdx]);
 
-  const activePlaylistIdx = useMemo(() => {
-    if (!activePlaylistItem) return -1;
-    return playlistItems.findIndex((v) => v.id === activePlaylistItem.id);
-  }, [playlistItems, activePlaylistItem]);
+  const activeQueueIdx = useMemo(() => {
+    if (currentPlaylistId || videoMaterials.length === 0) return -1;
+    if (currentPage >= 1 && currentPage <= videoMaterials.length) {
+      return currentPage - 1;
+    }
+    const found = videoMaterials.findIndex((m) => m.id === activeMaterial?.id);
+    return found >= 0 ? found : 0;
+  }, [currentPlaylistId, videoMaterials, currentPage, activeMaterial?.id]);
+
+  const goToPage = (pageNum: number) => {
+    if (pageNum <= 0) {
+      setCurrentPage(0);
+      return;
+    }
+    if (currentPlaylistId) {
+      if (playlistItems.length === 0) {
+        // Fallback when playlist index couldn't be fetched: allow opening direct videoseries player on page 1.
+        setCurrentPage(1);
+        return;
+      }
+      const clamped = Math.min(Math.max(1, pageNum), playlistItems.length);
+      const target = playlistItems[clamped - 1];
+      if (target) {
+        setActivePlaylistVideoId(target.id);
+      }
+      setCurrentPage(clamped);
+      return;
+    }
+    if (videoMaterials.length === 0) {
+      setCurrentPage(activeMaterial ? 1 : 0);
+      return;
+    }
+    const clamped = Math.min(Math.max(1, pageNum), videoMaterials.length);
+    const target = videoMaterials[clamped - 1];
+    if (target) {
+      setActiveMaterial(target);
+      setLectureNotes(target.notes || "");
+      setActivePlaylistVideoId(target.youtube_id || null);
+    }
+    setCurrentPage(clamped);
+  };
+
+  const currentYoutubeId =
+    activePlaylistItem?.id || activePlaylistVideoId || activeMaterial?.youtube_id || searchV || "";
 
   const handleToggleWatched = async () => {
     if (!activeMaterial) return;
@@ -186,7 +263,7 @@ function PlaylistPage() {
       user_id: "default",
       subject_id: subjectId || subjects[0]?.id || "sub-custom",
       kind: parsed.kind,
-      title: "Custom YouTube Lecture",
+      title: parsed.playlistId ? "Custom YouTube Playlist" : "Custom YouTube Lecture",
       url: customUrl.trim(),
       youtube_id: parsed.videoId,
       playlist_id: parsed.playlistId,
@@ -201,39 +278,57 @@ function PlaylistPage() {
     setActivePlaylistVideoId(parsed.videoId || null);
     setLectureNotes("");
     setCustomUrl("");
-    toast.success("Loaded lecture stream");
+    setSearchQuery("");
+    // Playlists always open on Page 0 (Contents page, no video preview).
+    setCurrentPage(parsed.playlistId ? 0 : 1);
+    toast.success(
+      parsed.playlistId ? "Playlist loaded — open any page to watch" : "Loaded lecture stream",
+    );
   };
 
-  const filteredPlaylistItems = useMemo(() => {
-    if (!searchQuery.trim()) return playlistItems;
+  const filteredPlaylistEntries = useMemo(() => {
+    const indexed = playlistItems.map((item, idx) => ({ item, pageNumber: idx + 1 }));
+    if (!searchQuery.trim()) return indexed;
     const q = searchQuery.toLowerCase();
-    return playlistItems.filter(
-      (v) =>
-        v.title.toLowerCase().includes(q) ||
-        (v.channelTitle && v.channelTitle.toLowerCase().includes(q)),
+    return indexed.filter(
+      ({ item }) =>
+        item.title.toLowerCase().includes(q) ||
+        (item.channelTitle && item.channelTitle.toLowerCase().includes(q)),
     );
   }, [playlistItems, searchQuery]);
 
-  const filteredQueue = useMemo(() => {
-    if (!searchQuery.trim()) return videoMaterials;
+  const filteredQueueEntries = useMemo(() => {
+    const indexed = videoMaterials.map((item, idx) => ({ item, pageNumber: idx + 1 }));
+    if (!searchQuery.trim()) return indexed;
     const q = searchQuery.toLowerCase();
-    return videoMaterials.filter((m) => m.title.toLowerCase().includes(q));
-  }, [videoMaterials, searchQuery]);
+    return indexed.filter(({ item }) => {
+      const itemSubject = subjects.find((s) => s.id === item.subject_id);
+      return (
+        item.title.toLowerCase().includes(q) ||
+        (itemSubject && itemSubject.name.toLowerCase().includes(q))
+      );
+    });
+  }, [videoMaterials, subjects, searchQuery]);
 
   const embedSrc = useMemo(() => {
+    // Only construct playable embed URL when actually on a video page (never on Contents page).
+    if (currentPage <= 0) return "";
     if (currentYoutubeId && currentPlaylistId) {
-      return `https://www.youtube.com/embed/${currentYoutubeId}?list=${currentPlaylistId}&autoplay=0&rel=0&modestbranding=1`;
+      return `https://www.youtube.com/embed/${encodeURIComponent(currentYoutubeId)}?list=${encodeURIComponent(currentPlaylistId)}&autoplay=0&rel=0&modestbranding=1&playsinline=1`;
     }
     if (currentPlaylistId) {
-      return `https://www.youtube.com/embed/videoseries?list=${currentPlaylistId}&autoplay=0&rel=0&modestbranding=1`;
+      return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(currentPlaylistId)}&autoplay=0&rel=0&modestbranding=1&playsinline=1`;
     }
     if (currentYoutubeId) {
-      return `https://www.youtube.com/embed/${currentYoutubeId}?autoplay=0&rel=0&modestbranding=1`;
+      return `https://www.youtube.com/embed/${encodeURIComponent(currentYoutubeId)}?autoplay=0&rel=0&modestbranding=1&playsinline=1`;
     }
     return "";
-  }, [currentYoutubeId, currentPlaylistId]);
+  }, [currentPage, currentYoutubeId, currentPlaylistId]);
 
   const activeSubject = subjects.find((s) => s.id === activeMaterial?.subject_id);
+  const collectionTitle = currentPlaylistId
+    ? playlistMeta?.title || searchTitle || activeMaterial?.title || "Course Playlist"
+    : "Lecture Library";
   const displayHeadline =
     activePlaylistItem?.title ||
     searchTitle ||
@@ -241,19 +336,52 @@ function PlaylistPage() {
     activeMaterial?.title ||
     "Lecture Stream";
 
+  const activePageNumber = currentPlaylistId
+    ? playlistItems.length > 0
+      ? Math.max(1, activePlaylistIdx + 1)
+      : 1
+    : videoMaterials.length > 0
+      ? Math.max(1, activeQueueIdx + 1)
+      : 1;
+
+  const hasNextPage = currentPlaylistId
+    ? activePageNumber < playlistItems.length
+    : activePageNumber < videoMaterials.length;
+
+  const isContentsView = currentPage === 0;
+
   return (
     <AppShell>
-      <div className="mx-auto max-w-7xl px-3 sm:px-6 py-5 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <Link
-            to="/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Dashboard</span>
-          </Link>
+      <div className="mx-auto max-w-5xl px-3 sm:px-6 py-5 space-y-5">
+        {/* Top utility bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Library Vault</span>
+            </Link>
+            {!isContentsView && (
+              <>
+                <span className="text-border">·</span>
+                <button
+                  type="button"
+                  onClick={() => goToPage(0)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  <ListVideo className="h-3.5 w-3.5" />
+                  <span>Contents</span>
+                </button>
+              </>
+            )}
+          </div>
 
-          <form onSubmit={handleLoadCustomUrl} className="flex items-center gap-2 max-w-md w-full">
+          <form
+            onSubmit={handleLoadCustomUrl}
+            className="flex items-center gap-2 sm:max-w-md w-full"
+          >
             <Input
               value={customUrl}
               onChange={(e) => setCustomUrl(e.target.value)}
@@ -267,98 +395,310 @@ function PlaylistPage() {
           </form>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left/Main Column */}
-          <div className="lg:col-span-8 space-y-3.5">
-            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black shadow-lg border border-border">
-              {embedSrc ? (
-                <iframe
-                  key={embedSrc}
-                  src={embedSrc}
-                  title={displayHeadline}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-                  allowFullScreen
-                  className="w-full h-full border-0"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                  Select a lecture or paste a YouTube playlist URL above to start watching.
-                </div>
-              )}
-            </div>
+        {isContentsView ? (
+          /* PAGE 0 — CONTENTS PAGE (No video preview, no thumbnails, no iframe) */
+          <div
+            className="real-open-book-shell library-book-cloth"
+            style={{ backgroundColor: activeSubject?.color || "#1f2937" }}
+          >
+            <div className="flex items-stretch">
+              <div
+                aria-hidden="true"
+                className="hidden sm:block w-4 md:w-5 shrink-0 rounded-l-sm library-book-pages border-y border-l border-black/25"
+              />
+              <section
+                key="playlist-contents-page"
+                className="flex-1 animate-chapter-page real-open-book-paper book-ruled-lines relative rounded-sm shadow-inner overflow-hidden leading-[28px]"
+              >
+                <div aria-hidden="true" className="book-surround-bend" />
+                <div aria-hidden="true" className="book-vertical-bend" />
+                <div className="relative z-10 px-6 sm:px-10 pt-6 pb-5 border-b border-dashed border-black/15 dark:border-white/15 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                        <BookOpen className="h-3.5 w-3.5 text-primary" />
+                        <span>Contents Page</span>
+                        <span>·</span>
+                        <span className="tabular-nums">
+                          {totalPages} {totalPages === 1 ? "page" : "pages"}
+                        </span>
+                        {activeSubject && (
+                          <>
+                            <span>·</span>
+                            <span className="normal-case tracking-normal inline-flex items-center gap-1.5 text-foreground">
+                              <span
+                                className="h-2 w-2 rounded-full shrink-0"
+                                style={{ backgroundColor: activeSubject.color }}
+                              />
+                              {activeSubject.name}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                        {collectionTitle}
+                      </h1>
+                      <p className="text-xs text-muted-foreground">
+                        Select any lecture below to turn directly to its page.
+                      </p>
+                    </div>
 
-            <div className="p-4 rounded-xl border border-border bg-card shadow-2xs space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {activeSubject && (
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] py-0 px-2 font-medium"
-                        style={{
-                          borderColor: activeSubject.color,
-                          color: activeSubject.color,
-                        }}
+                    {totalPages > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => goToPage(1)}
+                        className="h-9 gap-1.5 text-xs shrink-0 cursor-pointer"
                       >
-                        {activeSubject.name}
-                      </Badge>
-                    )}
-                    <Badge variant="secondary" className="text-[10px] py-0 px-1.5">
-                      {currentPlaylistId ? "Playlist Mode" : "Lecture Video"}
-                    </Badge>
-                    {currentPlaylistId && playlistItems.length > 0 && activePlaylistIdx >= 0 && (
-                      <span className="text-[11px] font-mono text-muted-foreground">
-                        Lecture {activePlaylistIdx + 1} of {playlistItems.length}
-                      </span>
+                        <span>Start Page 1</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
                     )}
                   </div>
-                  <h1 className="text-base sm:text-lg font-bold text-foreground mt-1 truncate">
-                    {displayHeadline}
-                  </h1>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {currentPlaylistId && playlistItems.length > 1 && (
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={activePlaylistIdx <= 0}
-                        onClick={() => {
-                          if (activePlaylistIdx > 0) {
-                            setActivePlaylistVideoId(playlistItems[activePlaylistIdx - 1].id);
-                          }
-                        }}
-                        className="h-8 px-2 text-xs"
-                      >
-                        <ChevronLeft className="h-3.5 w-3.5 mr-0.5" /> Prev
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={
-                          activePlaylistIdx < 0 || activePlaylistIdx >= playlistItems.length - 1
-                        }
-                        onClick={() => {
-                          if (activePlaylistIdx < playlistItems.length - 1) {
-                            setActivePlaylistVideoId(playlistItems[activePlaylistIdx + 1].id);
-                          }
-                        }}
-                        className="h-8 px-2 text-xs"
-                      >
-                        Next <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
-                      </Button>
+                  {(currentPlaylistId ? playlistItems.length > 0 : videoMaterials.length > 0) && (
+                    <div className="relative max-w-sm">
+                      <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Filter contents by title..."
+                        className="pl-8 text-xs h-8"
+                      />
                     </div>
                   )}
+                </div>
 
-                  {activeMaterial && (
+                {/* Contents directory — text & metadata rows only (zero preview) */}
+                <div className="relative z-10 px-3 sm:px-6 py-3">
+                  {currentPlaylistId ? (
+                    playlistQuery.isLoading ? (
+                      <div className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-muted-foreground">
+                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                        <span>Indexing playlist contents…</span>
+                      </div>
+                    ) : playlistItems.length === 0 ? (
+                      <div className="py-12 px-4 text-center space-y-3">
+                        <p className="text-sm font-medium text-foreground">
+                          {playlistQuery.data?.error ||
+                            "Playlist video titles could not be indexed right now."}
+                        </p>
+                        <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                          You can retry indexing the table of contents or open the embedded playlist
+                          directly on Page 1.
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs cursor-pointer"
+                            onClick={() => void playlistQuery.refetch()}
+                          >
+                            Retry Contents
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-8 text-xs gap-1.5 cursor-pointer"
+                            onClick={() => goToPage(1)}
+                          >
+                            <span>Open Page 1</span>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ) : filteredPlaylistEntries.length === 0 ? (
+                      <div className="py-12 text-center text-xs text-muted-foreground">
+                        No lecture pages match “{searchQuery}”.
+                      </div>
+                    ) : (
+                      <ol className="divide-y divide-border/70">
+                        {filteredPlaylistEntries.map(({ item, pageNumber }) => (
+                          <li key={`${item.id}-${pageNumber}`}>
+                            <button
+                              type="button"
+                              onClick={() => goToPage(pageNumber)}
+                              className="group flex w-full items-center gap-4 px-3 py-3.5 text-left transition-colors hover:bg-muted/50 rounded-lg cursor-pointer"
+                            >
+                              <span className="font-mono text-xs text-muted-foreground w-14 shrink-0 tabular-nums">
+                                p. {String(pageNumber).padStart(2, "0")}
+                              </span>
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors line-clamp-2">
+                                  {item.title}
+                                </p>
+                                {(item.channelTitle || item.duration) && (
+                                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                                    {item.channelTitle && <span>{item.channelTitle}</span>}
+                                    {item.channelTitle && item.duration && <span>·</span>}
+                                    {item.duration && (
+                                      <span className="font-mono tabular-nums">
+                                        {item.duration}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors shrink-0">
+                                <span className="hidden sm:inline">Open</span>
+                                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                    )
+                  ) : filteredQueueEntries.length === 0 ? (
+                    <div className="py-14 text-center space-y-2">
+                      <p className="text-sm font-medium text-foreground">No video lectures yet</p>
+                      <p className="text-xs text-muted-foreground">
+                        Paste a YouTube lecture or playlist link above to build a contents page.
+                      </p>
+                    </div>
+                  ) : (
+                    <ol className="divide-y divide-border/70">
+                      {filteredQueueEntries.map(({ item, pageNumber }) => {
+                        const itemSubject = subjects.find((s) => s.id === item.subject_id);
+                        return (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => goToPage(pageNumber)}
+                              className="group flex w-full items-center gap-4 px-3 py-3.5 text-left transition-colors hover:bg-muted/50 rounded-lg cursor-pointer"
+                            >
+                              <span className="font-mono text-xs text-muted-foreground w-14 shrink-0 tabular-nums">
+                                p. {String(pageNumber).padStart(2, "0")}
+                              </span>
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <p
+                                  className={`text-sm font-medium text-foreground group-hover:text-primary transition-colors line-clamp-2 ${
+                                    item.watched ? "opacity-70" : ""
+                                  }`}
+                                >
+                                  {item.title}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                                  {itemSubject && (
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span
+                                        className="h-1.5 w-1.5 rounded-full shrink-0"
+                                        style={{ backgroundColor: itemSubject.color }}
+                                      />
+                                      {itemSubject.name}
+                                    </span>
+                                  )}
+                                  {itemSubject && <span>·</span>}
+                                  <span className="capitalize">{item.kind}</span>
+                                  {item.watched && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="text-emerald-600 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
+                                        <CheckCircle2 className="h-3 w-3" />
+                                        Watched
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors shrink-0">
+                                <span className="hidden sm:inline">Open</span>
+                                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
+
+                {/* Contents Footer */}
+                <div className="relative z-10 px-5 sm:px-8 py-4 border-t border-dashed border-black/15 dark:border-white/15 flex items-center justify-between gap-3 text-xs">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                    Table of Contents · p. i
+                  </span>
+                  {totalPages > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => goToPage(1)}
+                      className="h-8 gap-1 text-xs cursor-pointer"
+                    >
+                      <span>Next: Page 1</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </section>
+              <div
+                aria-hidden="true"
+                className="hidden sm:block w-4 md:w-5 shrink-0 rounded-r-sm library-book-pages border-y border-r border-black/25"
+              />
+            </div>
+          </div>
+        ) : (
+          /* PAGES 1..N — SINGLE VIDEO CARD ONLY (No content log, no playlist sidebar) */
+          <div
+            className="real-open-book-shell library-book-cloth"
+            style={{ backgroundColor: activeSubject?.color || "#1f2937" }}
+          >
+            <div className="flex items-stretch">
+              <div
+                aria-hidden="true"
+                className="hidden sm:block w-4 md:w-5 shrink-0 rounded-l-sm library-book-pages border-y border-l border-black/25"
+              />
+              <section
+                key={`playlist-video-page-${activePageNumber}-${currentYoutubeId}`}
+                className="flex-1 animate-chapter-page real-open-book-paper book-ruled-lines relative rounded-sm shadow-inner overflow-hidden leading-[28px]"
+              >
+                <div aria-hidden="true" className="book-surround-bend" />
+                <div aria-hidden="true" className="book-vertical-bend" />
+                {/* Card header */}
+                <div className="relative z-10 px-6 sm:px-10 pt-5 pb-4 border-b border-black/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <span className="uppercase tracking-[0.14em] text-primary font-semibold">
+                        Page {activePageNumber}
+                        {totalPages > 0 ? ` of ${totalPages}` : ""}
+                      </span>
+                      {activePlaylistItem?.duration && (
+                        <>
+                          <span>·</span>
+                          <span>{activePlaylistItem.duration}</span>
+                        </>
+                      )}
+                      {activePlaylistItem?.channelTitle && (
+                        <>
+                          <span>·</span>
+                          <span className="font-sans">{activePlaylistItem.channelTitle}</span>
+                        </>
+                      )}
+                      {activeSubject && (
+                        <>
+                          <span>·</span>
+                          <span className="font-sans inline-flex items-center gap-1.5 text-foreground">
+                            <span
+                              className="h-1.5 w-1.5 rounded-full shrink-0"
+                              style={{ backgroundColor: activeSubject.color }}
+                            />
+                            {activeSubject.name}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h1 className="font-serif text-xl sm:text-2xl font-bold text-foreground leading-snug">
+                      {displayHeadline}
+                    </h1>
+                  </div>
+
+                  {activeMaterial && !currentPlaylistId && (
                     <Button
                       size="sm"
                       variant={activeMaterial.watched ? "outline" : "default"}
                       onClick={handleToggleWatched}
-                      className="gap-1.5 text-xs h-8.5"
+                      className="gap-1.5 text-xs h-8.5 shrink-0 cursor-pointer"
                     >
                       {activeMaterial.watched ? (
                         <>
@@ -373,177 +713,125 @@ function PlaylistPage() {
                       )}
                     </Button>
                   )}
+                  {activeMaterial && currentPlaylistId && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => goToPage(0)}
+                      className="gap-1.5 text-xs h-8.5 shrink-0 cursor-pointer"
+                    >
+                      <ListVideo className="h-3.5 w-3.5" />
+                      <span>All Pages</span>
+                    </Button>
+                  )}
                 </div>
-              </div>
 
-              <div className="pt-3 border-t border-border/60 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                    <FileEdit className="h-3.5 w-3.5 text-primary" />
-                    <span>Lecture Notes & Key Takeaways</span>
+                {/* Single Video Player Stage */}
+                <div className="relative z-10 p-4 sm:p-8 space-y-6">
+                  <div className="mx-auto w-full max-w-4xl relative aspect-video rounded-xl overflow-hidden bg-black shadow-md border border-border">
+                    {embedSrc ? (
+                      <iframe
+                        key={embedSrc}
+                        src={embedSrc}
+                        title={displayHeadline}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                        allowFullScreen
+                        className="w-full h-full border-0"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
+                        No playable video stream found for this page.
+                      </div>
+                    )}
                   </div>
+
+                  {/* Lecture Notes for this video card */}
+                  <div className="mx-auto w-full max-w-4xl pt-4 border-t border-border/60 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <FileEdit className="h-3.5 w-3.5 text-primary" />
+                        <span>Lecture Notes &amp; Key Takeaways</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {activeMaterial && currentPlaylistId && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={handleToggleWatched}
+                            className="h-7 text-xs gap-1 cursor-pointer"
+                          >
+                            {activeMaterial.watched ? (
+                              <>
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                                <span>Playlist Done</span>
+                              </>
+                            ) : (
+                              <>
+                                <Circle className="h-3.5 w-3.5" />
+                                <span>Mark Playlist Done</span>
+                              </>
+                            )}
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={handleSaveNotes}
+                          disabled={!activeMaterial}
+                          className="h-7 text-xs text-primary hover:text-primary gap-1 cursor-pointer"
+                        >
+                          Save Notes
+                        </Button>
+                      </div>
+                    </div>
+                    <Textarea
+                      value={lectureNotes}
+                      onChange={(e) => setLectureNotes(e.target.value)}
+                      placeholder="Timestamp notes (e.g. 12:40 - Proof of Lemma 1)..."
+                      rows={4}
+                      className="text-xs font-mono resize-none leading-relaxed"
+                    />
+                  </div>
+                </div>
+
+                {/* Single-page navigation footer */}
+                <div className="relative z-10 px-5 sm:px-8 py-4 border-t border-dashed border-black/15 dark:border-white/15 flex items-center justify-between gap-2 text-xs">
                   <Button
+                    type="button"
+                    variant="outline"
                     size="sm"
-                    variant="ghost"
-                    onClick={handleSaveNotes}
-                    disabled={!activeMaterial}
-                    className="h-7 text-xs text-primary hover:text-primary gap-1"
+                    onClick={() => goToPage(activePageNumber <= 1 ? 0 : activePageNumber - 1)}
+                    className="h-8 px-3 text-xs gap-1 cursor-pointer"
                   >
-                    Save Notes
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>{activePageNumber <= 1 ? "Contents" : "Prev Page"}</span>
+                  </Button>
+
+                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                    p. {activePageNumber}
+                    {totalPages > 0 ? ` of ${totalPages}` : ""}
+                  </span>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!hasNextPage}
+                    onClick={() => goToPage(activePageNumber + 1)}
+                    className="h-8 px-3 text-xs gap-1 cursor-pointer"
+                  >
+                    <span>Next Page</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </Button>
                 </div>
-                <Textarea
-                  value={lectureNotes}
-                  onChange={(e) => setLectureNotes(e.target.value)}
-                  placeholder="Timestamp notes (e.g. 12:40 - Proof of Lemma 1)..."
-                  rows={4}
-                  className="text-xs font-mono resize-none leading-relaxed"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Playlist Videos or Library Video Queue */}
-          <div className="lg:col-span-4 rounded-xl border border-border bg-card p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 min-w-0">
-                <ListVideo className="h-4 w-4 text-primary shrink-0" />
-                <h2 className="text-sm font-bold text-foreground truncate">
-                  {currentPlaylistId
-                    ? playlistMeta?.title || searchTitle || "Course Playlist"
-                    : "Lecture Library"}
-                </h2>
-              </div>
-              <Badge variant="outline" className="text-[10px] text-muted-foreground shrink-0">
-                {currentPlaylistId
-                  ? `${filteredPlaylistItems.length} videos`
-                  : `${filteredQueue.length} items`}
-              </Badge>
-            </div>
-
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter lectures..."
-                className="pl-8 text-xs h-8"
+              </section>
+              <div
+                aria-hidden="true"
+                className="hidden sm:block w-4 md:w-5 shrink-0 rounded-r-sm library-book-pages border-y border-r border-black/25"
               />
             </div>
-
-            {currentPlaylistId ? (
-              <div className="space-y-1.5 max-h-[580px] overflow-y-auto pr-1">
-                {playlistQuery.isLoading ? (
-                  <div className="flex items-center justify-center gap-2 p-8 text-xs text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    <span>Loading playlist videos…</span>
-                  </div>
-                ) : filteredPlaylistItems.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-muted-foreground space-y-2">
-                    <p>
-                      {playlistQuery.data?.error ||
-                        "No playlist entries matched or indexed. Direct embed playback above remains active."}
-                    </p>
-                  </div>
-                ) : (
-                  filteredPlaylistItems.map((video, idx) => {
-                    const isCurrent = activePlaylistItem?.id === video.id;
-                    const displayPos =
-                      typeof video.position === "number" ? video.position + 1 : idx + 1;
-                    return (
-                      <button
-                        type="button"
-                        key={video.id + idx}
-                        onClick={() => setActivePlaylistVideoId(video.id)}
-                        className={`flex w-full items-start gap-2.5 p-2 rounded-lg border text-left transition-all text-xs ${
-                          isCurrent
-                            ? "bg-primary/10 border-primary/40 shadow-xs"
-                            : "bg-muted/30 border-transparent hover:bg-muted/70 hover:border-border"
-                        }`}
-                      >
-                        <span className="font-mono text-[10px] text-muted-foreground mt-1 w-4 shrink-0">
-                          {displayPos}
-                        </span>
-                        <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded bg-muted">
-                          <img
-                            src={
-                              video.thumbnail || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`
-                            }
-                            alt={video.title}
-                            loading="lazy"
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={`font-semibold line-clamp-2 ${
-                              isCurrent ? "text-primary" : "text-foreground"
-                            }`}
-                          >
-                            {video.title}
-                          </p>
-                          <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground">
-                            {video.duration && <span>{video.duration}</span>}
-                            {isCurrent && <span className="text-primary font-medium">Playing</span>}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            ) : (
-              <div className="space-y-1.5 max-h-[580px] overflow-y-auto pr-1">
-                {filteredQueue.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-muted-foreground">
-                    No video lectures in queue.
-                  </div>
-                ) : (
-                  filteredQueue.map((m, idx) => {
-                    const isCurrent = activeMaterial?.id === m.id;
-                    const itemSubject = subjects.find((s) => s.id === m.subject_id);
-
-                    return (
-                      <div
-                        key={m.id}
-                        onClick={() => handleSelectMaterial(m)}
-                        className={`flex items-start gap-2.5 p-2.5 rounded-lg border transition-all cursor-pointer text-xs ${
-                          isCurrent
-                            ? "bg-primary/10 border-primary/40 shadow-xs"
-                            : "bg-muted/30 border-transparent hover:bg-muted/70 hover:border-border"
-                        }`}
-                      >
-                        <span className="font-mono text-[10px] text-muted-foreground mt-0.5 w-4 shrink-0">
-                          {idx + 1}
-                        </span>
-
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={`font-semibold line-clamp-2 ${
-                              isCurrent ? "text-primary" : "text-foreground"
-                            }`}
-                          >
-                            {m.title}
-                          </p>
-                          <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground">
-                            {itemSubject && <span>{itemSubject.name}</span>}
-                            {m.watched && (
-                              <span className="text-emerald-500 font-medium">✓ Watched</span>
-                            )}
-                          </div>
-                        </div>
-
-                        {isCurrent && (
-                          <Play className="h-3.5 w-3.5 text-primary fill-primary shrink-0 mt-1" />
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            )}
           </div>
-        </div>
+        )}
       </div>
     </AppShell>
   );

@@ -169,8 +169,8 @@ export function QuizModal({ open, onOpenChange, quizId, subjectId, materialId }:
             </div>
             <p className="text-sm font-medium text-foreground">No quiz found yet</p>
             <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-              Click <strong>"Make 10 quiz questions"</strong> on any study material or in the
-              AthenAI tutor to generate a new quiz!
+              Click <strong>"Make 10 quiz questions"</strong> on any study material or in the Kamimo
+              AI tutor to generate a new quiz!
             </p>
           </div>
         ) : isFinished ? (

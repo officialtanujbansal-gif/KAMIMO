@@ -59,13 +59,13 @@ export const Route = createFileRoute("/_authenticated/documents/upload")({
   }),
   head: () => ({
     meta: [
-      { title: "Import Documents — Atheneum" },
+      { title: "Import Documents — Kamimo" },
       {
         name: "description",
         content:
-          "Upload study documents directly to your Google Drive Atheneum Vault, assign to subjects, and review what is stored.",
+          "Upload study documents directly to your Google Drive Kamimo Vault, assign to subjects, and review what is stored.",
       },
-      { property: "og:title", content: "Import Documents — Atheneum" },
+      { property: "og:title", content: "Import Documents — Kamimo" },
       {
         property: "og:description",
         content: "Add files to your private document library and attach to courses of study.",
@@ -298,12 +298,17 @@ function UploadDashboard() {
 
   return (
     <AppShell>
-      <BackButton label="Back to Library" fallback="/documents" />
-      <section className="mb-8 border-b pb-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <BackButton label="Back to Documents Vault" to="/documents" />
+      <section className="atheneum-bento-card mb-8 overflow-hidden">
+        <div aria-hidden="true" className="atheneum-prismatic-rule h-[2.5px] w-full" />
+        <div className="p-6 sm:p-7 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="eyebrow">The archive desk</p>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold">Import documents</h1>
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-primary">
+              The archive desk
+            </p>
+            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-bold tracking-tight">
+              Import documents
+            </h1>
             <p className="mt-2 max-w-xl text-muted-foreground text-sm">
               PC-first &amp; optional Drive vault. Save study documents (up to 50 MB each) directly
               into your Local PC Vault—mirrored to your linked PC folder or Google Drive when
@@ -334,7 +339,7 @@ function UploadDashboard() {
         {/* Main upload and file list pane */}
         <div className="lg:col-span-2 space-y-6">
           {/* Subject Attachment Selector */}
-          <div className="rounded-xl border bg-card p-5 shadow-xs space-y-3">
+          <div className="atheneum-bento-card p-5 space-y-3">
             <div className="flex items-center justify-between">
               <Label
                 htmlFor="subject-select"
@@ -389,10 +394,10 @@ function UploadDashboard() {
             onDragLeave={() => setIsDragOver(false)}
             onDrop={handleDrop}
             className={cn(
-              "rounded-xl border-2 border-dashed p-8 text-center transition-all bg-card/60 relative",
+              "atheneum-bento-card border-2 border-dashed p-8 text-center transition-all relative",
               isDragOver
-                ? "border-primary bg-primary/10 shadow-lg scale-[1.01]"
-                : "border-muted-foreground/30 hover:border-primary/50",
+                ? "border-primary bg-primary/10 scale-[1.01]"
+                : "border-border hover:border-primary/60",
               isUploading && "opacity-80 pointer-events-none",
             )}
           >
@@ -567,7 +572,7 @@ function UploadDashboard() {
                                 }
                               >
                                 <BookOpen className="h-3 w-3" />
-                                Open in Atelier PDF
+                                Open in Kamimo PDF
                               </Button>
                             )}
                             <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
@@ -645,7 +650,7 @@ function UploadDashboard() {
                   <p className="font-medium text-foreground">PC-First &amp; Optional Drive Vault</p>
                   <p className="leading-relaxed">
                     Documents are saved locally in your PC Vault immediately and indexed for instant
-                    opening inside the Atelier PDF Studio alongside marginalia and study guides.
+                    opening inside the Kamimo PDF Studio alongside marginalia and study guides.
                   </p>
                 </div>
 

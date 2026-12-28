@@ -154,6 +154,76 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "name", "provider", "url", "isDefault", "createdAt"]
+    },
+    "PdfDocument": {
+      "title": "PdfDocument",
+      "description": "Local-first PDF library metadata synced across sessions without binary bytes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 300 },
+        "collection": { "type": "string", "maxLength": 120 },
+        "favorite": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["local", "google"] },
+        "cloudFileId": { "type": "string", "maxLength": 256 },
+        "pageCount": { "type": "number" },
+        "lastPage": { "type": "number" },
+        "size": { "type": "number" },
+        "sha256": { "type": "string", "maxLength": 64 },
+        "addedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "collection", "favorite", "source", "pageCount", "lastPage", "size", "addedAt", "createdAt", "updatedAt"]
+    },
+    "PdfPageAnnotations": {
+      "title": "PdfPageAnnotations",
+      "description": "Compact serialized annotation list for a single PDF page.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "docId": { "type": "string", "maxLength": 128 },
+        "page": { "type": "number" },
+        "itemsJson": { "type": "string", "maxLength": 200000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "docId", "page", "itemsJson", "updatedAt"]
+    },
+    "PdfBookmark": {
+      "title": "PdfBookmark",
+      "description": "Labeled bookmark belonging to a PDF document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "docId": { "type": "string", "maxLength": 128 },
+        "page": { "type": "number" },
+        "label": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "docId", "page", "label", "createdAt", "updatedAt"]
+    },
+    "StudioNote": {
+      "title": "StudioNote",
+      "description": "Studio Notepad document attached to a PDF or standalone.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "docId": { "type": "string", "maxLength": 128 },
+        "docName": { "type": "string", "maxLength": 300 },
+        "title": { "type": "string", "maxLength": 240 },
+        "body": { "type": "string", "maxLength": 60000 },
+        "checklistJson": { "type": "string", "maxLength": 40000 },
+        "paperStyle": { "type": "string", "enum": ["clean", "ruled", "dotted", "grid"] },
+        "strokesJson": { "type": "string", "maxLength": 150000 },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "body", "checklistJson", "paperStyle", "strokesJson", "pinned", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -196,6 +266,22 @@
     "/focusPlaylists/{playlistId}": {
       "schema": { "$ref": "#/entities/FocusPlaylist" },
       "description": "User focus music playlists."
+    },
+    "/pdfDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/PdfDocument" },
+      "description": "Synced PDF library metadata (PDF bytes remain strictly in local IndexedDB)."
+    },
+    "/pdfDocuments/{docId}/annotations/{pageKey}": {
+      "schema": { "$ref": "#/entities/PdfPageAnnotations" },
+      "description": "Per-page serialized annotations belonging to a synced PDF document."
+    },
+    "/pdfDocuments/{docId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/PdfBookmark" },
+      "description": "Labeled bookmarks belonging to a synced PDF document."
+    },
+    "/studioNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudioNote" },
+      "description": "Studio Notepad documents attached to a PDF or standalone."
     }
   }
 }

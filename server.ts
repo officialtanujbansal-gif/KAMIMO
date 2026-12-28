@@ -1,12 +1,36 @@
 import express from "express";
 import fs from "node:fs";
 import path from "node:path";
-import { handleGeminiChat, handleGeminiTranscribe } from "./src/server/gemini.ts";
+import {
+  handleGeminiAskStream,
+  handleGeminiChat,
+  handleGeminiTranscribe,
+} from "./src/server/gemini.ts";
 import { fetchYouTubePlaylistServer, fetchYouTubeVideoServer } from "./src/server/youtube.ts";
+import {
+  fetchSimpMusicTrackDetailsServer,
+  searchYouTubeMusicServer,
+} from "./src/server/ytmusic.ts";
+import { searchWebServer } from "./src/server/webSearch.ts";
+
+function parseCliOption(name: string): string | undefined {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === name && args[i + 1]) {
+      return args[i + 1];
+    }
+    if (arg.startsWith(`${name}=`)) {
+      return arg.slice(name.length + 1);
+    }
+  }
+  return undefined;
+}
 
 async function startServer() {
   const app = express();
-  const port = Number(process.env.PORT) || 3000;
+  const port = Number(process.env.PORT || parseCliOption("--port")) || 3000;
+  const host = process.env.HOST || parseCliOption("--host") || "0.0.0.0";
   const isProd = process.env.NODE_ENV === "production";
 
   app.use(express.json({ limit: "25mb" }));
@@ -49,6 +73,87 @@ async function startServer() {
     }
   });
 
+  app.get("/api/music/search", async (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q : "";
+    const filter = typeof req.query.filter === "string" ? req.query.filter : "songs";
+    if (!q.trim()) {
+      res.status(400).json({
+        query: "",
+        filter: "songs",
+        source: "none",
+        items: [],
+        error: "Missing search query (q)",
+      });
+      return;
+    }
+    try {
+      const result = await searchYouTubeMusicServer(q, filter);
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to search YouTube Music";
+      res.status(500).json({
+        query: q.trim(),
+        filter,
+        source: "none",
+        items: [],
+        error: message,
+      });
+    }
+  });
+
+  app.get("/api/music/track-details", async (req, res) => {
+    const v = typeof req.query.v === "string" ? req.query.v : "";
+    const title = typeof req.query.title === "string" ? req.query.title : "";
+    const artist = typeof req.query.artist === "string" ? req.query.artist : "";
+    if (!v.trim()) {
+      res.status(400).json({
+        videoId: "",
+        upNext: [],
+        lyrics: { source: "none", plain: "", synced: [] },
+        error: "Missing video ID (v)",
+      });
+      return;
+    }
+    try {
+      const result = await fetchSimpMusicTrackDetailsServer(v, title, artist);
+      res.status(result.error === "Invalid video ID." ? 400 : 200).json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to fetch track details";
+      res.status(500).json({
+        videoId: "",
+        upNext: [],
+        lyrics: { source: "none", plain: "", synced: [] },
+        error: message,
+      });
+    }
+  });
+
+  app.get("/api/search/web", async (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q : "";
+    const provider = typeof req.query.provider === "string" ? req.query.provider : "web";
+    if (!q.trim()) {
+      res.status(400).json({
+        query: "",
+        provider: "none",
+        results: [],
+        error: "Missing search query (q)",
+      });
+      return;
+    }
+    try {
+      const result = await searchWebServer(q, provider);
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to search web";
+      res.status(500).json({
+        query: q.trim(),
+        provider: "none",
+        results: [],
+        error: message,
+      });
+    }
+  });
+
   app.post("/api/gemini/chat", async (req, res) => {
     try {
       const result = await handleGeminiChat(req.body ?? {});
@@ -71,12 +176,81 @@ async function startServer() {
     }
   });
 
+  app.post("/api/gemini/ask", async (req, res) => {
+    const body = req.body ?? {};
+    if (typeof body.question !== "string" || !body.question.trim()) {
+      res.status(400).json({ error: "A question is required." });
+      return;
+    }
+
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    if (typeof res.flushHeaders === "function") {
+      res.flushHeaders();
+    }
+
+    let closed = false;
+    const onClose = () => {
+      closed = true;
+    };
+    req.on("close", onClose);
+    res.on("close", onClose);
+
+    const keepalive = setInterval(() => {
+      if (!closed && !res.writableEnded) {
+        res.write(": ping\n\n");
+      }
+    }, 12000);
+
+    const writeEvent = (event: string, data: Record<string, unknown>) => {
+      if (!closed && !res.writableEnded) {
+        res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      }
+    };
+
+    try {
+      const result = await handleGeminiAskStream(body, {
+        isAborted: () => closed,
+        onModelSelected: (model) => {
+          writeEvent("meta", { model });
+        },
+        onDelta: (text) => {
+          writeEvent("delta", { text });
+        },
+      });
+
+      if (!closed && !res.writableEnded) {
+        if (result.emittedChars === 0) {
+          writeEvent("delta", {
+            text: "No answer text was returned for this page. Try asking a more specific question or open a page that contains selectable text.",
+          });
+        }
+        writeEvent("done", { modelUsed: result.modelUsed });
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to stream answer from Gemini.";
+      writeEvent("error", { error: message });
+    } finally {
+      clearInterval(keepalive);
+      req.off("close", onClose);
+      res.off("close", onClose);
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  });
+
   if (!isProd) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
         hmr: false,
+        ws: false,
+        allowedHosts: true,
       },
       appType: "spa",
     });
@@ -100,10 +274,14 @@ async function startServer() {
     });
   }
 
-  app.listen(port, "0.0.0.0", () => {
+  const server = app.listen(port, host, () => {
     console.log(
-      `[Atheneum Server] Listening on http://0.0.0.0:${port} (${isProd ? "prod" : "dev"})`,
+      `[Atheneum Server] Listening on http://${host}:${port} (${isProd ? "prod" : "dev"})`,
     );
+  });
+  server.on("error", (err) => {
+    console.error("[Atheneum Server] Failed to bind port:", err);
+    process.exit(1);
   });
 }
 

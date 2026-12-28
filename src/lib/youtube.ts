@@ -13,7 +13,7 @@ export function parseYouTubeUrl(raw: string): ParsedYouTube | null {
   if (!trimmed) return null;
 
   // 1. Direct Playlist ID (e.g. PL..., OLAK..., UU..., FL..., RD...)
-  if (/^(PL|OLAK|UU|FL|RD|CL|TL)[a-zA-Z0-9_-]{10,64}$/.test(trimmed)) {
+  if (/^(PL|OLAK|UU|FL|RD|CL|TL)[a-zA-Z0-9_-]{10,128}$/.test(trimmed)) {
     return { kind: "playlist", videoId: null, playlistId: trimmed };
   }
 
@@ -39,8 +39,9 @@ export function parseYouTubeUrl(raw: string): ParsedYouTube | null {
 
   if (!isYouTube) return null;
 
-  const playlistId = url.searchParams.get("list");
-  let videoId = url.searchParams.get("v");
+  const rawPlaylistId = url.searchParams.get("list")?.trim() || null;
+  const playlistId = rawPlaylistId ? rawPlaylistId.split("&")[0] || null : null;
+  let videoId = url.searchParams.get("v")?.trim() || null;
 
   if (!videoId) {
     if (host === "youtu.be") {
@@ -60,8 +61,11 @@ export function parseYouTubeUrl(raw: string): ParsedYouTube | null {
     videoId = videoId.split("&")[0] ?? videoId;
   }
 
-  if (playlistId && !videoId) {
-    return { kind: "playlist", videoId: null, playlistId };
+  const isCuratedPlaylist =
+    Boolean(playlistId) && /^(PL|OLAK|UU|FL|CL|TL)[a-zA-Z0-9_-]{6,128}$/.test(playlistId!);
+
+  if (playlistId && (!videoId || isCuratedPlaylist || url.pathname.includes("/playlist"))) {
+    return { kind: "playlist", videoId, playlistId };
   }
   if (videoId) {
     return { kind: "video", videoId, playlistId };

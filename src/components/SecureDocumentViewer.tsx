@@ -272,6 +272,13 @@ export function SecureDocumentViewer({
   onExtractedPageText,
   onPageChange,
 }: SecureDocumentViewerProps) {
+  const onExtractedPageTextRef = useRef(onExtractedPageText);
+  onExtractedPageTextRef.current = onExtractedPageText;
+  const onPageChangeRef = useRef(onPageChange);
+  onPageChangeRef.current = onPageChange;
+  const lastEmittedPageRef = useRef<{ page: number; total: number } | null>(null);
+  const lastEmittedTextRef = useRef<{ page: number; text: string } | null>(null);
+
   const docTitle = title || name || "Scholarly Manuscript";
   const { embedUrl, originalTarget, isGoogleDoc, googleType, isDirectPdf } = useMemo(
     () => resolveSecureDocSource(src, docTitle, docType),
@@ -294,7 +301,7 @@ export function SecureDocumentViewer({
     }
   }, [isGoogleDoc, isDirectPdf, initialViewMode]);
 
-  // UI state (default Atelier reading surface synced with site theme)
+  // UI state (default Kamimo reading surface synced with site theme)
   const [readingTheme, setReadingTheme] = useState<ReadingTheme>(() => {
     if (typeof document !== "undefined" && document.documentElement.classList.contains("dark")) {
       return "nocturnal";
@@ -395,20 +402,30 @@ export function SecureDocumentViewer({
   // Reset page text cache when document changes
   useEffect(() => {
     pageTextCacheRef.current = new Map();
+    lastEmittedPageRef.current = null;
+    lastEmittedTextRef.current = null;
     setFindMatches([]);
     setActiveMatchIdx(0);
     setCurrentPageText("");
   }, [pdfDoc]);
 
-  // Extract active page text for AthenAI & search grounding
+  // Extract active page text for Kamimo AI & search grounding
   useEffect(() => {
     if (!pdfDoc || viewEngine !== "canvas") return;
     let cancelled = false;
 
+    const emitText = (text: string) => {
+      setCurrentPageText((prev) => (prev === text ? prev : text));
+      const last = lastEmittedTextRef.current;
+      if (!last || last.page !== currentPage || last.text !== text) {
+        lastEmittedTextRef.current = { page: currentPage, text };
+        onExtractedPageTextRef.current?.(text, currentPage);
+      }
+    };
+
     const cached = pageTextCacheRef.current.get(currentPage);
     if (cached !== undefined) {
-      setCurrentPageText(cached);
-      onExtractedPageText?.(cached, currentPage);
+      emitText(cached);
       return;
     }
 
@@ -423,8 +440,7 @@ export function SecureDocumentViewer({
           .trim();
         if (!cancelled) {
           pageTextCacheRef.current.set(currentPage, extracted);
-          setCurrentPageText(extracted);
-          onExtractedPageText?.(extracted, currentPage);
+          emitText(extracted);
         }
       } catch {
         // ignore extraction errors
@@ -434,7 +450,7 @@ export function SecureDocumentViewer({
     return () => {
       cancelled = true;
     };
-  }, [pdfDoc, currentPage, viewEngine, onExtractedPageText]);
+  }, [pdfDoc, currentPage, viewEngine]);
 
   // Persist current page to PC storage + telemetry
   useEffect(() => {
@@ -444,7 +460,12 @@ export function SecureDocumentViewer({
       } catch {
         // ignore
       }
-      onPageChange?.(currentPage, numPages || pdfDoc.numPages || 1);
+      const total = numPages || pdfDoc.numPages || 1;
+      const last = lastEmittedPageRef.current;
+      if (!last || last.page !== currentPage || last.total !== total) {
+        lastEmittedPageRef.current = { page: currentPage, total };
+        onPageChangeRef.current?.(currentPage, total);
+      }
     }
     if (docTitle) {
       updateDocumentTelemetry({
@@ -454,7 +475,7 @@ export function SecureDocumentViewer({
         totalPages: numPages || 1,
       });
     }
-  }, [pdfDoc, pagePosStorageKey, docTitle, subjectName, currentPage, numPages, onPageChange]);
+  }, [pdfDoc, pagePosStorageKey, docTitle, subjectName, currentPage, numPages]);
 
   // Fullscreen listener
   useEffect(() => {
@@ -899,7 +920,7 @@ export function SecureDocumentViewer({
     };
   }, [isGoogleDoc, googleType, isDirectPdf, docType, originalTarget]);
 
-  // Atelier Reading Desk Surface Styling
+  // Kamimo Reading Desk Surface Styling
   const themeClasses = {
     parchment: "bg-[#EFECE6] text-[#141416] dark:bg-[#0D0D0F] dark:text-[#F3F2EE]",
     daylight: "bg-[#F9F8F6] text-[#141416] dark:bg-[#121214] dark:text-[#F3F2EE]",
@@ -926,7 +947,7 @@ export function SecureDocumentViewer({
         )}
       >
         {/* ========================================================== */}
-        {/* 1. Header Toolbar: Atelier PDF Controls & PC Actions       */}
+        {/* 1. Header Toolbar: Kamimo PDF Controls & PC Actions       */}
         {/* ========================================================== */}
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2 text-xs shrink-0">
           {/* Left Section: Document Title & Kind */}
@@ -1029,10 +1050,12 @@ export function SecureDocumentViewer({
                   }
                 >
                   <GraduationCap className="h-3.5 w-3.5 text-primary" />
-                  <span className="hidden sm:inline font-medium">Ask AthenAI</span>
+                  <span className="hidden sm:inline font-medium">AI Apps</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Open AthenAI grounded in current page text</TooltipContent>
+              <TooltipContent>
+                Open AI Apps (Gemini, ChatGPT, Claude &amp; more) with current page text
+              </TooltipContent>
             </Tooltip>
 
             {/* Reading Atmosphere Theme Picker */}
@@ -1070,7 +1093,7 @@ export function SecureDocumentViewer({
                   >
                     <span className="flex items-center gap-2">
                       <span className="h-2.5 w-2.5 rounded-xs bg-[#EFECE6] border border-[#2563EB]/60" />
-                      Atelier Paper
+                      Kamimo Paper
                     </span>
                     {readingTheme === "parchment" && <Check className="h-3.5 w-3.5 text-primary" />}
                   </button>
@@ -1102,7 +1125,7 @@ export function SecureDocumentViewer({
                   >
                     <span className="flex items-center gap-2">
                       <span className="h-2.5 w-2.5 rounded-xs bg-[#121214] border border-[#2D2D32]" />
-                      Atelier Charcoal
+                      Kamimo Charcoal
                     </span>
                     {readingTheme === "nocturnal" && <Check className="h-3.5 w-3.5 text-primary" />}
                   </button>
@@ -1680,8 +1703,11 @@ export function SecureDocumentViewer({
                           containerRef={scrollAreaRef}
                           showThumbnails={showThumbnails}
                           onInView={() => {
-                            setCurrentPage(idx + 1);
-                            setPageInput(String(idx + 1));
+                            const nextPage = idx + 1;
+                            setCurrentPage((prev) => (prev === nextPage ? prev : nextPage));
+                            setPageInput((prev) =>
+                              prev === String(nextPage) ? prev : String(nextPage),
+                            );
                           }}
                         />
                       ))
@@ -1835,11 +1861,11 @@ export function SecureDocumentViewer({
         </div>
 
         {/* ========================================================== */}
-        {/* 4. Atelier PDF Status Bar                                  */}
+        {/* 4. Kamimo PDF Status Bar                                  */}
         {/* ========================================================== */}
         <footer className="flex items-center justify-between border-t border-border bg-card px-3 py-1.5 text-[11px] text-muted-foreground shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-serif italic">Atelier PDF Studio</span>
+            <span className="font-serif italic">Kamimo PDF Studio</span>
             <span>·</span>
             <span className="truncate max-w-[200px]">{docTitle}</span>
           </div>
@@ -1889,25 +1915,33 @@ function PdfPageCanvas({
   const [pageError, setPageError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [isNearViewport, setIsNearViewport] = useState(pageNumber <= 3); // Pre-render initial 3 pages immediately
+  const onInViewRef = useRef(onInView);
+  onInViewRef.current = onInView;
+  const wasIntersectingRef = useRef(false);
 
   // IntersectionObserver for windowed virtualized rendering
   useEffect(() => {
-    if (!wrapperRef.current) return;
+    const el = wrapperRef.current;
+    if (!el) return;
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (entry) {
-          if (entry.isIntersecting) {
-            setIsNearViewport(true);
-            onInView?.();
+        if (!entry) return;
+        if (entry.isIntersecting) {
+          setIsNearViewport((prev) => (prev ? prev : true));
+          if (!wasIntersectingRef.current) {
+            wasIntersectingRef.current = true;
+            onInViewRef.current?.();
           }
+        } else {
+          wasIntersectingRef.current = false;
         }
       },
       { rootMargin: "600px 0px", threshold: 0.1 },
     );
-    observer.observe(wrapperRef.current);
+    observer.observe(el);
     return () => observer.disconnect();
-  }, [onInView]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -2056,7 +2090,7 @@ function PdfPageCanvas({
                 <div className="h-2 w-4/5 bg-border rounded-xs" />
               </div>
               <div className="flex justify-between items-center opacity-50 text-[9px] font-mono text-muted-foreground">
-                <span>Atelier Manuscript</span>
+                <span>Kamimo Manuscript</span>
                 <span>Folio {pageNumber}</span>
               </div>
             </div>
@@ -2093,15 +2127,15 @@ function CitationDialog({
 }) {
   const [copiedFormat, setCopiedFormat] = useState<string | null>(null);
   const year = new Date().getFullYear();
-  const docAuthor = author || "Atheneum Scholar";
+  const docAuthor = author || "Kamimo Scholar";
 
-  const apa = `${docAuthor}. (${year}). ${title}. ${subject ? `Atheneum Study Archive: ${subject}` : "Atheneum Academic Library"}.`;
-  const mla = `${docAuthor}. "${title}." ${subject ? `Atheneum Studies in ${subject}` : "Atheneum Archive"}, ${year}.`;
+  const apa = `${docAuthor}. (${year}). ${title}. ${subject ? `Kamimo Study Archive: ${subject}` : "Kamimo Academic Library"}.`;
+  const mla = `${docAuthor}. "${title}." ${subject ? `Kamimo Studies in ${subject}` : "Kamimo Archive"}, ${year}.`;
   const bibtex = `@misc{atheneum_${title.toLowerCase().replace(/[^a-z0-9]/g, "_")},
   title={${title}},
   author={${docAuthor}},
   year={${year}},
-  note={${subject || "Atheneum Study Collection"}}
+  note={${subject || "Kamimo Study Collection"}}
 }`;
 
   const copyCitation = (text: string, format: string) => {

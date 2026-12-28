@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AtheneumLogo } from "@/components/AtheneumLogo";
+import { AtheneumBrandLockup } from "@/components/AtheneumLogo";
 import { useAuth } from "@/hooks/useAuth";
 import { useDeviceTheme } from "@/lib/deviceTheme";
 import {
@@ -47,7 +47,7 @@ export interface AtheneumAuthProps {
   redirectPath?: string;
 }
 
-export function AtheneumAuth({ redirectPath = "/dashboard" }: AtheneumAuthProps) {
+export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
   const navigate = useNavigate();
   const { signInEmail, signUpEmail, signInWithGoogle, signInGuest, resetPassword } = useAuth();
   const { isDark, toggleDarkMode } = useDeviceTheme();
@@ -169,392 +169,396 @@ export function AtheneumAuth({ redirectPath = "/dashboard" }: AtheneumAuthProps)
   return (
     <div
       id="atheneum-auth-root"
-      className="relative flex min-h-screen items-center justify-center bg-background px-4 py-8 sm:px-6 lg:px-8 text-foreground selection:bg-primary/20 selection:text-primary font-sans"
+      className="atheneum-css-scene relative flex min-h-screen items-center justify-center px-4 py-8 sm:px-6 lg:px-8 text-foreground selection:bg-primary/20 selection:text-primary font-sans overflow-hidden"
     >
+      <div aria-hidden="true" className="atheneum-css-grid pointer-events-none fixed inset-0" />
+      <div
+        aria-hidden="true"
+        className="hero-orb-amber pointer-events-none fixed -top-24 -left-24 h-[420px] w-[420px] rounded-full blur-[95px] opacity-40 dark:opacity-65"
+      />
+      <div
+        aria-hidden="true"
+        className="hero-orb-blue pointer-events-none fixed bottom-[-12%] right-[-8%] h-[460px] w-[460px] rounded-full blur-[100px] opacity-35 dark:opacity-65"
+      />
+
       <div className="relative z-10 w-full max-w-4xl">
         {/* Top Bar */}
         <div className="mb-6 flex items-center justify-between">
           <Link
             id="auth-back-to-home"
             to="/"
-            className="group inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-            aria-label="Return to Atheneum Home"
+            className="group inline-flex items-center gap-2 rounded-full border border-border bg-card/85 backdrop-blur-sm px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:border-primary/50"
+            aria-label="Return to Kamimo Home"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
-            <span>Return to Atheneum</span>
+            <span>Return to Kamimo</span>
           </Link>
 
           <button
             type="button"
             onClick={toggleDarkMode}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            aria-label="Toggle Atelier theme"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/85 backdrop-blur-sm px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors cursor-pointer"
+            aria-label="Toggle Kamimo theme"
           >
             {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            <span>{isDark ? "Paper Light" : "Charcoal Dark"}</span>
+            <span>{isDark ? "Paper Light" : "Midnight Slate"}</span>
           </button>
         </div>
 
-        {/* Unified Editorial Card */}
+        {/* Unified Bento Bezel Card */}
         <div
           id="auth-container-card"
-          className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card shadow-xs lg:grid-cols-12"
+          className="atheneum-display-bezel overflow-hidden rounded-2xl"
         >
-          {/* Left Atelier Editorial Pane */}
-          <div
-            id="auth-hero-pane"
-            className="relative hidden flex-col justify-between border-r border-border bg-muted/40 p-8 lg:col-span-5 lg:flex"
-          >
-            <div>
-              <div className="flex items-center gap-3">
-                <AtheneumLogo size={34} />
-                <div>
-                  <div className="font-serif font-bold text-xl tracking-tight text-foreground">
-                    Atheneum
-                  </div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
-                    Atelier Study Sanctuary
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-8 space-y-6">
-                <div>
-                  <h2 className="font-serif text-lg font-semibold text-foreground">
-                    Quiet Reading &amp; Course Mastery
-                  </h2>
-                  <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
-                    Read PDFs on archival paper, resume YouTube lectures at the exact second, and
-                    keep every file stored safely on your PC.
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-background/70 p-3">
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                      <FileText className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-foreground">
-                        Atelier PDF Reader
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        Crisp archival paper view, thumbnails, zoom, and local marginalia.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-background/70 p-3">
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                      <HardDrive className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-foreground">
-                        Saved Directly on Your PC
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        Documents, notes, and backups persist locally on your machine.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-background/70 p-3">
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                      <BookOpen className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-foreground">
-                        Course Playlists &amp; AI Recall
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        Full YouTube syllabus tracking and grounded study summaries.
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-8 pt-4 border-t border-border/70 text-[11px] text-muted-foreground">
-              PC-first storage with optional Firebase cloud sync.
-            </div>
-          </div>
-
-          {/* Right Form Pane */}
-          <div id="auth-form-pane" className="p-6 sm:p-8 lg:col-span-7">
-            <div className="mb-6 flex items-center gap-3 lg:hidden">
-              <AtheneumLogo size={30} />
+          <div aria-hidden="true" className="atheneum-prismatic-rule h-[3px] w-full" />
+          <div className="grid grid-cols-1 lg:grid-cols-12">
+            {/* Left Illustrated Editorial Pane */}
+            <div
+              id="auth-hero-pane"
+              className="relative hidden flex-col justify-between border-r border-border/80 bg-muted/25 p-8 lg:col-span-5 lg:flex"
+            >
               <div>
-                <div className="font-serif font-bold text-lg text-foreground">Atheneum</div>
-                <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-muted-foreground">
-                  Atelier Study Sanctuary
+                <div className="flex flex-col items-start">
+                  <AtheneumBrandLockup logoSize={96} />
                 </div>
+
+                <div className="mt-8 space-y-6">
+                  <div>
+                    <h2 className="font-serif text-lg font-semibold text-foreground">
+                      Quiet Reading &amp; Course Mastery
+                    </h2>
+                    <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
+                      Read PDFs on archival paper, resume YouTube lectures at the exact second, and
+                      keep every file stored safely on your PC.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-background/70 p-3">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                        <FileText className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-foreground">
+                          Books, Shelves &amp; Chapters
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Shelve subjects as books, open chapters, and read files right inside.
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-background/70 p-3">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                        <HardDrive className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-foreground">
+                          Saved Directly on Your PC
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Documents, notes, and backups persist locally on your machine.
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-background/70 p-3">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                        <BookOpen className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-foreground">
+                          Course Playlists &amp; AI Recall
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Full YouTube syllabus tracking and grounded study summaries.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-8 pt-4 border-t border-border/70 text-[11px] text-muted-foreground">
+                PC-first storage with optional Firebase cloud sync.
               </div>
             </div>
 
-            <div className="mb-6">
-              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
-                {mode === "signin" && "Sign in to your study desk"}
-                {mode === "register" && "Create your scholar account"}
-                {mode === "forgot" && "Reset your password"}
-              </h1>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {mode === "signin" &&
-                  "Sign in to sync across devices, or continue directly on this PC."}
-                {mode === "register" &&
-                  "Create an account for your courses, PDFs, and study notes."}
-                {mode === "forgot" && "Enter your email address to receive a password reset link."}
-              </p>
-            </div>
-
-            {mode !== "forgot" && (
-              <div className="mb-5">
-                <button
-                  id="auth-google-btn"
-                  type="button"
-                  disabled={busy}
-                  onClick={handleGoogleSignIn}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-border bg-background py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                >
-                  {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
-                  <span>Continue with Google</span>
-                </button>
-
-                <div className="relative my-5">
-                  <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t border-border" />
-                  </div>
-                  <div className="relative flex justify-center">
-                    <span className="bg-card px-2.5 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-                      Or use email
-                    </span>
-                  </div>
-                </div>
+            {/* Right Form Pane */}
+            <div id="auth-form-pane" className="p-6 sm:p-8 lg:col-span-7">
+              <div className="mb-6 flex justify-center lg:hidden">
+                <AtheneumBrandLockup logoSize={72} />
               </div>
-            )}
 
-            {mode !== "forgot" && (
-              <div
-                id="auth-mode-tabs"
-                className="mb-5 grid grid-cols-2 rounded-lg border border-border bg-muted/50 p-1 text-xs font-semibold"
-              >
-                <button
-                  id="tab-btn-signin"
-                  type="button"
-                  onClick={() => {
-                    setMode("signin");
-                    setErrorMessage(null);
-                    setStatusMessage(null);
-                  }}
-                  className={`rounded-md py-2 transition-all cursor-pointer ${
-                    mode === "signin"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Sign In
-                </button>
-                <button
-                  id="tab-btn-register"
-                  type="button"
-                  onClick={() => {
-                    setMode("register");
-                    setErrorMessage(null);
-                    setStatusMessage(null);
-                  }}
-                  className={`rounded-md py-2 transition-all cursor-pointer ${
-                    mode === "register"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Register
-                </button>
-              </div>
-            )}
-
-            {errorMessage && (
-              <div
-                id="auth-error-banner"
-                role="alert"
-                className="mb-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive"
-              >
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                <div className="flex-1">{errorMessage}</div>
-              </div>
-            )}
-
-            {statusMessage && (
-              <div
-                id="auth-status-banner"
-                role="status"
-                className="mb-4 flex items-start gap-2.5 rounded-lg border border-emerald-600/30 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-800 dark:text-emerald-300"
-              >
-                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
-                <div className="flex-1">{statusMessage}</div>
-              </div>
-            )}
-
-            <form id="atheneum-auth-form" onSubmit={handleSubmit} className="space-y-4">
-              {mode === "register" && (
-                <div>
-                  <label
-                    htmlFor="field-name"
-                    className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-foreground"
-                  >
-                    <User className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span>Full Name</span>
-                  </label>
-                  <input
-                    id="field-name"
-                    name="name"
-                    type="text"
-                    disabled={busy}
-                    autoComplete="name"
-                    placeholder="Ada Lovelace"
-                    className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="field-email"
-                  className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-foreground"
-                >
-                  <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span>Email Address</span>
-                </label>
-                <input
-                  id="field-email"
-                  name="email"
-                  type="email"
-                  inputMode="email"
-                  required
-                  disabled={busy}
-                  autoComplete="username email"
-                  placeholder="scholar@university.edu"
-                  className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
-                />
+              <div className="mb-6">
+                <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+                  {mode === "signin" && "Sign in to your study desk"}
+                  {mode === "register" && "Create your scholar account"}
+                  {mode === "forgot" && "Reset your password"}
+                </h1>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {mode === "signin" &&
+                    "Sign in to sync across devices, or continue directly on this PC."}
+                  {mode === "register" &&
+                    "Create an account for your courses, PDFs, and study notes."}
+                  {mode === "forgot" &&
+                    "Enter your email address to receive a password reset link."}
+                </p>
               </div>
 
               {mode !== "forgot" && (
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <label
-                      htmlFor="field-password"
-                      className="flex items-center gap-1.5 text-xs font-medium text-foreground"
-                    >
-                      <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>Password</span>
-                    </label>
-                    {mode === "signin" && (
-                      <button
-                        id="auth-forgot-pwd-btn"
-                        type="button"
-                        onClick={() => {
-                          setMode("forgot");
-                          setErrorMessage(null);
-                          setStatusMessage(null);
-                        }}
-                        className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
-                      >
-                        Forgot password?
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="relative">
-                    <input
-                      id="field-password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      required
-                      minLength={6}
-                      disabled={busy}
-                      autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                      placeholder="••••••••"
-                      className="w-full rounded-lg border border-input bg-background py-2.5 pl-3.5 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
-                    />
-                    <button
-                      id="auth-toggle-pwd-visibility"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <button
-                id="auth-submit-btn"
-                type="submit"
-                disabled={busy}
-                className="mt-2 flex w-full items-center justify-center rounded-lg bg-primary py-2.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? (
-                  <span className="flex items-center gap-2">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Signing in…</span>
-                  </span>
-                ) : (
-                  <span>
-                    {mode === "signin" && "Sign In"}
-                    {mode === "register" && "Create Account"}
-                    {mode === "forgot" && "Send Reset Link"}
-                  </span>
-                )}
-              </button>
-
-              {mode !== "forgot" && (
-                <div className="pt-1">
+                <div className="mb-5">
                   <button
-                    id="auth-guest-btn"
+                    id="auth-google-btn"
                     type="button"
                     disabled={busy}
-                    onClick={handleLocalPcContinue}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted/40 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+                    onClick={handleGoogleSignIn}
+                    className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-border bg-background py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                   >
-                    <HardDrive className="h-3.5 w-3.5 text-primary" />
-                    <span>Continue Locally on This PC</span>
+                    {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
+                    <span>Continue with Google</span>
                   </button>
+
+                  <div className="relative my-5">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-border" />
+                    </div>
+                    <div className="relative flex justify-center">
+                      <span className="bg-card px-2.5 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                        Or use email
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {mode === "forgot" && (
-                <div className="text-center">
+              {mode !== "forgot" && (
+                <div
+                  id="auth-mode-tabs"
+                  className="mb-5 grid grid-cols-2 rounded-lg border border-border bg-muted/50 p-1 text-xs font-semibold"
+                >
                   <button
-                    id="auth-back-to-signin-btn"
+                    id="tab-btn-signin"
                     type="button"
                     onClick={() => {
                       setMode("signin");
                       setErrorMessage(null);
                       setStatusMessage(null);
                     }}
-                    className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                    className={`rounded-md py-2 transition-all cursor-pointer ${
+                      mode === "signin"
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
                   >
-                    Back to Sign In
+                    Sign In
+                  </button>
+                  <button
+                    id="tab-btn-register"
+                    type="button"
+                    onClick={() => {
+                      setMode("register");
+                      setErrorMessage(null);
+                      setStatusMessage(null);
+                    }}
+                    className={`rounded-md py-2 transition-all cursor-pointer ${
+                      mode === "register"
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Register
                   </button>
                 </div>
               )}
-            </form>
 
-            <div className="mt-8 border-t border-border pt-4 flex items-center justify-center gap-4 text-[11px] text-muted-foreground">
-              <Link to="/privacy" className="hover:text-foreground transition-colors">
-                Privacy
-              </Link>
-              <span>·</span>
-              <Link to="/terms" className="hover:text-foreground transition-colors">
-                Terms
-              </Link>
-              <span>·</span>
-              <Link to="/contact" className="hover:text-foreground transition-colors">
-                Contact
-              </Link>
+              {errorMessage && (
+                <div
+                  id="auth-error-banner"
+                  role="alert"
+                  className="mb-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <div className="flex-1">{errorMessage}</div>
+                </div>
+              )}
+
+              {statusMessage && (
+                <div
+                  id="auth-status-banner"
+                  role="status"
+                  className="mb-4 flex items-start gap-2.5 rounded-lg border border-emerald-600/30 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-800 dark:text-emerald-300"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                  <div className="flex-1">{statusMessage}</div>
+                </div>
+              )}
+
+              <form id="atheneum-auth-form" onSubmit={handleSubmit} className="space-y-4">
+                {mode === "register" && (
+                  <div>
+                    <label
+                      htmlFor="field-name"
+                      className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-foreground"
+                    >
+                      <User className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span>Full Name</span>
+                    </label>
+                    <input
+                      id="field-name"
+                      name="name"
+                      type="text"
+                      disabled={busy}
+                      autoComplete="name"
+                      placeholder="Ada Lovelace"
+                      className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="field-email"
+                    className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-foreground"
+                  >
+                    <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>Email Address</span>
+                  </label>
+                  <input
+                    id="field-email"
+                    name="email"
+                    type="email"
+                    inputMode="email"
+                    required
+                    disabled={busy}
+                    autoComplete="username email"
+                    placeholder="scholar@university.edu"
+                    className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
+                  />
+                </div>
+
+                {mode !== "forgot" && (
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label
+                        htmlFor="field-password"
+                        className="flex items-center gap-1.5 text-xs font-medium text-foreground"
+                      >
+                        <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span>Password</span>
+                      </label>
+                      {mode === "signin" && (
+                        <button
+                          id="auth-forgot-pwd-btn"
+                          type="button"
+                          onClick={() => {
+                            setMode("forgot");
+                            setErrorMessage(null);
+                            setStatusMessage(null);
+                          }}
+                          className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <input
+                        id="field-password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={6}
+                        disabled={busy}
+                        autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                        placeholder="••••••••"
+                        className="w-full rounded-lg border border-input bg-background py-2.5 pl-3.5 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
+                      />
+                      <button
+                        id="auth-toggle-pwd-visibility"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  id="auth-submit-btn"
+                  type="submit"
+                  disabled={busy}
+                  className="atheneum-vault-btn mt-2 flex w-full items-center justify-center rounded-full py-2.5 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {loading ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Signing in…</span>
+                    </span>
+                  ) : (
+                    <span>
+                      {mode === "signin" && "Sign In"}
+                      {mode === "register" && "Create Account"}
+                      {mode === "forgot" && "Send Reset Link"}
+                    </span>
+                  )}
+                </button>
+
+                {mode !== "forgot" && (
+                  <div className="pt-1">
+                    <button
+                      id="auth-guest-btn"
+                      type="button"
+                      disabled={busy}
+                      onClick={handleLocalPcContinue}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted/40 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+                    >
+                      <HardDrive className="h-3.5 w-3.5 text-primary" />
+                      <span>Continue Locally on This PC</span>
+                    </button>
+                  </div>
+                )}
+
+                {mode === "forgot" && (
+                  <div className="text-center">
+                    <button
+                      id="auth-back-to-signin-btn"
+                      type="button"
+                      onClick={() => {
+                        setMode("signin");
+                        setErrorMessage(null);
+                        setStatusMessage(null);
+                      }}
+                      className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                    >
+                      Back to Sign In
+                    </button>
+                  </div>
+                )}
+              </form>
+
+              <div className="mt-8 border-t border-border pt-4 flex items-center justify-center gap-4 text-[11px] text-muted-foreground">
+                <Link to="/privacy" className="hover:text-foreground transition-colors">
+                  Privacy
+                </Link>
+                <span>·</span>
+                <Link to="/terms" className="hover:text-foreground transition-colors">
+                  Terms
+                </Link>
+                <span>·</span>
+                <Link to="/contact" className="hover:text-foreground transition-colors">
+                  Contact
+                </Link>
+              </div>
             </div>
           </div>
         </div>

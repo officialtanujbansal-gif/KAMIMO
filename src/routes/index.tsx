@@ -1,111 +1,126 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
-import { AtheneumLogo } from "@/components/AtheneumLogo";
+import { KamimoWordmark } from "@/components/AtheneumLogo";
+import { StudyRoomScene } from "@/components/StudyRoomScene";
 import { useDeviceTheme } from "@/lib/deviceTheme";
-import { ArrowRight, BookOpen, FileText, Moon, Play, Sparkles, Sun } from "lucide-react";
+import { BookOpen, Layers, Library, Moon, Sun } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Atheneum — Minimal Study Workspace & Atelier PDF Reader" },
+      { title: "Kamimo — Your Personal Study Vault" },
       {
         name: "description",
         content:
-          "A quiet, structured workspace for course subjects, lecture playlists, and local PC PDF reading in the Atelier Red, Yellow, and Blue light and dark themes.",
+          "Step into Kamimo, your personal study vault. Build wooden subject shelves, place PDFs and playlists as hardcover books, and study with focus music and AI tools.",
       },
-      { property: "og:title", content: "Atheneum — Minimal Study Workspace" },
+      { property: "og:title", content: "Kamimo — Your Personal Study Vault" },
       {
         property: "og:description",
         content:
-          "Structured subjects, video resume, and on-demand Atelier PDF reading saved locally on your PC.",
+          "Subject shelves, dual-monitor study desk, PDF & monitor playlist viewers, focus music, and AI Apps.",
       },
     ],
   }),
   component: LandingPage,
 });
 
-const MAIN_FEATURES = [
+const LIBRARY_STEPS = [
   {
     index: "01",
-    accentClass: "bg-[#2563EB] dark:bg-[#3B82F6]",
-    icon: FileText,
-    title: "Atelier PDF Reader",
+    ruleClass: "bg-[#22d3ee]",
+    iconClass: "text-cyan-600 dark:text-[#67e8f9]",
+    stampText: "Shelf",
+    icon: Library,
+    title: "Subject Shelf",
     description:
-      "Opens cleanly when you select or drop a PDF from your PC. Includes page thumbnails, text search, zoom, rotation, and light or dark paper modes.",
-    actionLabel: "Open Reader",
-    to: "/viewer" as const,
+      "Each subject is a real textured wooden shelf bay with its own brass nameplate. Start fresh with an empty library wall and build your shelves.",
   },
   {
     index: "02",
-    accentClass: "bg-[#DC2626] dark:bg-[#F87171]",
+    ruleClass: "bg-[#f59e0b]",
+    iconClass: "text-amber-600 dark:text-[#fde68a]",
+    stampText: "Book",
     icon: BookOpen,
-    title: "Structured Subjects",
+    title: "PDF & Playlist Books",
     description:
-      "Group readings, lecture playlists, and exam dates by course. Track completion cleanly without distracting dashboards or extra timers.",
-    actionLabel: "View Studies",
-    to: "/dashboard" as const,
+      "Every PDF, Word file, or YouTube playlist you add stands on the shelf as a clothbound hardcover book. Hover to illuminate its spine and click to open.",
   },
   {
     index: "03",
-    accentClass: "bg-[#EAB308] dark:bg-[#FACC15]",
-    icon: Play,
-    title: "Lecture Playlists",
+    ruleClass: "bg-[#ec4899]",
+    iconClass: "text-pink-600 dark:text-[#f9a8d4]",
+    stampText: "Chapters",
+    icon: Layers,
+    title: "Open Book Chapters",
     description:
-      "Import full YouTube lecture series and resume every video from the exact second you paused across study sessions.",
-    actionLabel: "Browse Library",
-    to: "/documents" as const,
-  },
-  {
-    index: "04",
-    accentClass: "bg-[#2563EB] dark:bg-[#3B82F6]",
-    icon: Sparkles,
-    title: "AthenAI Study Companion",
-    description:
-      "Ask questions grounded in your active PDF page, subject notes, and optional search citations only when you choose to open the panel.",
-    actionLabel: "Open Workspace",
-    to: "/dashboard" as const,
+      "PDFs open directly into the full wrapped-passport studio, while playlist videos and extra readings sit neatly as chapters in a two-page spread.",
   },
 ];
 
 function LandingPage() {
   const { session } = useAuth();
   const { isDark, toggleDarkMode } = useDeviceTheme();
+  const navigate = useNavigate();
+
+  const vaultTarget = session ? "/home" : "/auth";
+
+  const handleEnterVault = () => {
+    void navigate({ to: vaultTarget });
+  };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground font-sans selection:bg-primary/20 selection:text-primary">
-      {/* 3-Zone Minimal Top Bar */}
-      <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-8 px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
-            <AtheneumLogo size={26} />
-            <span className="font-serif font-semibold text-lg tracking-tight text-foreground">
-              Atheneum
-            </span>
+    <div className="atheneum-css-scene relative min-h-screen flex flex-col text-foreground font-sans selection:bg-primary/25 selection:text-foreground overflow-x-hidden">
+      {/* Compact 3-Zone Sketchy & Glazed Comic-Ink Header */}
+      <header className="sketchy-header sticky top-0 z-50 w-full">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1440 56"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 z-[2] h-full w-full overflow-visible opacity-75"
+        >
+          <path
+            d="M0 1.5 Q 180 3.2, 360 1.2 T 720 2.6 T 1080 1.1 T 1440 2.4"
+            fill="none"
+            stroke="rgba(255,255,255,0.45)"
+            strokeWidth="1"
+            strokeLinecap="round"
+          />
+          <path
+            d="M6 10 L14 2 M12 14 L22 4 M6 46 L14 54 M1428 2 L1436 10 M1420 4 L1430 14 M1428 54 L1436 46"
+            fill="none"
+            stroke="rgba(253,224,71,0.55)"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+          />
+        </svg>
+
+        <div className="relative z-10 mx-auto flex h-14 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6">
+          <Link
+            to="/"
+            className="sketchy-header-badge flex items-center gap-2 shrink-0 whitespace-nowrap transition-transform"
+            aria-label="Kamimo Home"
+          >
+            <KamimoWordmark height={44} />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-muted-foreground">
+          <nav className="hidden md:flex items-center gap-7 text-sm font-bold text-foreground/85">
             <a
-              href="#features"
-              className="hover:text-foreground transition-colors whitespace-nowrap shrink-0"
+              href="#inside-the-library"
+              className="hover:text-[#fde047] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline"
             >
-              Features
+              How It Works
             </a>
             <Link
-              to={session ? "/viewer" : "/auth"}
-              className="hover:text-foreground transition-colors whitespace-nowrap shrink-0"
+              to={vaultTarget}
+              className="hover:text-[#fde047] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline"
             >
-              PDF Reader
-            </Link>
-            <Link
-              to={session ? "/dashboard" : "/auth"}
-              className="hover:text-foreground transition-colors whitespace-nowrap shrink-0"
-            >
-              Studies
+              Library
             </Link>
             <Link
               to="/how-to-use"
-              className="hover:text-foreground transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-[#fde047] transition-colors whitespace-nowrap shrink-0 underline-offset-4 hover:underline"
             >
               Guide
             </Link>
@@ -117,101 +132,119 @@ function LandingPage() {
               variant="ghost"
               size="icon"
               onClick={toggleDarkMode}
-              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/70"
               aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-              title={isDark ? "Switch to Crisp Paper Light" : "Switch to Charcoal Dark"}
+              title={isDark ? "Switch to light theme" : "Switch to dark theme"}
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
 
-            {session ? (
-              <Button asChild size="sm" className="h-8 px-4 text-xs font-medium whitespace-nowrap">
-                <Link to="/dashboard">Enter Workspace</Link>
-              </Button>
-            ) : (
-              <Button asChild size="sm" className="h-8 px-4 text-xs font-medium whitespace-nowrap">
-                <Link to="/auth">Open Workspace</Link>
-              </Button>
-            )}
+            <Button
+              asChild
+              size="sm"
+              className="comic-caption-box h-8 px-4 text-xs font-bold whitespace-nowrap shrink-0 rounded-[3px] hover:brightness-105"
+            >
+              <Link to={vaultTarget}>Enter Vault</Link>
+            </Button>
           </div>
         </div>
+
+        {/* Continuous sketchy animated chromatic ink line */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1440 8"
+          preserveAspectRatio="none"
+          className="pointer-events-none block h-[6px] w-full -mb-[3px]"
+        >
+          <defs>
+            <linearGradient id="landing-sketchy-rule-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#fde047" stopOpacity="0.95" />
+              <stop offset="35%" stopColor="#22d3ee" stopOpacity="0.9" />
+              <stop offset="70%" stopColor="#ef4444" stopOpacity="0.9" />
+              <stop offset="100%" stopColor="#ec4899" stopOpacity="0.88" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M0 4 Q 90 1.5, 180 4.5 T 360 3.5 T 540 5 T 720 3.5 T 900 4.8 T 1080 3.2 T 1260 4.6 T 1440 3.8"
+            fill="none"
+            stroke="url(#landing-sketchy-rule-grad)"
+            strokeWidth="1.6"
+            strokeOpacity="0.55"
+            strokeLinecap="round"
+          />
+          <path
+            className="sketchy-divider-path"
+            d="M0 4 Q 90 1.5, 180 4.5 T 360 3.5 T 540 5 T 720 3.5 T 900 4.8 T 1080 3.2 T 1260 4.6 T 1440 3.8"
+            fill="none"
+            stroke="url(#landing-sketchy-rule-grad)"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+        </svg>
       </header>
 
-      <main className="flex-1 flex flex-col justify-center">
-        {/* Minimal Hero Section: Only Main Proposition & Core Features */}
-        <section className="mx-auto w-full max-w-5xl px-4 sm:px-6 pt-16 pb-14 sm:pt-24 sm:pb-20">
-          <div className="max-w-3xl">
-            {/* Balanced Atelier Red / Yellow / Blue triad bar */}
-            <div className="flex items-center gap-1.5 mb-6" aria-hidden="true">
-              <span className="h-1 w-6 bg-[#DC2626] dark:bg-[#F87171]" />
-              <span className="h-1 w-6 bg-[#EAB308] dark:bg-[#FACC15]" />
-              <span className="h-1 w-6 bg-[#2563EB] dark:bg-[#3B82F6]" />
-            </div>
+      <main className="relative z-10 flex-1">
+        {/* Full-Viewport Pure-Code Animated Study Room Home Stage */}
+        <section
+          aria-label="Kamimo Study Room"
+          className="relative h-[calc(100vh-3.5rem)] min-h-[460px] max-h-[960px] w-full overflow-hidden bg-[#0c0814] text-[#f1f5f9]"
+        >
+          <StudyRoomScene onEnterVault={handleEnterVault} />
 
-            <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-[1.12] text-balance">
-              Minimal academic workspace and local Atelier PDF reader.
-            </h1>
+          {/* Quiet floor scrim linking to the walkthrough below */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#08060f]/90 via-[#08060f]/45 to-transparent px-4 pt-8 pb-3 sm:px-6 lg:px-8">
+            <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-2 sm:flex-row sm:items-end">
+              <div className="pointer-events-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#cbd5e1]/90 font-mono drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
+                <span>Subject shelves</span>
+                <span aria-hidden="true">·</span>
+                <span>Direct PDF studio</span>
+                <span aria-hidden="true">·</span>
+                <span>Local-first storage</span>
+              </div>
 
-            <p className="mt-5 max-w-2xl text-base sm:text-lg text-muted-foreground leading-relaxed font-body">
-              Organize courses, lecture playlists, and computer-stored PDFs in one quiet interface.
-              Tools and documents open only when you ask for them.
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Button asChild size="lg" className="h-11 px-6 text-sm font-medium gap-2">
-                <Link to={session ? "/dashboard" : "/auth"}>
-                  <span>{session ? "Enter Workspace" : "Open Workspace"}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="h-11 px-6 text-sm font-medium bg-card hover:border-primary/60"
+              <a
+                href="#inside-the-library"
+                className="pointer-events-auto text-xs font-medium text-[#e2e8f0] hover:text-white transition-colors underline-offset-4 hover:underline whitespace-nowrap shrink-0"
               >
-                <Link to={session ? "/viewer" : "/auth"}>
-                  <FileText className="mr-2 h-4 w-4 text-primary" />
-                  <span>Open PDF Reader</span>
-                </Link>
-              </Button>
+                See how it works
+              </a>
             </div>
           </div>
+        </section>
 
-          {/* Core Features Grid (Clean Hairline Structure, Launch On Demand) */}
-          <div id="features" className="mt-16 pt-12 border-t border-border">
+        {/* Inside the Library: 3-Step Grid (Light & Dark Adaptive) */}
+        <section className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-16">
+          <div id="inside-the-library">
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-8">
-              <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground">
-                Core Workspace Features
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-foreground">
+                How your library works
               </h2>
-              <span className="font-mono text-xs text-muted-foreground">
-                PC-first storage · Crisp Paper &amp; Charcoal modes
+              <span className="text-xs text-muted-foreground font-mono">
+                PDFs open directly at full desk size
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {MAIN_FEATURES.map((item) => {
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {LIBRARY_STEPS.map((item) => {
                 const Icon = item.icon;
-                const target = session ? item.to : ("/auth" as const);
                 return (
-                  <Link
+                  <div
                     key={item.index}
-                    to={target}
-                    className="group rounded-lg border border-border bg-card p-6 transition-colors hover:border-primary/60 flex flex-col justify-between gap-5"
+                    className="atheneum-bento-card overflow-hidden p-6 flex flex-col justify-between gap-6"
                   >
+                    <div
+                      aria-hidden="true"
+                      className={`absolute inset-x-0 top-0 h-[2px] ${item.ruleClass}`}
+                    />
                     <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-2.5">
-                          <span className={`h-2 w-2 rounded-xs ${item.accentClass}`} />
-                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                            {item.index}
-                          </span>
-                        </div>
-                        <Icon className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                      <div className="flex items-center gap-2.5 mb-5 text-xs font-mono text-muted-foreground tabular-nums">
+                        <span className={`h-2 w-2 rounded-xs ${item.ruleClass}`} />
+                        <span>{item.index}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{item.stampText}</span>
                       </div>
 
-                      <h3 className="font-serif text-lg font-semibold text-foreground group-hover:text-primary transition-colors">
+                      <h3 className="font-serif text-lg font-semibold text-foreground">
                         {item.title}
                       </h3>
                       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
@@ -219,11 +252,11 @@ function LandingPage() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-primary">
-                      <span>{item.actionLabel}</span>
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground pt-3 border-t border-border/70">
+                      <Icon className={`h-3.5 w-3.5 shrink-0 ${item.iconClass}`} />
+                      <span>Included on every shelf</span>
                     </div>
-                  </Link>
+                  </div>
                 );
               })}
             </div>
@@ -231,25 +264,24 @@ function LandingPage() {
         </section>
       </main>
 
-      {/* Minimal Quiet Footer */}
-      <footer className="border-t border-border bg-background py-6">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
+      {/* Quiet Editorial Footer */}
+      <footer className="relative z-10 border-t border-border/80 bg-background/75 backdrop-blur-md py-6">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
-            <AtheneumLogo size={20} />
-            <span className="font-serif font-medium text-foreground">Atheneum</span>
+            <KamimoWordmark height={64} subtitle="紙も · かみも · Your Personal Study Vault" />
           </div>
 
           <div className="flex items-center gap-5 flex-wrap">
-            <Link to="/how-to-use" className="hover:text-foreground transition-colors">
+            <Link to="/how-to-use" className="hover:text-primary transition-colors">
               Guide
             </Link>
-            <Link to="/privacy" className="hover:text-foreground transition-colors">
+            <Link to="/privacy" className="hover:text-primary transition-colors">
               Privacy
             </Link>
-            <Link to="/terms" className="hover:text-foreground transition-colors">
+            <Link to="/terms" className="hover:text-primary transition-colors">
               Terms
             </Link>
-            <Link to="/contact" className="hover:text-foreground transition-colors">
+            <Link to="/contact" className="hover:text-primary transition-colors">
               Contact
             </Link>
           </div>

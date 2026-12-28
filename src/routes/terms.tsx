@@ -1,22 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { AtheneumLogo } from "@/components/AtheneumLogo";
+import { KamimoWordmark } from "@/components/AtheneumLogo";
+import { LiveHeaderClock } from "@/components/LiveHeaderClock";
 import { BackButton } from "@/components/BackButton";
 import { BookOpen, ShieldCheck, Scale, ArrowLeft, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of Service — Atheneum Study Management" },
+      { title: "Terms of Service — Kamimo Study Management" },
       {
         name: "description",
         content:
-          "Terms of Service for Atheneum. Educational use guidelines, study tools, intellectual property, and service terms.",
+          "Terms of Service for Kamimo. Educational use guidelines, study tools, intellectual property, and service terms.",
       },
-      { property: "og:title", content: "Terms of Service — Atheneum" },
+      { property: "og:title", content: "Terms of Service — Kamimo" },
       {
         property: "og:description",
-        content: "Terms governing the scholarly use of the Atheneum study workspace.",
+        content: "Terms governing the scholarly use of the Kamimo study workspace.",
       },
     ],
   }),
@@ -25,29 +26,26 @@ export const Route = createFileRoute("/terms")({
 
 function TermsOfServicePage() {
   return (
-    <div className="relative min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
-      <header className="relative z-10 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3 group">
-            <span className="flex items-center justify-center shrink-0">
-              <AtheneumLogo size={32} />
-            </span>
-            <div className="flex flex-col">
-              <span className="font-serif font-bold text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
-                Atheneum
-              </span>
-              <span className="font-mono text-[10px] text-muted-foreground tracking-wider uppercase">
-                Personal Study Vault
-              </span>
-            </div>
+    <div className="atheneum-css-scene relative min-h-screen text-foreground selection:bg-primary/20 selection:text-primary overflow-x-hidden">
+      <div aria-hidden="true" className="atheneum-css-grid pointer-events-none fixed inset-0 z-0" />
+      <header className="relative z-10 border-b border-border/80 bg-background/80 backdrop-blur-md">
+        <div aria-hidden="true" className="atheneum-prismatic-rule h-[2px] w-full opacity-85" />
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link to="/" className="flex items-center group whitespace-nowrap shrink-0">
+            <KamimoWordmark height={46} />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
+            <LiveHeaderClock className="hidden sm:inline-flex" />
             <Button asChild variant="ghost" size="sm" className="text-xs h-8.5">
               <Link to="/">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Home
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Home
               </Link>
             </Button>
-            <Button asChild size="sm" className="text-xs h-8.5">
+            <Button
+              asChild
+              size="sm"
+              className="atheneum-vault-btn text-xs h-8.5 px-4 rounded-full font-semibold"
+            >
               <Link to="/auth">Sign in</Link>
             </Button>
           </div>
@@ -55,7 +53,7 @@ function TermsOfServicePage() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-        <BackButton label="Back to previous" fallback="/" />
+        <BackButton label="Back to Previous Page" fallback="/" />
         <div className="space-y-4 border-b border-border pb-8">
           <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-primary">
             <Scale className="h-3.5 w-3.5" />
@@ -77,13 +75,13 @@ function TermsOfServicePage() {
               Purpose
             </h2>
             <p>
-              By accessing or using Atheneum, you agree to be bound by these Terms of Service and
-              our Privacy Policy. Atheneum is an academic productivity and study workspace built to
-              assist learners in tracking syllabus courses, educational YouTube lectures, personal
-              notes, and academic readings.
+              By accessing or using Kamimo, you agree to be bound by these Terms of Service and our
+              Privacy Policy. Kamimo is an academic productivity and study workspace built to assist
+              learners in tracking syllabus courses, educational YouTube lectures, personal notes,
+              and academic readings.
             </p>
             <p>
-              You agree to use Atheneum solely for lawful educational, research, and personal study
+              You agree to use Kamimo solely for lawful educational, research, and personal study
               purposes.
             </p>
           </section>
@@ -111,7 +109,7 @@ function TermsOfServicePage() {
               <Scale className="h-5 w-5 text-primary" /> 3. Google Drive Integration & User Content
             </h2>
             <p>
-              Atheneum provides an optional direct-to-cloud integration with personal Google Drive
+              Kamimo provides an optional direct-to-cloud integration with personal Google Drive
               accounts:
             </p>
             <div className="rounded-xl border border-border/80 bg-card p-5 space-y-3 shadow-xs">
@@ -121,7 +119,7 @@ function TermsOfServicePage() {
                   <span>
                     <strong>Ownership:</strong> You retain full ownership and intellectual property
                     rights of all study materials, PDFs, notes, and documents you upload to your
-                    personal Google Drive or create in Atheneum.
+                    personal Google Drive or create in Kamimo.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -147,14 +145,13 @@ function TermsOfServicePage() {
           {/* Section 4 */}
           <section className="space-y-3">
             <h2 className="font-sans text-xl font-bold text-foreground tracking-tight">
-              4. AI Tutor & Educational Assistance
+              4. External AI Apps &amp; Study Links
             </h2>
             <p>
-              The built-in scholarly AI tutor (AthenAI) generates summaries, study guides, and
-              concept breakdowns to aid your learning process. AI-generated explanations are
-              provided as supplementary educational aids. Users are encouraged to verify important
-              formulas, historical citations, and academic claims against primary academic
-              literature and course curricula.
+              Kamimo provides convenient shortcuts to third-party AI apps such as Google Gemini,
+              ChatGPT, Claude, NotebookLM, and Perplexity. Those services operate under their own
+              terms and privacy policies, and users are encouraged to verify important formulas,
+              citations, and academic claims against primary literature and course curricula.
             </p>
           </section>
 
@@ -164,9 +161,9 @@ function TermsOfServicePage() {
               5. Service Availability & Modifications
             </h2>
             <p>
-              We continually refine and improve Atheneum&apos;s workspace tools. We reserve the
-              right to modify features, update performance metrics, and enhance security as
-              educational needs evolve.
+              We continually refine and improve Kamimo&apos;s workspace tools. We reserve the right
+              to modify features, update performance metrics, and enhance security as educational
+              needs evolve.
             </p>
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-1.5 text-xs text-muted-foreground mt-4">
               <p>
@@ -202,7 +199,7 @@ function TermsOfServicePage() {
 
       <footer className="relative z-10 border-t border-border/80 py-10 bg-background/60 backdrop-blur-xs">
         <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted-foreground">
-          <p>© {new Date().getFullYear()} Atheneum by [BUSINESS_NAME]. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Kamimo by [BUSINESS_NAME]. All rights reserved.</p>
           <div className="flex items-center gap-4 text-xs">
             <Link to="/privacy" className="hover:text-foreground transition-colors">
               Privacy Policy

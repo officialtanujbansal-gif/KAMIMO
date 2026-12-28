@@ -5,58 +5,91 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import path from "node:path";
 import fs from "node:fs";
 
-function vercelStaticHtmlPlugin() {
-  return {
-    name: "vercel-static-html-plugin",
-    closeBundle() {
-      try {
-        const distDir = path.resolve(process.cwd(), "dist");
-        const clientDir = path.resolve(process.cwd(), "dist/client");
-        const assetsDir = path.join(distDir, "assets");
-        const rootIndexHtmlPath = path.resolve(process.cwd(), "index.html");
+function lucideDirectImportPlugin() {
+  const iconMap = new Map<string, string>();
+  let initialized = false;
 
-        if (!fs.existsSync(rootIndexHtmlPath) || !fs.existsSync(assetsDir)) {
-          return;
+  const ensureMap = () => {
+    if (initialized) return;
+    initialized = true;
+    try {
+      const entryPath = path.resolve(
+        process.cwd(),
+        "node_modules/lucide-react/dist/esm/lucide-react.js",
+      );
+      if (!fs.existsSync(entryPath)) return;
+      const content = fs.readFileSync(entryPath, "utf-8");
+      const re = /export\s*\{([^}]+)\}\s*from\s*['"]\.\/icons\/([^'"]+)['"]/g;
+      let match: RegExpExecArray | null;
+      while ((match = re.exec(content)) !== null) {
+        const file = match[2];
+        const names = match[1].split(",");
+        for (const raw of names) {
+          const asMatch = raw.trim().match(/^default\s+as\s+(\w+)$/);
+          if (asMatch) {
+            iconMap.set(asMatch[1], `lucide-react/dist/esm/icons/${file}`);
+          }
         }
-
-        // Ensure dist/client and dist/client/assets exist for Vercel outputDirectory: dist/client
-        fs.mkdirSync(path.join(clientDir, "assets"), { recursive: true });
-
-        const assets = fs.readdirSync(assetsDir);
-        for (const file of assets) {
-          fs.copyFileSync(path.join(assetsDir, file), path.join(clientDir, "assets", file));
-        }
-
-        const cssFile = assets.find((f) => f.startsWith("styles-") && f.endsWith(".css"));
-        const jsEntry = assets.find((f) => f.startsWith("index-") && f.endsWith(".js"));
-
-        let html = fs.readFileSync(rootIndexHtmlPath, "utf-8");
-
-        if (cssFile && !html.includes(cssFile)) {
-          html = html.replace(
-            "</head>",
-            `  <link rel="stylesheet" href="/assets/${cssFile}">\n  </head>`,
-          );
-        }
-
-        if (jsEntry) {
-          html = html.replace(
-            /<script type="module" src="\/src\/main\.tsx"><\/script>/,
-            `<script type="module" src="/assets/${jsEntry}"></script>`,
-          );
-        }
-
-        fs.writeFileSync(path.join(clientDir, "index.html"), html, "utf-8");
-        fs.writeFileSync(path.join(distDir, "index.html"), html, "utf-8");
-      } catch (err) {
-        console.warn("[vercelStaticHtmlPlugin] Warning:", err);
       }
+    } catch {
+      // Fallback safely to barrel imports if map cannot be built
+    }
+  };
+
+  return {
+    name: "lucide-direct-import-plugin",
+    apply: "build" as const,
+    enforce: "pre" as const,
+    transform(code: string, id: string) {
+      if (!code.includes("lucide-react") || id.includes("node_modules")) return null;
+      if (!/\.[jt]sx?(\?|$)/.test(id)) return null;
+      ensureMap();
+      if (iconMap.size === 0) return null;
+
+      let changed = false;
+      const next = code.replace(
+        /import\s*\{([^}]+)\}\s*from\s*['"]lucide-react['"]\s*;?/g,
+        (full, specifiers: string) => {
+          const direct: string[] = [];
+          const fallback: string[] = [];
+          for (const rawSpec of specifiers.split(",")) {
+            const spec = rawSpec.trim();
+            if (!spec) continue;
+            if (/^type\s+/.test(spec)) {
+              fallback.push(spec);
+              continue;
+            }
+            const m = spec.match(/^(\w+)(?:\s+as\s+(\w+))?$/);
+            if (!m) {
+              fallback.push(spec);
+              continue;
+            }
+            const imported = m[1];
+            const local = m[2] || imported;
+            const iconPath = iconMap.get(imported);
+            if (iconPath) {
+              direct.push(`import ${local} from "${iconPath}";`);
+            } else {
+              fallback.push(spec);
+            }
+          }
+          if (direct.length === 0) return full;
+          changed = true;
+          if (fallback.length > 0) {
+            direct.push(`import { ${fallback.join(", ")} } from "lucide-react";`);
+          }
+          return direct.join("\n");
+        },
+      );
+
+      return changed ? { code: next, map: null } : null;
     },
   };
 }
 
 export default defineConfig({
   plugins: [
+    lucideDirectImportPlugin(),
     tanstackRouter({
       target: "react",
       autoCodeSplitting: false,
@@ -65,7 +98,6 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
-    vercelStaticHtmlPlugin(),
   ],
   resolve: {
     alias: {
@@ -75,17 +107,44 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: "dist",
+    outDir: "dist/client",
     emptyOutDir: true,
     sourcemap: false,
+    reportCompressedSize: false,
+    chunkSizeWarningLimit: 1500,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("/react/") || id.includes("/react-dom/") || id.includes("/scheduler/")) {
+            return "vendor-react";
+          }
+          if (id.includes("@tanstack/")) return "vendor-tanstack";
+          if (id.includes("@radix-ui/") || id.includes("cmdk") || id.includes("vaul")) {
+            return "vendor-radix";
+          }
+          if (id.includes("pdfjs-dist")) return "vendor-pdfjs";
+          if (id.includes("pdf-lib")) return "vendor-pdflib";
+          if (id.includes("firebase") || id.includes("@firebase/")) return "vendor-firebase";
+          if (id.includes("recharts")) return "vendor-charts";
+          if (id.includes("three")) return "vendor-three";
+          if (id.includes("mammoth")) return "vendor-mammoth";
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     host: "0.0.0.0",
     port: 3000,
     strictPort: true,
+    hmr: false,
+    ws: false,
+    allowedHosts: true,
   },
   preview: {
     host: "0.0.0.0",
     port: 3000,
+    allowedHosts: true,
   },
 });

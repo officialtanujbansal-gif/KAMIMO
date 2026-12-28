@@ -11,22 +11,22 @@ export interface DeviceThemeMeta {
 
 export const DEVICE_THEMES: DeviceThemeMeta[] = [
   {
-    id: "atelier-paper",
-    name: "Atelier Paper (Light)",
-    tagline: "Crisp Swiss paper, deep ink, and balanced Red / Yellow / Blue accents",
-    accentColor: "#2563EB",
+    id: "atelier-charcoal",
+    name: "Midnight Slate (Dark)",
+    tagline: "Deep illustrated slate canvas with glowing cyan, violet, and amber accents",
+    accentColor: "#22D3EE",
   },
   {
-    id: "atelier-charcoal",
-    name: "Atelier Charcoal (Dark)",
-    tagline: "Deep charcoal studio surface, soft ivory type, and Red / Yellow / Blue accents",
-    accentColor: "#3B82F6",
+    id: "atelier-paper",
+    name: "Crisp Paper (Light)",
+    tagline: "Warm cream sketchbook paper, deep charcoal ink, and crisp sky-blue accents",
+    accentColor: "#0284C7",
   },
   {
     id: "auto",
     name: "System Preference",
     tagline: "Follow your operating system light or dark appearance automatically",
-    accentColor: "#2563EB",
+    accentColor: "#22D3EE",
   },
 ];
 
@@ -42,7 +42,7 @@ function resolveEffectiveTheme(
       ? "atelier-charcoal"
       : "atelier-paper";
   }
-  return "atelier-paper";
+  return "atelier-charcoal";
 }
 
 export function applyDeviceThemeToDOM(theme: DeviceThemeId | string) {
@@ -58,12 +58,16 @@ export function applyDeviceThemeToDOM(theme: DeviceThemeId | string) {
 
 export function useDeviceTheme() {
   const [theme, setThemeState] = useState<DeviceThemeId>(() => {
-    if (typeof window === "undefined") return "atelier-paper";
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "atelier-charcoal" || saved === "atelier-paper" || saved === "auto") {
-      return saved;
+    if (typeof window === "undefined") return "atelier-charcoal";
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === "atelier-charcoal" || saved === "atelier-paper" || saved === "auto") {
+        return saved;
+      }
+    } catch {
+      // ignore blocked storage
     }
-    return "atelier-paper";
+    return "atelier-charcoal";
   });
 
   useEffect(() => {

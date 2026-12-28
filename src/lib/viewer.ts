@@ -1,5 +1,8 @@
 /** Helpers for linking materials to the in-app viewers. */
 
+export const ATELIER_PDF_APPLET_URL =
+  "https://ai.studio/apps/12ea0016-fc56-4fde-ab3b-602b0591ca6d?fullscreenApplet=true";
+
 const STORAGE_PREFIX = "storage:";
 
 export function storedFileUrl(path: string): string {

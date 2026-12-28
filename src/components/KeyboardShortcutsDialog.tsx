@@ -54,7 +54,7 @@ export function KeyboardShortcutsDialog() {
       group: "Navigation & Search",
       items: [
         { keys: ["⌘ / Ctrl", "K"], description: "Global search (subjects, materials, notes)" },
-        { keys: ["⌘ / Ctrl", "J"], description: "Open AthenAI study assistant" },
+        { keys: ["⌘ / Ctrl", "J"], description: "Open AI Apps launcher (Gemini, ChatGPT, Claude)" },
         { keys: ["?"], description: "Open keyboard shortcuts cheat sheet" },
         { keys: ["Esc"], description: "Close active modal, drawer, or dialog" },
       ],

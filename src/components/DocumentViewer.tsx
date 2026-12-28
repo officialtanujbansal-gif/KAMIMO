@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
   docKind,
+  googleViewerTabUrl,
   gviewEmbedUrl,
   isGoogleDriveUrl,
   isPublicUrl,
@@ -15,6 +16,10 @@ import { pdfjsLib } from "@/lib/pdfWorker";
 import { SecureDocumentViewer } from "@/components/SecureDocumentViewer";
 import { AcademicDocumentSkeleton } from "@/components/AcademicDocumentSkeleton";
 import { BackButton } from "@/components/BackButton";
+
+const LazyAtelierPdfViewer = lazy(() =>
+  import("@/atelier-pdf/AtelierPdfViewer").then((mod) => ({ default: mod.AtelierPdfViewer })),
+);
 import {
   ChevronLeft,
   ChevronRight,
@@ -99,7 +104,11 @@ export function EmbedFrame({
   const isPdf =
     kind === "pdf" || title.toLowerCase().endsWith(".pdf") || src.toLowerCase().includes(".pdf");
   if (isPdf) {
-    return <SecureDocumentViewer src={src} name={title} docType="pdf" initialViewMode="canvas" />;
+    return (
+      <Suspense fallback={<ViewerSpinner label="Loading Kamimo PDF…" name={title} />}>
+        <LazyAtelierPdfViewer src={src} docId={src} name={title} className="h-[82vh]" />
+      </Suspense>
+    );
   }
 
   // If a wrapped Google Docs Viewer or Office Viewer URL was passed with a local/dev target, unwrap it
@@ -278,7 +287,11 @@ type PdfDoc = {
 };
 
 export function PdfViewer({ src, name }: { src: string; name: string }) {
-  return <SecureDocumentViewer src={src} name={name} docType="pdf" initialViewMode="canvas" />;
+  return (
+    <Suspense fallback={<ViewerSpinner label="Loading Kamimo PDF…" name={name} />}>
+      <LazyAtelierPdfViewer src={src} docId={src} name={name} className="h-[82vh]" />
+    </Suspense>
+  );
 }
 
 export function LegacyPdfViewer({ src, name }: { src: string; name: string }) {
@@ -302,7 +315,7 @@ export function LegacyPdfViewer({ src, name }: { src: string; name: string }) {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const renderTaskRef = useRef<{ cancel: () => void } | null>(null);
+  const renderTaskRef = useRef<{ cancel: () => void; promise?: Promise<void> } | null>(null);
 
   // Initialize PDF with bundled local worker
   useEffect(() => {
@@ -664,7 +677,9 @@ export function LegacyPdfViewer({ src, name }: { src: string; name: string }) {
         </div>
 
         <div className="relative h-[82vh] w-full overflow-hidden rounded-xl border border-border bg-card">
-          <SecureDocumentViewer src={src} name={name} docType="pdf" initialViewMode="canvas" />
+          <Suspense fallback={<ViewerSpinner label="Loading Kamimo PDF…" name={name} />}>
+            <LazyAtelierPdfViewer src={src} docId={src} name={name} className="h-full" />
+          </Suspense>
         </div>
       </div>
     );
@@ -990,37 +1005,10 @@ async function loadMammothConverter(): Promise<
   ((input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string; messages?: unknown[] }>) | null
 > {
   try {
-    const mod = await import("mammoth");
-    if (typeof mod.convertToHtml === "function") return mod.convertToHtml;
-    if (mod.default && typeof mod.default.convertToHtml === "function")
-      return mod.default.convertToHtml;
-  } catch (e1) {
-    console.warn("Mammoth root import fallback:", e1);
-  }
-  try {
-    const mod = await import("mammoth/mammoth.browser.min.js");
-    if (typeof (mod as unknown as { convertToHtml: unknown }).convertToHtml === "function") {
-      return (
-        mod as unknown as {
-          convertToHtml: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }>;
-        }
-      ).convertToHtml;
-    }
-    if (
-      (mod as unknown as { default: { convertToHtml: unknown } }).default &&
-      typeof (mod as unknown as { default: { convertToHtml: unknown } }).default.convertToHtml ===
-        "function"
-    ) {
-      return (
-        mod as unknown as {
-          default: {
-            convertToHtml: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }>;
-          };
-        }
-      ).default.convertToHtml;
-    }
-  } catch (e2) {
-    console.warn("Mammoth browser bundle fallback:", e2);
+    const { loadMammothConvertToHtml } = await import("@/lib/loadMammoth");
+    return await loadMammothConvertToHtml();
+  } catch (err) {
+    console.warn("Mammoth browser bundle failed:", err);
   }
   return null;
 }
@@ -1488,8 +1476,8 @@ export function OfficeViewer({
           )}
           <h3 className="font-serif text-xl font-medium mb-2">{name}</h3>
           <p className="text-muted-foreground text-sm max-w-md mb-6">
-            This Office document has been loaded securely into Atheneum. You can download and edit
-            it locally with Microsoft Office, Google Docs, or LibreOffice.
+            This Office document has been loaded securely into Kamimo. You can download and edit it
+            locally with Microsoft Office, Google Docs, or LibreOffice.
           </p>
           <div className="flex gap-3">
             <Button asChild>
@@ -1958,21 +1946,18 @@ export function DocumentBody({
 
   if (isPdf)
     return (
-      <SecureDocumentViewer
-        src={src}
-        name={name}
-        docType="pdf"
-        subjectName={subjectName}
-        className={className}
-        initialViewMode="canvas"
-        allowDownload={allowDownload}
-        hideEmbeddedNotes={hideEmbeddedNotes}
-        onOpenLocalFile={onOpenLocalFile}
-        onSaveCopyToPc={onSaveCopyToPc}
-        onSaveToLibrary={onSaveToLibrary}
-        onExtractedPageText={onExtractedPageText}
-        onPageChange={onPageChange}
-      />
+      <Suspense fallback={<ViewerSpinner label="Loading Kamimo PDF…" name={name} />}>
+        <LazyAtelierPdfViewer
+          src={src}
+          docId={src}
+          name={name}
+          className={cn("min-h-[520px]", className)}
+          onOpenLocalFile={onOpenLocalFile}
+          onSaveCopyToPc={onSaveCopyToPc}
+          onExtractedPageText={onExtractedPageText}
+          onPageChange={onPageChange}
+        />
+      </Suspense>
     );
   if (resolved === "docx")
     return (

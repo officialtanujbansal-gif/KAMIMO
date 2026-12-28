@@ -104,7 +104,7 @@ export function MyVaultStashDialog({
     try {
       const stashPayload = {
         meta: {
-          app: "Atheneum Vault",
+          app: "Kamimo Vault",
           version: "0.8-genz",
           exportedAt: new Date().toISOString(),
           vibe: "Locked In & Cooked to Perfection 🔥",
@@ -160,7 +160,7 @@ export function MyVaultStashDialog({
     });
     const receiptText = `
 =========================================
-      ATHENEUM STUDY LORE RECEIPT
+      KAMIMO STUDY LORE RECEIPT
            ⚡ VIBE CHECK: 100% W ⚡
 =========================================
 DATE: ${safeDate}
@@ -182,7 +182,7 @@ SLACKING DETECTED:      0% NO CAP
 GPA TRAJECTORY:         4.0 MC ENERGY 💅
 
 =========================================
-  THANK YOU FOR STUDYING WITH ATHENEUM
+  THANK YOU FOR STUDYING WITH KAMIMO
    "YOUR DATA IS YOURS. FOREVER REAL."
 =========================================
 `.trim();
@@ -230,7 +230,7 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
         const parsed = JSON.parse(text);
 
         if (!parsed.meta || !parsed.subjects) {
-          throw new Error("Invalid Atheneum stash format. Missing subjects array.");
+          throw new Error("Invalid Kamimo stash format. Missing subjects array.");
         }
 
         if (parsed.scratchpadNote) {

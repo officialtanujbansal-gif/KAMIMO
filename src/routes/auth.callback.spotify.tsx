@@ -62,7 +62,7 @@ function SpotifyOAuthCallbackPage() {
               Connecting Your Spotify Account...
             </h2>
             <p className="text-xs text-muted-foreground">
-              Securing authentication tokens on the Atheneum vault server.
+              Securing authentication tokens on the Kamimo vault server.
             </p>
           </>
         )}

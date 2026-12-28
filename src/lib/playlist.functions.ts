@@ -47,7 +47,17 @@ export async function getPlaylistItems(
   playlistId: string | null | undefined,
   fetchAll: boolean = true,
 ): Promise<PlaylistResponse> {
-  const cleanId = (playlistId || "").trim();
+  let cleanId = (playlistId || "").trim();
+  if (cleanId && (cleanId.includes("list=") || cleanId.startsWith("http"))) {
+    try {
+      const parsed = new URL(cleanId.startsWith("http") ? cleanId : `https://${cleanId}`);
+      const list = parsed.searchParams.get("list")?.trim();
+      if (list) cleanId = list.split("&")[0] || list;
+    } catch {
+      const match = /[?&]list=([^&#]+)/.exec(cleanId);
+      if (match?.[1]) cleanId = match[1].trim();
+    }
+  }
   if (!cleanId) {
     return {
       playlist: null,

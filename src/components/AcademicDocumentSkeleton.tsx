@@ -97,7 +97,7 @@ export function AcademicDocumentSkeleton({
           <span className="font-serif font-medium text-foreground">{statusMessage}</span>
           <span className="text-muted-foreground">·</span>
           <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-            Atelier Canvas
+            Kamimo Canvas
           </span>
         </div>
 
@@ -116,7 +116,7 @@ export function AcademicDocumentSkeleton({
                 <div className="space-y-3 shrink-0">
                   <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
                     <span className="truncate max-w-[200px]">
-                      {subjectName || "Atelier PDF Studio"}
+                      {subjectName || "Kamimo PDF Studio"}
                     </span>
                     <span>Folio {pageIdx + 1}</span>
                   </div>

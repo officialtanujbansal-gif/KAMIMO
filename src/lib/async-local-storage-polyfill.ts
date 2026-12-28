@@ -5,14 +5,22 @@ const GLOBAL_STORAGE_KEY = Symbol.for("tanstack-start:start-storage-context");
 const GLOBAL_EVENT_STORAGE_KEY = Symbol.for("tanstack-start:event-storage");
 
 export function createFallbackStartContext() {
-  const req =
-    typeof Request !== "undefined"
-      ? new Request(
-          typeof window !== "undefined" && window.location?.href
-            ? window.location.href
-            : "http://localhost:3000/",
-        )
-      : ({} as unknown as Request);
+  let req: Request = {} as unknown as Request;
+  try {
+    if (typeof Request !== "undefined") {
+      const href =
+        typeof window !== "undefined" && window.location?.href
+          ? window.location.href
+          : "http://localhost:3000/";
+      req = new Request(href);
+    }
+  } catch {
+    req = {
+      url: "http://localhost:3000/",
+      method: "GET",
+      headers: typeof Headers !== "undefined" ? new Headers() : {},
+    } as unknown as Request;
+  }
 
   return {
     getRouter: () =>
@@ -29,21 +37,30 @@ export function createFallbackStartContext() {
 }
 
 export function createFallbackEventContext() {
-  const reqHeaders = new Headers();
-  const resHeaders = new Headers();
-  const req =
-    typeof Request !== "undefined"
-      ? new Request(
-          typeof window !== "undefined" && window.location?.href
-            ? window.location.href
-            : "http://localhost:3000/",
-          { headers: reqHeaders },
-        )
-      : ({
-          headers: reqHeaders,
-          method: "GET",
-          url: "http://localhost:3000/",
-        } as unknown as Request);
+  const reqHeaders = typeof Headers !== "undefined" ? new Headers() : new Map<string, string>();
+  const resHeaders = typeof Headers !== "undefined" ? new Headers() : new Map<string, string>();
+  let req: Request;
+  try {
+    req =
+      typeof Request !== "undefined"
+        ? new Request(
+            typeof window !== "undefined" && window.location?.href
+              ? window.location.href
+              : "http://localhost:3000/",
+            reqHeaders instanceof Headers ? { headers: reqHeaders } : undefined,
+          )
+        : ({
+            headers: reqHeaders,
+            method: "GET",
+            url: "http://localhost:3000/",
+          } as unknown as Request);
+  } catch {
+    req = {
+      headers: reqHeaders,
+      method: "GET",
+      url: "http://localhost:3000/",
+    } as unknown as Request;
+  }
 
   const res = {
     status: 200,
@@ -161,17 +178,21 @@ function setupGlobals(target: typeof globalThis | (Window & typeof globalThis)) 
     [key: symbol]: unknown;
   };
 
-  if (!obj.AsyncLocalStorage) {
-    obj.AsyncLocalStorage = AsyncLocalStorage;
-  }
-  if (!obj.process) {
-    obj.process = { env: {} };
-  }
-  if (!obj[GLOBAL_STORAGE_KEY]) {
-    obj[GLOBAL_STORAGE_KEY] = new AsyncLocalStorage(fallbackStartContext);
-  }
-  if (!obj[GLOBAL_EVENT_STORAGE_KEY]) {
-    obj[GLOBAL_EVENT_STORAGE_KEY] = new AsyncLocalStorage(fallbackEventContext);
+  try {
+    if (!obj.AsyncLocalStorage) {
+      obj.AsyncLocalStorage = AsyncLocalStorage;
+    }
+    if (!obj.process) {
+      obj.process = { env: {} };
+    }
+    if (!obj[GLOBAL_STORAGE_KEY]) {
+      obj[GLOBAL_STORAGE_KEY] = new AsyncLocalStorage(fallbackStartContext);
+    }
+    if (!obj[GLOBAL_EVENT_STORAGE_KEY]) {
+      obj[GLOBAL_EVENT_STORAGE_KEY] = new AsyncLocalStorage(fallbackEventContext);
+    }
+  } catch {
+    // Ignore read-only global assignment restrictions in sandboxed realms
   }
 }
 

@@ -162,10 +162,10 @@ export function saveLocalScholarAccount(account: ScholarAccount): void {
 
 export function getActiveLocalSession(): ScholarAccount | null {
   if (typeof window === "undefined") return null;
-  if (localStorage.getItem(SIGNED_OUT_KEY) === "true") {
-    return null;
-  }
   try {
+    if (localStorage.getItem(SIGNED_OUT_KEY) === "true") {
+      return null;
+    }
     const scholarRaw = localStorage.getItem(LOCAL_SCHOLAR_SESSION_KEY);
     if (scholarRaw) {
       const parsed = JSON.parse(scholarRaw) as ScholarAccount;
@@ -183,19 +183,55 @@ export function getActiveLocalSession(): ScholarAccount | null {
   return null;
 }
 
+function isSameScholarAccount(a: ScholarAccount | null, b: ScholarAccount | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.id === b.id &&
+    (a.email || "") === (b.email || "") &&
+    (a.displayName || "") === (b.displayName || "") &&
+    (a.photoURL || null) === (b.photoURL || null) &&
+    Boolean(a.isAnonymous) === Boolean(b.isAnonymous) &&
+    Boolean(a.emailVerified) === Boolean(b.emailVerified) &&
+    a.provider === b.provider
+  );
+}
+
 export function setActiveLocalSession(account: ScholarAccount | null): void {
   if (typeof window === "undefined") return;
   try {
+    const isSignedOut = localStorage.getItem(SIGNED_OUT_KEY) === "true";
+    const scholarRaw = localStorage.getItem(LOCAL_SCHOLAR_SESSION_KEY);
+    const guestRaw = localStorage.getItem(GUEST_SESSION_KEY);
+    let existing: ScholarAccount | null = null;
+    if (scholarRaw) {
+      try {
+        existing = JSON.parse(scholarRaw) as ScholarAccount;
+      } catch {
+        existing = null;
+      }
+    }
+
     if (account) {
+      const wantsGuestKey = account.provider === "guest" || account.provider === "local";
+      const guestKeyMatches = wantsGuestKey ? Boolean(guestRaw) : !guestRaw;
+      if (!isSignedOut && guestKeyMatches && isSameScholarAccount(existing, account)) {
+        setActiveUserId(account.id);
+        return;
+      }
       localStorage.removeItem(SIGNED_OUT_KEY);
       localStorage.setItem(LOCAL_SCHOLAR_SESSION_KEY, JSON.stringify(account));
-      if (account.provider === "guest" || account.provider === "local") {
+      if (wantsGuestKey) {
         localStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(account));
       } else {
         localStorage.removeItem(GUEST_SESSION_KEY);
       }
       setActiveUserId(account.id);
     } else {
+      if (isSignedOut && !scholarRaw && !guestRaw) {
+        setActiveUserId(null);
+        return;
+      }
       localStorage.setItem(SIGNED_OUT_KEY, "true");
       localStorage.removeItem(LOCAL_SCHOLAR_SESSION_KEY);
       localStorage.removeItem(GUEST_SESSION_KEY);
@@ -423,12 +459,16 @@ export function authenticateAsGuest(preferredName?: string): ScholarAccount {
   const PERSISTENT_PC_VAULT_ID_KEY = "atheneum_pc_vault_scholar_id";
   let vaultId = "pc_vault_scholar";
   if (typeof window !== "undefined") {
-    const existingId = localStorage.getItem(PERSISTENT_PC_VAULT_ID_KEY);
-    if (existingId) {
-      vaultId = existingId;
-    } else {
+    try {
+      const existingId = localStorage.getItem(PERSISTENT_PC_VAULT_ID_KEY);
+      if (existingId) {
+        vaultId = existingId;
+      } else {
+        vaultId = `pc_scholar_${Math.random().toString(36).substring(2, 8)}`;
+        localStorage.setItem(PERSISTENT_PC_VAULT_ID_KEY, vaultId);
+      }
+    } catch {
       vaultId = `pc_scholar_${Math.random().toString(36).substring(2, 8)}`;
-      localStorage.setItem(PERSISTENT_PC_VAULT_ID_KEY, vaultId);
     }
   }
 
