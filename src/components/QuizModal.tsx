@@ -45,22 +45,17 @@ export function QuizModal({ open, onOpenChange, quizId, subjectId, materialId }:
     if (quizId) setSelectedQuizId(quizId);
   }, [quizId]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["quizzes", subjectId, materialId, selectedQuizId],
     queryFn: async () => {
-      try {
-        const res = await getQuizzes({
-          data: {
-            quizId: selectedQuizId,
-            subjectId: selectedQuizId ? undefined : subjectId,
-            materialId: selectedQuizId ? undefined : materialId,
-          },
-        });
-        return res ?? { quizzes: [] };
-      } catch (err) {
-        console.warn("[getQuizzes] Note:", err);
-        return { quizzes: [] };
-      }
+      const res = await getQuizzes({
+        data: {
+          quizId: selectedQuizId,
+          subjectId: selectedQuizId ? undefined : subjectId,
+          materialId: selectedQuizId ? undefined : materialId,
+        },
+      });
+      return res ?? { quizzes: [] };
     },
     enabled: open,
   });
@@ -161,6 +156,20 @@ export function QuizModal({ open, onOpenChange, quizId, subjectId, materialId }:
           <div className="py-12 flex flex-col items-center justify-center text-muted-foreground gap-2">
             <RotateCcw className="h-6 w-6 animate-spin text-primary" />
             <p className="text-xs">Loading quiz questions…</p>
+          </div>
+        ) : isError ? (
+          <div className="py-10 text-center space-y-3" role="alert">
+            <div className="mx-auto h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center text-destructive">
+              <XCircle className="h-6 w-6" />
+            </div>
+            <p className="text-sm font-medium text-foreground">Could not load quiz questions</p>
+            <p className="text-xs text-muted-foreground max-w-xs mx-auto">
+              {error instanceof Error ? error.message : "Something went wrong loading this quiz."}
+            </p>
+            <Button size="sm" variant="outline" onClick={() => void refetch()} className="gap-1.5">
+              <RotateCcw className="h-3.5 w-3.5" />
+              Retry
+            </Button>
           </div>
         ) : !activeQuiz || questions.length === 0 ? (
           <div className="py-10 text-center space-y-3">
@@ -288,6 +297,7 @@ export function QuizModal({ open, onOpenChange, quizId, subjectId, materialId }:
                 <Button
                   size="sm"
                   disabled={selectedOption === null}
+                  title={selectedOption === null ? "Select an answer option first" : undefined}
                   onClick={handleConfirmAnswer}
                   className="gap-1.5"
                 >

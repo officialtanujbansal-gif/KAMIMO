@@ -5,8 +5,35 @@ import { soundscapes } from "@/lib/ambientSoundscapes";
 export type AmbientId =
   "rain" | "library" | "white_noise" | "waves" | "cafe" | "vinyl" | "brown" | "binaural";
 
-export type MusicModalTab = "ytmusic" | "ambient" | "streams";
-export type MusicFilter = "songs" | "videos" | "playlists";
+export type MusicModalTab = "nowplaying" | "ytmusic" | "ambient" | "streams";
+export type MusicFilter = "songs" | "videos" | "playlists" | "liked";
+export type RepeatMode = "off" | "all" | "one";
+export type PlayerVisualMode = "art" | "video";
+
+export function parseDurationToMs(durationStr?: string): number {
+  const clean = (durationStr || "").trim();
+  if (!clean || clean.toUpperCase() === "LIVE") return 0;
+  const parts = clean.split(":").map((p) => Number(p));
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return 0;
+  if (parts.length === 2) {
+    return (parts[0]! * 60 + parts[1]!) * 1000;
+  }
+  if (parts.length === 3) {
+    return (parts[0]! * 3600 + parts[1]! * 60 + parts[2]!) * 1000;
+  }
+  return 0;
+}
+
+export function formatPlaybackTime(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
 
 export type MusicTrack = {
   id: string;
@@ -141,12 +168,25 @@ export const FALLBACK_TRACKS: MusicTrack[] = [
 export interface GlobalMusicContextValue {
   open: boolean;
   setOpen: (next: boolean) => void;
-  openMusic: () => void;
+  openMusic: (initialTab?: MusicModalTab) => void;
+  miniExpanded: boolean;
+  setMiniExpanded: (next: boolean | ((prev: boolean) => boolean)) => void;
+  pinAsPill: () => void;
+  toggleCornerPopup: () => void;
   tab: MusicModalTab;
   setTab: (next: MusicModalTab) => void;
   activeAmbient: Set<AmbientId>;
   volume: number;
   muted: boolean;
+  shuffle: boolean;
+  toggleShuffle: () => void;
+  repeatMode: RepeatMode;
+  cycleRepeatMode: () => void;
+  likedTracks: MusicTrack[];
+  isTrackLiked: (trackId: string) => boolean;
+  toggleLikeTrack: (track: MusicTrack) => void;
+  playerVisualMode: PlayerVisualMode;
+  setPlayerVisualMode: (next: PlayerVisualMode) => void;
   searchQuery: string;
   setSearchQuery: (next: string) => void;
   filter: MusicFilter;
@@ -172,6 +212,7 @@ export interface GlobalMusicContextValue {
   upNextTracks: MusicTrack[];
   lyricsData: TrackLyricsState;
   isLoadingDetails: boolean;
+  detailsError: string | null;
   playerEmbedUrl: string | null;
   isYouTubeEmbed: boolean;
   isPaused: boolean;
@@ -180,8 +221,12 @@ export interface GlobalMusicContextValue {
   autoPlayNext: boolean;
   setAutoPlayNext: (next: boolean | ((prev: boolean) => boolean)) => void;
   playbackTimeMs: number;
+  durationMs: number;
   seekToMs: (ms: number) => void;
+  seekByMs: (deltaMs: number) => void;
   runSearch: (q: string, nextFilter: MusicFilter) => Promise<void>;
+  retrySearch: () => void;
+  retryTrackDetails: () => void;
   playTrack: (track: MusicTrack, list?: MusicTrack[]) => void;
   playQuickDefault: () => void;
   stepTrack: (delta: number) => void;

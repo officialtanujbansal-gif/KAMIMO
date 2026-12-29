@@ -119,18 +119,34 @@ export class WorkspaceAuthError extends Error {
   }
 }
 
+const WORKSPACE_FETCH_TIMEOUT_MS = 15_000;
+
 export async function fetchGoogleWorkspaceJson<T>(url: string): Promise<T> {
   const token = getWorkspaceAccessToken();
   if (!token) {
     throw new WorkspaceAuthError("Connect your Google account to load live data.", 401);
   }
 
-  const res = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json",
-    },
-  });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), WORKSPACE_FETCH_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if ((err as { name?: string })?.name === "AbortError") {
+      throw new WorkspaceAuthError("Request timed out while contacting Google. Please retry.", 408);
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+  }
 
   if (res.status === 401) {
     clearWorkspaceAccessToken();

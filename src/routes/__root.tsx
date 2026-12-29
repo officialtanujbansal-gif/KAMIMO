@@ -9,6 +9,7 @@ import {
 import { useEffect } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import { applyDeviceThemeToDOM, type DeviceThemeId } from "@/lib/deviceTheme";
 import { CookieConsentBanner } from "@/components/CookieConsentBanner";
@@ -221,15 +222,17 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <GlobalMusicProvider>
-        <OfflineBanner />
-        <MaintenanceBanner />
-        <PageTransitionLoader />
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-        <CookieConsentBanner />
-        <Toaster richColors position="top-center" />
-      </GlobalMusicProvider>
+      <TooltipProvider delayDuration={250}>
+        <GlobalMusicProvider>
+          <OfflineBanner />
+          <MaintenanceBanner />
+          <PageTransitionLoader />
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+          <CookieConsentBanner />
+          <Toaster richColors position="top-center" />
+        </GlobalMusicProvider>
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }

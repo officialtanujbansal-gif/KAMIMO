@@ -228,6 +228,7 @@ function SubjectShelfBayCard({
                     size="icon"
                     className="h-7 w-7 bg-[#2a1d13]/75 hover:bg-[#1f150d] text-[#f3e9d6] border border-[#140e09] rounded-md"
                     aria-label={`Options for ${subject.name} shelf`}
+                    title={`Options for ${subject.name} shelf`}
                     onClick={(e) => e.stopPropagation()}
                   >
                     <MoreVertical className="h-3.5 w-3.5" />
@@ -510,7 +511,7 @@ export function LibraryBookshelf({
             </div>
 
             {/* Hardcover Books Standing on the Shelf */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-7 items-end px-4 sm:px-7 relative z-10">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-7 items-end px-3 sm:px-7 relative z-10">
               {row.map((entry, idx) => {
                 if (entry === "ADD_SLOT") {
                   return (
@@ -696,8 +697,9 @@ function HardcoverBookVolume({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 text-white/80 hover:text-white hover:bg-white/15 rounded-md"
+                        className="h-7 w-7 text-white/85 hover:text-white hover:bg-white/15 rounded-md"
                         aria-label={`Options for ${book.title}`}
+                        title={`Options for ${book.title}`}
                         onClick={(e) => e.stopPropagation()}
                       >
                         <MoreVertical className="h-3.5 w-3.5" />

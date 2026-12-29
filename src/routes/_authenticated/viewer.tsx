@@ -1,9 +1,11 @@
 import { lazy, Suspense, useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { AtelierLibraryRail, type AtelierLibrarySelection } from "@/components/AtelierLibraryRail";
 import { AtelierCompanionDrawer, type CompanionTab } from "@/components/AtelierCompanionDrawer";
+import { UnsavedNavigationDialog } from "@/components/UnsavedNavigationDialog";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -56,6 +58,7 @@ import {
 } from "lucide-react";
 import { InlineEdit } from "@/components/InlineEdit";
 import { ShareDialog } from "@/components/ShareDialog";
+import { verifyShareLinkAccess } from "@/lib/shares";
 import { useAuth } from "@/hooks/useAuth";
 import { useGoogleDrive } from "@/lib/google-drive";
 import { toast } from "sonner";
@@ -67,6 +70,7 @@ type ViewerSearch = {
   name?: string;
   subjectId?: string;
   token?: string;
+  key?: string;
 };
 
 export const Route = createFileRoute("/_authenticated/viewer")({
@@ -77,6 +81,7 @@ export const Route = createFileRoute("/_authenticated/viewer")({
     name: typeof search["name"] === "string" ? search["name"] : undefined,
     subjectId: typeof search["subjectId"] === "string" ? search["subjectId"] : undefined,
     token: typeof search["token"] === "string" ? search["token"] : undefined,
+    key: typeof search["key"] === "string" ? search["key"] : undefined,
   }),
 
   head: () => ({
@@ -111,6 +116,13 @@ function ViewerPage() {
   const [isSavingToLibrary, setIsSavingToLibrary] = useState(false);
   const [savedToLibrary, setSavedToLibrary] = useState(false);
   const [isDropOver, setIsDropOver] = useState(false);
+
+  const hasUnsavedLocalFile = Boolean(localFile && !savedToLibrary);
+  const blocker = useBlocker({
+    shouldBlockFn: () => hasUnsavedLocalFile,
+    enableBeforeUnload: hasUnsavedLocalFile,
+    withResolver: true,
+  });
 
   // Optional Companion Panes stay collapsed by default until toggled
   const [leftRailOpen, setLeftRailOpen] = useState<boolean>(false);
@@ -195,6 +207,31 @@ function ViewerPage() {
 
   const hasActiveDocument = Boolean(localFile || effectivePath || fallbackUrl);
   const allowDownload = true;
+
+  const matchedVaultDoc = useMemo(() => {
+    const key = effectivePath || fallbackUrl;
+    if (!key) return undefined;
+    return (documentsQuery.data ?? []).find((d) => d.id === key || d.storage_path === key);
+  }, [documentsQuery.data, effectivePath, fallbackUrl]);
+
+  const docShareAliasIds = useMemo(() => {
+    const list: string[] = [];
+    if (matchedVaultDoc?.id) list.push(matchedVaultDoc.id);
+    if (matchedVaultDoc?.storage_path) list.push(matchedVaultDoc.storage_path);
+    if (effectivePath) list.push(effectivePath);
+    if (fallbackUrl) list.push(fallbackUrl);
+    return Array.from(new Set(list));
+  }, [matchedVaultDoc, effectivePath, fallbackUrl]);
+
+  const shareLinkAccess = useMemo(() => {
+    if (!token) return { valid: true as const };
+    return verifyShareLinkAccess(
+      "document",
+      effectivePath || fallbackUrl || "",
+      token,
+      docShareAliasIds,
+    );
+  }, [token, effectivePath, fallbackUrl, docShareAliasIds]);
 
   const activeSubject: Subject | undefined = useMemo(() => {
     const id = targetSubjectId !== "none" ? targetSubjectId : subjectId;
@@ -381,18 +418,21 @@ function ViewerPage() {
         {hasActiveDocument && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-1.5 shrink-0">
             {/* Left: Rail Toggle, Back, Editable Document Title & Type */}
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <Button
-                type="button"
-                variant={leftRailOpen ? "secondary" : "ghost"}
-                size="icon"
-                className="h-8 w-8 shrink-0"
-                onClick={() => setLeftRailOpen((v) => !v)}
-                title={leftRailOpen ? "Hide Study Library rail" : "Show Study Library rail"}
-                aria-label="Toggle Study Library rail"
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+              <ActionTooltip
+                label={leftRailOpen ? "Hide Study Library rail" : "Show Study Library rail"}
               >
-                <PanelLeft className="h-4 w-4" />
-              </Button>
+                <Button
+                  type="button"
+                  variant={leftRailOpen ? "secondary" : "ghost"}
+                  size="icon"
+                  className="h-8 w-8 shrink-0"
+                  onClick={() => setLeftRailOpen((v) => !v)}
+                  aria-label="Toggle Study Library rail"
+                >
+                  <PanelLeft className="h-4 w-4" />
+                </Button>
+              </ActionTooltip>
 
               <Button
                 type="button"
@@ -474,6 +514,13 @@ function ViewerPage() {
                   <Button
                     size="sm"
                     disabled={isSavingToLibrary || savedToLibrary}
+                    title={
+                      savedToLibrary
+                        ? "Already saved to your PC vault"
+                        : isSavingToLibrary
+                          ? "Saving document to vault…"
+                          : undefined
+                    }
                     onClick={() => void handleSaveToSubjectLibrary()}
                     className="h-7.5 gap-1.5 px-2.5 text-xs"
                   >
@@ -515,28 +562,32 @@ function ViewerPage() {
 
               {(effectivePath || fallbackUrl) && !localFile && (
                 <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShareDialogOpen(true)}
-                    className="h-7.5 px-2 text-xs hidden sm:inline-flex"
-                    title="Share document link"
-                  >
-                    <Share2 className="h-3.5 w-3.5 text-primary" />
-                  </Button>
-                  {allowDownload && (
+                  <ActionTooltip label="Share document link">
                     <Button
-                      asChild
+                      type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-7.5 px-2 text-xs hidden lg:inline-flex"
-                      title="Open source in browser tab"
+                      onClick={() => setShareDialogOpen(true)}
+                      className="h-7.5 px-2 text-xs hidden sm:inline-flex"
+                      aria-label="Share document link"
                     >
-                      <a href={currentTabUrl} target="_blank" rel="noopener noreferrer">
-                        <ExternalLinkIcon className="h-3.5 w-3.5" />
-                      </a>
+                      <Share2 className="h-3.5 w-3.5 text-primary" />
                     </Button>
+                  </ActionTooltip>
+                  {allowDownload && (
+                    <ActionTooltip label="Open source in browser tab">
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="sm"
+                        className="h-7.5 px-2 text-xs hidden lg:inline-flex"
+                        aria-label="Open source in browser tab"
+                      >
+                        <a href={currentTabUrl} target="_blank" rel="noopener noreferrer">
+                          <ExternalLinkIcon className="h-3.5 w-3.5" />
+                        </a>
+                      </Button>
+                    </ActionTooltip>
                   )}
                 </>
               )}
@@ -561,13 +612,13 @@ function ViewerPage() {
 
         {/* Local File Mobile/Tablet Save Bar */}
         {localFile && (
-          <div className="xl:hidden flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-1.5 text-xs shrink-0">
+          <div className="xl:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-2 text-xs shrink-0">
             <span className="truncate font-mono text-[11px] text-muted-foreground">
               {localFile.name} · {formatBytes(localFile.file.size)}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Select value={targetSubjectId} onValueChange={setTargetSubjectId}>
-                <SelectTrigger className="h-7 w-40 text-xs bg-background">
+                <SelectTrigger className="h-7 w-full sm:w-40 text-xs bg-background">
                   <SelectValue placeholder="Assign to Subject" />
                 </SelectTrigger>
                 <SelectContent>
@@ -582,8 +633,15 @@ function ViewerPage() {
               <Button
                 size="sm"
                 disabled={isSavingToLibrary || savedToLibrary}
+                title={
+                  savedToLibrary
+                    ? "Already saved to your PC vault"
+                    : isSavingToLibrary
+                      ? "Saving to vault…"
+                      : undefined
+                }
                 onClick={() => void handleSaveToSubjectLibrary()}
-                className="h-7 text-xs px-2.5"
+                className="h-7 text-xs px-2.5 shrink-0"
               >
                 {savedToLibrary ? "Saved" : "Save"}
               </Button>
@@ -595,7 +653,8 @@ function ViewerPage() {
           open={shareDialogOpen}
           onOpenChange={setShareDialogOpen}
           resourceType="document"
-          resourceId={effectivePath || fallbackUrl || "doc"}
+          resourceId={matchedVaultDoc?.storage_path || effectivePath || fallbackUrl || "doc"}
+          aliasIds={docShareAliasIds}
           resourceTitle={docName}
         />
 
@@ -603,119 +662,153 @@ function ViewerPage() {
         {/* 3-Pane Kamimo PDF Studio Body                                 */}
         {/* ============================================================== */}
         <div className="flex-1 min-h-0 flex overflow-hidden">
-          {hasActiveDocument && leftRailOpen && (
-            <AtelierLibraryRail
-              activePath={effectivePath}
-              activeUrl={fallbackUrl}
-              activeName={localFile?.name || docName}
-              activeSubjectId={activeSubject?.id}
-              onOpenLocalFile={() => void openPickedLocalFile()}
-              onSelectDocument={handleSelectLibraryDocument}
-              onSelectLecture={handleSelectLecture}
-            />
-          )}
+          {!shareLinkAccess.valid ? (
+            <div className="flex-1 flex items-center justify-center p-6">
+              <div className="max-w-md w-full rounded-xl border border-destructive/30 bg-card p-8 text-center space-y-3">
+                <h2 className="font-serif text-xl font-semibold text-foreground">
+                  {shareLinkAccess.reason === "expired"
+                    ? "Document Link Expired"
+                    : "Share Link Revoked"}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {shareLinkAccess.reason === "expired"
+                    ? "This shared document link has reached its expiration date."
+                    : "The owner of this document revoked access for this link."}
+                </p>
+                <div className="pt-2">
+                  <Button asChild variant="outline">
+                    <Link to="/documents">Back to Library</Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {hasActiveDocument && leftRailOpen && (
+                <AtelierLibraryRail
+                  activePath={effectivePath}
+                  activeUrl={fallbackUrl}
+                  activeName={localFile?.name || docName}
+                  activeSubjectId={activeSubject?.id}
+                  onOpenLocalFile={() => void openPickedLocalFile()}
+                  onSelectDocument={handleSelectLibraryDocument}
+                  onSelectLecture={handleSelectLecture}
+                />
+              )}
 
-          {/* Center Reading Desk Canvas */}
-          <div className="flex-1 min-w-0 h-full overflow-hidden bg-background">
-            {localFile ? (
-              isSupportedDocumentFile(localFile.file) ? (
-                <Suspense
-                  fallback={
-                    <div className="h-full flex items-center justify-center p-12">
-                      <ViewerSpinner label="Loading Kamimo PDF…" />
-                    </div>
-                  }
-                >
-                  <AtelierPdfViewer
-                    file={localFile.file}
-                    src={localFile.blobUrl}
-                    docId={`local:${localFile.name}:${localFile.file.size}`}
+              {/* Center Reading Desk Canvas */}
+              <div className="flex-1 min-w-0 h-full overflow-hidden bg-background">
+                {localFile ? (
+                  isSupportedDocumentFile(localFile.file) ? (
+                    <Suspense
+                      fallback={
+                        <div className="h-full flex items-center justify-center p-12">
+                          <ViewerSpinner label="Loading Kamimo PDF…" />
+                        </div>
+                      }
+                    >
+                      <AtelierPdfViewer
+                        file={localFile.file}
+                        src={localFile.blobUrl}
+                        docId={`local:${localFile.name}:${localFile.file.size}`}
+                        name={docName}
+                        className="h-full"
+                        onOpenLocalFile={(picked) => void openPickedLocalFile(picked)}
+                        onImportFromDrive={handleImportFromDrive}
+                        onSaveCopyToPc={() => void handleSaveCopyToPc()}
+                        onExtractedPageText={handleExtractedPageText}
+                        onPageChange={handlePageChange}
+                      />
+                    </Suspense>
+                  ) : (
+                    <DocumentBody
+                      src={localFile.blobUrl}
+                      name={docName}
+                      kind={docKind(localFile.name)}
+                      subjectName={activeSubject?.name}
+                      className="h-full rounded-none border-0"
+                      allowDownload
+                      hideEmbeddedNotes
+                      onOpenLocalFile={() => void openPickedLocalFile()}
+                      onSaveCopyToPc={() => void handleSaveCopyToPc()}
+                      onSaveToLibrary={() => void handleSaveToSubjectLibrary()}
+                      onExtractedPageText={handleExtractedPageText}
+                      onPageChange={handlePageChange}
+                    />
+                  )
+                ) : effectivePath ? (
+                  <StoredFileViewer
+                    path={effectivePath}
+                    fallbackUrl={fallbackUrl}
                     name={docName}
-                    className="h-full"
-                    onOpenLocalFile={(picked) => void openPickedLocalFile(picked)}
+                    subjectName={activeSubject?.name}
+                    shareToken={token}
+                    allowDownload={allowDownload}
+                    onResolvedUrl={setResolvedViewUrl}
+                    onOpenLocalFile={() => void openPickedLocalFile()}
                     onImportFromDrive={handleImportFromDrive}
                     onSaveCopyToPc={() => void handleSaveCopyToPc()}
                     onExtractedPageText={handleExtractedPageText}
                     onPageChange={handlePageChange}
                   />
-                </Suspense>
-              ) : (
-                <DocumentBody
-                  src={localFile.blobUrl}
-                  name={docName}
-                  kind={docKind(localFile.name)}
-                  subjectName={activeSubject?.name}
-                  className="h-full rounded-none border-0"
-                  allowDownload
-                  hideEmbeddedNotes
-                  onOpenLocalFile={() => void openPickedLocalFile()}
-                  onSaveCopyToPc={() => void handleSaveCopyToPc()}
-                  onSaveToLibrary={() => void handleSaveToSubjectLibrary()}
-                  onExtractedPageText={handleExtractedPageText}
-                  onPageChange={handlePageChange}
-                />
-              )
-            ) : effectivePath ? (
-              <StoredFileViewer
-                path={effectivePath}
-                fallbackUrl={fallbackUrl}
-                name={docName}
-                subjectName={activeSubject?.name}
-                shareToken={token}
-                allowDownload={allowDownload}
-                onResolvedUrl={setResolvedViewUrl}
-                onOpenLocalFile={() => void openPickedLocalFile()}
-                onImportFromDrive={handleImportFromDrive}
-                onSaveCopyToPc={() => void handleSaveCopyToPc()}
-                onExtractedPageText={handleExtractedPageText}
-                onPageChange={handlePageChange}
-              />
-            ) : fallbackUrl ? (
-              <LinkViewer
-                url={fallbackUrl}
-                name={docName}
-                subjectName={activeSubject?.name}
-                allowDownload={allowDownload}
-                onOpenLocalFile={() => void openPickedLocalFile()}
-                onImportFromDrive={handleImportFromDrive}
-                onExtractedPageText={handleExtractedPageText}
-                onPageChange={handlePageChange}
-              />
-            ) : (
-              <Suspense
-                fallback={
-                  <div className="h-full flex items-center justify-center p-12">
-                    <ViewerSpinner label="Loading Kamimo PDF…" />
-                  </div>
-                }
-              >
-                <AtelierPdfViewer
-                  className="h-full"
-                  onOpenLocalFile={(picked) => void openPickedLocalFile(picked)}
-                  onImportFromDrive={handleImportFromDrive}
-                  onExtractedPageText={handleExtractedPageText}
-                  onPageChange={handlePageChange}
-                />
-              </Suspense>
-            )}
-          </div>
+                ) : fallbackUrl ? (
+                  <LinkViewer
+                    url={fallbackUrl}
+                    name={docName}
+                    subjectName={activeSubject?.name}
+                    allowDownload={allowDownload}
+                    onOpenLocalFile={() => void openPickedLocalFile()}
+                    onImportFromDrive={handleImportFromDrive}
+                    onExtractedPageText={handleExtractedPageText}
+                    onPageChange={handlePageChange}
+                  />
+                ) : (
+                  <Suspense
+                    fallback={
+                      <div className="h-full flex items-center justify-center p-12">
+                        <ViewerSpinner label="Loading Kamimo PDF…" />
+                      </div>
+                    }
+                  >
+                    <AtelierPdfViewer
+                      className="h-full"
+                      onOpenLocalFile={(picked) => void openPickedLocalFile(picked)}
+                      onImportFromDrive={handleImportFromDrive}
+                      onExtractedPageText={handleExtractedPageText}
+                      onPageChange={handlePageChange}
+                    />
+                  </Suspense>
+                )}
+              </div>
 
-          {hasActiveDocument && rightDrawerOpen && (
-            <AtelierCompanionDrawer
-              activeTab={companionTab}
-              onTabChange={setCompanionTab}
-              docTitle={activeTitle}
-              docKey={activeDocKey}
-              currentPage={pageInfo.current}
-              totalPages={pageInfo.total}
-              extractedPageText={extractedPageText}
-              subject={activeSubject}
-              selectedLecture={selectedLecture}
-              onSelectLecture={(m) => setSelectedLecture(m)}
-            />
+              {hasActiveDocument && rightDrawerOpen && (
+                <AtelierCompanionDrawer
+                  activeTab={companionTab}
+                  onTabChange={setCompanionTab}
+                  docTitle={activeTitle}
+                  docKey={activeDocKey}
+                  currentPage={pageInfo.current}
+                  totalPages={pageInfo.total}
+                  extractedPageText={extractedPageText}
+                  subject={activeSubject}
+                  selectedLecture={selectedLecture}
+                  onSelectLecture={(m) => setSelectedLecture(m)}
+                />
+              )}
+            </>
           )}
         </div>
       </div>
+
+      <UnsavedNavigationDialog
+        open={blocker.status === "blocked"}
+        title="Unsaved local document"
+        description={`"${localFile?.name || docName}" has not been saved to your PC Vault yet. Leaving now will close this preview.`}
+        stayLabel="Stay in reader"
+        leaveLabel="Close & leave"
+        onStay={() => blocker.reset?.()}
+        onLeave={() => blocker.proceed?.()}
+      />
     </AppShell>
   );
 }

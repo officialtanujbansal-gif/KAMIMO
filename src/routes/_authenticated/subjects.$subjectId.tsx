@@ -60,6 +60,7 @@ import {
   getSubjectCollaborators,
   type SharedSubjectRecord,
 } from "@/lib/sharedLibrary";
+import { verifyShareLinkAccess } from "@/lib/shares";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -84,6 +85,8 @@ type BookSortMode = "curated" | "title" | "recent";
 interface SubjectRouteSearchParams {
   shared?: string;
   token?: string;
+  code?: string;
+  pack?: string;
   book?: string;
   chapter?: string;
 }
@@ -94,6 +97,8 @@ export const Route = createFileRoute("/_authenticated/subjects/$subjectId")({
     return {
       shared: typeof search.shared === "string" ? search.shared : undefined,
       token: typeof search.token === "string" ? search.token : undefined,
+      code: typeof search.code === "string" ? search.code : undefined,
+      pack: typeof search.pack === "string" ? search.pack : undefined,
       book: typeof search.book === "string" ? search.book : undefined,
       chapter: typeof search.chapter === "string" ? search.chapter : undefined,
     };
@@ -147,6 +152,7 @@ function SubjectShelfDetail() {
   const publishedRecord = useMemo(() => getPublishedSubjectMeta(subjectId), [subjectId]);
   const [fetchedSharedRecord, setFetchedSharedRecord] = useState<SharedSubjectRecord | null>(null);
   const [isFetchingShared, setIsFetchingShared] = useState(false);
+  const [shareLinkError, setShareLinkError] = useState<string | null>(null);
 
   // Sync URL book/chapter param when navigating from bookmarks or command palette
   useEffect(() => {
@@ -156,13 +162,39 @@ function SubjectShelfDetail() {
     }
   }, [searchParams.book, searchParams.chapter]);
 
-  // Resolve shared subject record locally if opened via share code/token
+  // Resolve shared subject record locally (or from portable ?pack= payload) and check token revocation
   useEffect(() => {
-    if (!subjectId || dbSubject.data) return;
+    if (!subjectId) return;
+    const isOwnerLocally =
+      Boolean(dbSubject.data) && (!user?.id || dbSubject.data?.user_id === user.id);
+
+    if (!isOwnerLocally && searchParams.token) {
+      const check = verifyShareLinkAccess("subject", subjectId, searchParams.token, [
+        searchParams.code || "",
+      ]);
+      if (!check.valid) {
+        setShareLinkError(
+          check.reason === "expired"
+            ? "This share link has expired."
+            : "This share link has been revoked by the owner.",
+        );
+        return;
+      }
+    }
+
+    setShareLinkError(null);
+    if (dbSubject.data && isOwnerLocally) return;
+
     let cancelled = false;
     setIsFetchingShared(true);
 
-    lookupSharedSubject(searchParams.token || subjectId)
+    const lookupTarget =
+      typeof window !== "undefined" &&
+      (searchParams.pack || searchParams.code || searchParams.token)
+        ? window.location.href
+        : subjectId;
+
+    lookupSharedSubject(lookupTarget)
       .then((rec) => {
         if (cancelled) return;
         if (rec) {
@@ -170,7 +202,11 @@ function SubjectShelfDetail() {
           addRetrievedSubject(rec);
         }
       })
-      .catch(() => undefined)
+      .catch((err) => {
+        if (!cancelled && err instanceof Error) {
+          setShareLinkError(err.message);
+        }
+      })
       .finally(() => {
         if (!cancelled) setIsFetchingShared(false);
       });
@@ -178,7 +214,14 @@ function SubjectShelfDetail() {
     return () => {
       cancelled = true;
     };
-  }, [subjectId, searchParams.token, dbSubject.data]);
+  }, [
+    subjectId,
+    searchParams.token,
+    searchParams.code,
+    searchParams.pack,
+    dbSubject.data,
+    user?.id,
+  ]);
 
   const sharedCandidate = fetchedSharedRecord || retrievedRecord || publishedRecord;
 
@@ -454,16 +497,19 @@ function SubjectShelfDetail() {
     );
   }
 
-  if (accessEvaluation.isRevoked && !accessEvaluation.isOwner) {
+  if ((accessEvaluation.isRevoked || shareLinkError) && !accessEvaluation.isOwner) {
     return (
       <AppShell>
         <div className="max-w-xl mx-auto my-12 rounded-xl border border-destructive/30 bg-card p-8 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-4">
             <UserX className="h-6 w-6" />
           </div>
-          <h2 className="font-serif text-xl font-semibold text-foreground">Access Revoked</h2>
+          <h2 className="font-serif text-xl font-semibold text-foreground">
+            {shareLinkError ? "Share Link Unavailable" : "Access Revoked"}
+          </h2>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            The owner of this shared shelf ({ownerName}) has restricted your access.
+            {shareLinkError ||
+              `The owner of this shared shelf (${ownerName}) has restricted your access.`}
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Button asChild variant="outline">
@@ -654,27 +700,27 @@ function SubjectShelfDetail() {
             onFileDragLeave={() => setIsDragOverDropzone(false)}
             onFileDrop={handleFileDrop}
             headerSlot={
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+              <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <BackButton
                     label={parentBackLabel}
                     to={parentBackTo}
-                    className="comic-caption-box-subtle mb-0 px-3 py-1.5 text-[11px] hover:brightness-105 shrink-0"
+                    className="comic-caption-box-subtle mb-0 px-2.5 py-1.5 text-[11px] hover:brightness-105 shrink-0"
                   />
-                  <div className="flex items-center gap-2 min-w-0 rounded-[8px] border border-white/15 bg-[rgba(12,10,22,0.72)] px-3 py-1 backdrop-blur-md">
+                  <div className="flex items-center gap-2 min-w-0 rounded-[8px] border border-white/15 bg-[rgba(12,10,22,0.72)] px-2.5 py-1 backdrop-blur-md">
                     <BrassShelfPlaque
                       label={isReceiver ? "Borrowed Shelf" : "Subject Shelf"}
                       accentColor={activeSubject.color}
                     />
                     {isReadOnly ? (
-                      <h1 className="comic-shelf-title text-sm sm:text-base font-bold text-[#fdf7ec] truncate max-w-[200px] sm:max-w-[300px]">
+                      <h1 className="comic-shelf-title text-sm sm:text-base font-bold text-[#fdf7ec] truncate max-w-[180px] lg:max-w-[260px]">
                         {activeSubject.name}
                       </h1>
                     ) : (
                       <InlineEdit
                         value={activeSubject.name}
                         label="Shelf title"
-                        className="comic-shelf-title text-sm sm:text-base font-bold text-[#fdf7ec] hover:bg-white/10 px-1.5 py-0.5 rounded truncate max-w-[200px] sm:max-w-[300px]"
+                        className="comic-shelf-title text-sm sm:text-base font-bold text-[#fdf7ec] hover:bg-white/10 px-1.5 py-0.5 rounded truncate max-w-[180px] lg:max-w-[260px]"
                         inputClassName="comic-input-clean font-serif text-base max-w-xs"
                         onSave={async (nextName) => {
                           if (!nextName || nextName === activeSubject.name) return;
@@ -683,7 +729,7 @@ function SubjectShelfDetail() {
                         }}
                       />
                     )}
-                    <span className="hidden lg:inline font-mono text-[10px] text-[#f3e6cf]/80 tabular-nums shrink-0">
+                    <span className="hidden xl:inline font-mono text-[10px] text-[#f3e6cf]/80 tabular-nums shrink-0">
                       {books.length} {books.length === 1 ? "book" : "books"}
                       {books.length > 0 ? ` · ${progress.percent}%` : ""}
                     </span>

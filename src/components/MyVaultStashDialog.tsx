@@ -204,7 +204,7 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto border-border/80 bg-card p-6 shadow-xl">
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto border-border/80 bg-card p-4 sm:p-6 shadow-xl">
         <DialogHeader className="space-y-1.5 pb-3 border-b border-border/60">
           {/* Sticker cluster header */}
           <div className="flex items-center justify-between flex-wrap gap-2">
@@ -306,6 +306,7 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
                 variant="outline"
                 size="sm"
                 disabled={drive.isLoading}
+                title={drive.isLoading ? "Connecting to Google Drive…" : undefined}
                 onClick={() => {
                   void drive
                     .connect(email || undefined)
@@ -347,6 +348,7 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
               variant="outline"
               onClick={handleExportBackup}
               disabled={isExporting}
+              title={isExporting ? "Preparing backup download…" : undefined}
               className="h-auto py-2.5 px-3 flex items-start gap-2.5 justify-start text-left border-border/80 hover:border-primary/50 hover:bg-primary/5 transition-all group"
             >
               <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
@@ -412,6 +414,13 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
               variant="outline"
               onClick={() => void handleClearCache()}
               disabled={isClearing || cachedFileCount === 0}
+              title={
+                isClearing
+                  ? "Clearing offline cache…"
+                  : cachedFileCount === 0
+                    ? "Offline document cache is already empty"
+                    : undefined
+              }
               className="h-auto py-2.5 px-3 flex items-start gap-2.5 justify-start text-left border-border/80 hover:border-destructive/50 hover:bg-destructive/5 transition-all group"
             >
               <div className="h-8 w-8 rounded-lg bg-destructive/10 text-destructive flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">

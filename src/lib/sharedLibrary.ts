@@ -1,4 +1,5 @@
-import type { Subject, Material } from "@/lib/atheneum";
+import type { Material, Subject } from "@/lib/atheneum";
+import { verifyShareLinkAccess } from "@/lib/shares";
 
 export type AccessRole = "viewer" | "contributor" | "editor";
 
@@ -28,6 +29,7 @@ export async function lookupUserProfileById(targetUserId: string): Promise<{
 export interface SharedSubjectRecord {
   id: string;
   shareCode: string;
+  shareToken?: string;
   name: string;
   description: string | null;
   color: string;
@@ -116,11 +118,154 @@ function stripPrivateMaterialFields(materials: Material[]): Material[] {
   }));
 }
 
+function toBase64UrlUtf8(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function fromBase64UrlUtf8(encoded: string): string {
+  const padded = encoded.replace(/-/g, "+").replace(/_/g, "/");
+  const padLen = (4 - (padded.length % 4)) % 4;
+  const binary = atob(padded + "=".repeat(padLen));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+interface CompactSharePack {
+  v: 1;
+  id: string;
+  sc: string;
+  n: string;
+  d: string | null;
+  c: string;
+  oid: string;
+  on: string;
+  sa: string;
+  dr?: AccessRole;
+  m?: Array<{
+    id: string;
+    k: Material["kind"];
+    t: string;
+    u: string | null;
+    yt?: string | null;
+    pl?: string | null;
+  }>;
+}
+
+/**
+ * Encodes a self-contained URL-safe snapshot of a shared subject (stripping private progress/notes
+ * and bulky data: URIs) so shareable links work across browsers, incognito tabs, and peer devices.
+ */
+export function encodeSharePack(record: SharedSubjectRecord): string {
+  try {
+    const compactMaterials = (record.materials ?? []).slice(0, 60).map((m) => ({
+      id: m.id,
+      k: m.kind,
+      t: m.title,
+      u: m.url && m.url.startsWith("data:") ? null : m.url,
+      ...(m.youtube_id ? { yt: m.youtube_id } : {}),
+      ...(m.playlist_id ? { pl: m.playlist_id } : {}),
+    }));
+
+    const payload: CompactSharePack = {
+      v: 1,
+      id: record.id,
+      sc: record.shareCode || generateShareCode(record.id),
+      n: record.name,
+      d: record.description || null,
+      c: record.color || "#2563EB",
+      oid: record.ownerId,
+      on: record.ownerName || "Scholar",
+      sa: record.sharedAt || new Date().toISOString(),
+      dr: record.defaultAccessRole || "viewer",
+      m: compactMaterials,
+    };
+
+    const encoded = toBase64UrlUtf8(JSON.stringify(payload));
+    if (encoded.length > 7500) {
+      // Fall back to omitting overflow materials so URL length remains universally valid
+      payload.m = compactMaterials.slice(0, 20);
+      return toBase64UrlUtf8(JSON.stringify(payload));
+    }
+    return encoded;
+  } catch {
+    return "";
+  }
+}
+
+export function decodeSharePack(encoded: string): SharedSubjectRecord | null {
+  if (!encoded?.trim()) return null;
+  try {
+    const parsed = JSON.parse(fromBase64UrlUtf8(encoded.trim())) as Partial<CompactSharePack>;
+    if (!parsed || typeof parsed.id !== "string" || typeof parsed.n !== "string") {
+      return null;
+    }
+    const shareCode = parsed.sc || generateShareCode(parsed.id);
+    const materials: Material[] = Array.isArray(parsed.m)
+      ? parsed.m.map((item) => ({
+          id: item.id,
+          user_id: parsed.oid || "peer-owner",
+          subject_id: parsed.id!,
+          kind: item.k || "document",
+          title: item.t || "Untitled",
+          url: item.u ?? "",
+          youtube_id: item.yt ?? null,
+          playlist_id: item.pl ?? null,
+          watched: false,
+          progress_seconds: 0,
+          duration_seconds: 0,
+          playlist_index: 0,
+          playlist_video_id: null,
+          notes: "",
+          created_at: parsed.sa || new Date().toISOString(),
+        }))
+      : [];
+
+    return {
+      id: parsed.id,
+      shareCode,
+      name: parsed.n,
+      description: parsed.d ?? null,
+      color: parsed.c || "#2563EB",
+      ownerId: parsed.oid || "peer-owner",
+      ownerName: parsed.on || "Scholar",
+      sharedAt: parsed.sa || new Date().toISOString(),
+      materials,
+      collaborators: [],
+      defaultAccessRole: parsed.dr || "viewer",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function registerSharedAliases(
+  record: SharedSubjectRecord,
+  extraKeys: Array<string | undefined | null> = [],
+) {
+  const registry = getSharedRegistry();
+  const keys = [record.id, record.shareCode, record.shareCode?.toUpperCase(), ...extraKeys];
+  for (const key of keys) {
+    if (key && key.trim()) {
+      registry[key.trim()] = record;
+    }
+  }
+  saveSharedRegistry(registry);
+}
+
 export function publishSharedSubject(
   subject: Subject,
   materials: Material[] = [],
   ownerName = "Scholar",
   defaultAccessRole: AccessRole = "viewer",
+  shareToken?: string | null,
 ): SharedSubjectRecord {
   const registry = getSharedRegistry();
   const shareCode = generateShareCode(subject.id);
@@ -130,6 +275,7 @@ export function publishSharedSubject(
   const record: SharedSubjectRecord = {
     id: subject.id,
     shareCode,
+    shareToken: shareToken || existing?.shareToken,
     name: subject.name,
     description: subject.description,
     color: subject.color,
@@ -141,10 +287,50 @@ export function publishSharedSubject(
     defaultAccessRole: existing?.defaultAccessRole || defaultAccessRole,
   };
 
-  registry[subject.id] = record;
-  registry[shareCode] = record;
-  saveSharedRegistry(registry);
+  registerSharedAliases(record, [shareToken, record.shareToken]);
   return record;
+}
+
+export function buildSubjectShareUrl(params: {
+  subjectId: string;
+  shareCode?: string;
+  token?: string;
+  record?: SharedSubjectRecord | null;
+  origin?: string;
+}): string {
+  const baseOrigin = params.origin || (typeof window !== "undefined" ? window.location.origin : "");
+  const query = new URLSearchParams();
+  const code = params.shareCode || params.record?.shareCode || generateShareCode(params.subjectId);
+  query.set("code", code);
+  if (params.token) {
+    query.set("token", params.token);
+  }
+  if (params.record) {
+    const pack = encodeSharePack(params.record);
+    if (pack) {
+      query.set("pack", pack);
+    }
+  }
+  return `${baseOrigin}/subjects/${encodeURIComponent(params.subjectId)}?${query.toString()}`;
+}
+
+export function buildRetrieveShareUrl(params: {
+  record: SharedSubjectRecord;
+  token?: string;
+  origin?: string;
+}): string {
+  const baseOrigin = params.origin || (typeof window !== "undefined" ? window.location.origin : "");
+  const code = params.record.shareCode || generateShareCode(params.record.id);
+  const query = new URLSearchParams();
+  query.set("retrieve", code);
+  if (params.token) {
+    query.set("token", params.token);
+  }
+  const pack = encodeSharePack(params.record);
+  if (pack) {
+    query.set("pack", pack);
+  }
+  return `${baseOrigin}/shared?${query.toString()}`;
 }
 
 export function unpublishSharedSubject(subjectId: string) {
@@ -152,19 +338,24 @@ export function unpublishSharedSubject(subjectId: string) {
   const existing = registry[subjectId];
   if (existing) {
     delete registry[existing.shareCode];
+    delete registry[existing.shareCode.toUpperCase()];
+    if (existing.shareToken) delete registry[existing.shareToken];
   }
   delete registry[subjectId];
   saveSharedRegistry(registry);
 }
 
 export function getPublishedSubjectMeta(subjectId: string): SharedSubjectRecord | null {
+  if (!subjectId?.trim()) return null;
+  const clean = subjectId.trim();
   const registry = getSharedRegistry();
-  if (registry[subjectId]) return registry[subjectId];
-  if (registry[subjectId.toUpperCase()]) return registry[subjectId.toUpperCase()];
+  if (registry[clean]) return registry[clean];
+  if (registry[clean.toUpperCase()]) return registry[clean.toUpperCase()];
   for (const val of Object.values(registry)) {
     if (
-      val.id === subjectId ||
-      (val.shareCode && val.shareCode.toUpperCase() === subjectId.toUpperCase())
+      val.id === clean ||
+      val.shareToken === clean ||
+      (val.shareCode && val.shareCode.toUpperCase() === clean.toUpperCase())
     ) {
       return val;
     }
@@ -184,12 +375,7 @@ export function saveSubjectCollaborators(subjectId: string, collaborators: Subje
   if (!subject) return;
 
   subject.collaborators = collaborators;
-  registry[subject.id] = subject;
-  if (subject.shareCode) {
-    registry[subject.shareCode] = subject;
-    registry[subject.shareCode.toUpperCase()] = subject;
-  }
-  saveSharedRegistry(registry);
+  registerSharedAliases(subject, [subject.shareToken]);
 }
 
 export async function updateCollaboratorRole(
@@ -450,55 +636,158 @@ function saveRetrievedSharedSubjects(list: SharedSubjectRecord[]) {
   }
 }
 
-export function parseShareInput(input: string): string {
+export interface ParsedShareLookup {
+  primaryKey: string;
+  candidateKeys: string[];
+  token?: string;
+  code?: string;
+  subjectId?: string;
+  packRecord: SharedSubjectRecord | null;
+}
+
+export function extractShareLookupInfo(input: string): ParsedShareLookup {
   const trimmed = input.trim();
-  if (!trimmed) return "";
+  if (!trimmed) {
+    return { primaryKey: "", candidateKeys: [], packRecord: null };
+  }
+
+  const candidates: string[] = [];
+  let token: string | undefined;
+  let code: string | undefined;
+  let subjectId: string | undefined;
+  let packRecord: SharedSubjectRecord | null = null;
+
+  const pushKey = (val?: string | null) => {
+    const clean = val?.trim();
+    if (clean && !candidates.includes(clean)) {
+      candidates.push(clean);
+    }
+  };
 
   try {
-    if (trimmed.includes("://") || trimmed.startsWith("/")) {
+    const looksLikeUrl =
+      trimmed.includes("://") ||
+      trimmed.startsWith("/") ||
+      trimmed.includes("?") ||
+      trimmed.includes("&");
+    if (looksLikeUrl) {
+      const normalized =
+        trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/")
+          ? trimmed
+          : `/?${trimmed.replace(/^\?/, "")}`;
       const url = new URL(
-        trimmed,
+        normalized,
         typeof window !== "undefined" ? window.location.origin : "http://localhost",
       );
-      const tokenParam =
-        url.searchParams.get("token") ||
-        url.searchParams.get("retrieve") ||
-        url.searchParams.get("code") ||
-        url.searchParams.get("id") ||
-        url.searchParams.get("subjectId") ||
-        url.searchParams.get("subject");
-      if (tokenParam) return tokenParam.trim();
+
+      const packParam =
+        url.searchParams.get("pack") ||
+        (url.hash.startsWith("#pack=") ? url.hash.slice("#pack=".length) : null);
+      if (packParam) {
+        packRecord = decodeSharePack(decodeURIComponent(packParam));
+      }
 
       const pathSegments = url.pathname.split("/").filter(Boolean);
       const subjectsIdx = pathSegments.indexOf("subjects");
-      const nextSub = subjectsIdx >= 0 ? pathSegments[subjectsIdx + 1] : undefined;
-      if (nextSub) return nextSub.trim();
-
+      const pathSubject =
+        subjectsIdx >= 0 && pathSegments[subjectsIdx + 1]
+          ? decodeURIComponent(pathSegments[subjectsIdx + 1]!)
+          : undefined;
       const sharedIdx = pathSegments.indexOf("shared");
-      const nextShared = sharedIdx >= 0 ? pathSegments[sharedIdx + 1] : undefined;
-      if (nextShared) return nextShared.trim();
+      const pathShared =
+        sharedIdx >= 0 && pathSegments[sharedIdx + 1]
+          ? decodeURIComponent(pathSegments[sharedIdx + 1]!)
+          : undefined;
+
+      const paramId =
+        url.searchParams.get("subjectId") ||
+        url.searchParams.get("subject") ||
+        url.searchParams.get("id") ||
+        pathSubject;
+      const paramCode = url.searchParams.get("code") || url.searchParams.get("retrieve");
+      const paramToken = url.searchParams.get("token");
+
+      if (paramId) subjectId = paramId.trim();
+      if (paramCode) code = paramCode.trim();
+      if (paramToken) token = paramToken.trim();
+
+      pushKey(paramId);
+      pushKey(paramCode);
+      pushKey(pathShared);
+      pushKey(paramToken);
+      if (packRecord) {
+        pushKey(packRecord.id);
+        pushKey(packRecord.shareCode);
+      }
     }
   } catch {
-    // Fall back to raw string
+    // Fall back to raw token/key handling
   }
 
-  return trimmed;
+  pushKey(trimmed);
+
+  return {
+    primaryKey: code || subjectId || packRecord?.shareCode || packRecord?.id || token || trimmed,
+    candidateKeys: candidates,
+    token,
+    code,
+    subjectId,
+    packRecord,
+  };
+}
+
+export function parseShareInput(input: string): string {
+  return extractShareLookupInfo(input).primaryKey;
 }
 
 export async function lookupSharedSubject(input: string): Promise<SharedSubjectRecord | null> {
-  const lookupKey = parseShareInput(input);
-  if (!lookupKey) return null;
-  return getPublishedSubjectMeta(lookupKey);
+  const info = extractShareLookupInfo(input);
+  if (info.candidateKeys.length === 0 && !info.packRecord) return null;
+
+  let resolved: SharedSubjectRecord | null = null;
+  for (const key of info.candidateKeys) {
+    resolved = getPublishedSubjectMeta(key) || getRetrievedSubject(key);
+    if (resolved) break;
+  }
+
+  if (!resolved && info.packRecord) {
+    resolved = info.packRecord;
+    registerSharedAliases(resolved, [info.token]);
+  }
+
+  if (!resolved) return null;
+
+  // Enforce revocation / expiry if a bearer token was supplied
+  if (info.token) {
+    const check = verifyShareLinkAccess("subject", resolved.id, info.token, [resolved.shareCode]);
+    if (!check.valid) {
+      throw new Error(
+        check.reason === "expired"
+          ? "This share link has expired."
+          : "This share link has been revoked by the owner.",
+      );
+    }
+  }
+
+  return resolved;
 }
 
 export function addRetrievedSubject(record: SharedSubjectRecord): boolean {
+  registerSharedAliases(record, [record.shareToken]);
   const list = getRetrievedSharedSubjects();
   const existingIdx = list.findIndex((s) => s.id === record.id);
   if (existingIdx >= 0) {
     const existing = list[existingIdx];
     list[existingIdx] = {
       ...record,
-      collaborators: record.collaborators || existing?.collaborators || [],
+      materials:
+        record.materials && record.materials.length > 0
+          ? record.materials
+          : existing?.materials || [],
+      collaborators:
+        record.collaborators && record.collaborators.length > 0
+          ? record.collaborators
+          : existing?.collaborators || [],
     };
   } else {
     list.unshift(record);
@@ -526,6 +815,7 @@ export function getRetrievedSubject(subjectId: string): SharedSubjectRecord | nu
     list.find(
       (s) =>
         s.id === subjectId ||
+        s.shareToken === subjectId ||
         (s.shareCode && s.shareCode.toUpperCase() === subjectId.toUpperCase()),
     ) || null
   );

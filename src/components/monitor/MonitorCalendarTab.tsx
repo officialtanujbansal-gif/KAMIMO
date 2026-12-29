@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Clock, ExternalLink, Loader2, MapPin, RefreshCw, Video } from "lucide-react";
+import {
+  CalendarDays,
+  Clock,
+  ExternalLink,
+  Loader2,
+  MapPin,
+  RefreshCw,
+  RotateCcw,
+  Video,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import { fetchGoogleWorkspaceJson, WorkspaceAuthError } from "@/lib/workspaceAuth";
 import { GoogleConnectCard } from "@/components/monitor/GoogleSignInCard";
 import { cn } from "@/lib/utils";
@@ -111,15 +121,20 @@ export function MonitorCalendarTab({
           <span>Upcoming Events</span>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void loadEvents()}
-            className="h-8 border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-          </Button>
+          <ActionTooltip label={loading ? "Refreshing events…" : "Refresh Calendar events"}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={loading}
+              aria-label="Refresh calendar events"
+              title={loading ? "Refreshing events…" : "Refresh Calendar events"}
+              onClick={() => void loadEvents()}
+              className="h-8 border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            </Button>
+          </ActionTooltip>
           <a
             href="https://calendar.google.com/"
             target="_blank"
@@ -133,15 +148,28 @@ export function MonitorCalendarTab({
       </div>
 
       {error && (
-        <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2">
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-2"
+        >
           <span>{error}</span>
-          <button
-            type="button"
-            onClick={onConnect}
-            className="underline font-semibold cursor-pointer shrink-0"
-          >
-            Reconnect
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void loadEvents()}
+              className="inline-flex items-center gap-1 rounded-md border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-400/25 cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Retry</span>
+            </button>
+            <button
+              type="button"
+              onClick={onConnect}
+              className="underline font-semibold cursor-pointer"
+            >
+              Reconnect
+            </button>
+          </div>
         </div>
       )}
 
@@ -152,7 +180,7 @@ export function MonitorCalendarTab({
             <span>Loading your calendar…</span>
           </div>
         ) : events.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-400">
+          <div className="py-12 text-center text-xs text-slate-300">
             No upcoming events found on your primary calendar.
           </div>
         ) : (
@@ -169,8 +197,8 @@ export function MonitorCalendarTab({
                       {dayLabel}
                     </span>
                     {timeLabel && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-300">
-                        <Clock className="h-3 w-3 text-slate-400" />
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-200">
+                        <Clock className="h-3 w-3 text-slate-300" />
                         {timeLabel}
                       </span>
                     )}
@@ -179,7 +207,7 @@ export function MonitorCalendarTab({
                     {ev.summary || "(Untitled event)"}
                   </p>
                   {ev.location && (
-                    <p className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                    <p className="inline-flex items-center gap-1 text-[11px] text-slate-300">
                       <MapPin className="h-3 w-3 shrink-0" />
                       <span className="truncate">{ev.location}</span>
                     </p>
@@ -199,15 +227,17 @@ export function MonitorCalendarTab({
                     </a>
                   )}
                   {ev.htmlLink && (
-                    <a
-                      href={ev.htmlLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="Open event in Google Calendar"
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
+                    <ActionTooltip label="Open event in Google Calendar">
+                      <a
+                        href={ev.htmlLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${ev.summary || "event"} in Google Calendar`}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </ActionTooltip>
                   )}
                 </div>
               </div>

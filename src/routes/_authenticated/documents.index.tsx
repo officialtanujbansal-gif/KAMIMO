@@ -20,6 +20,7 @@ import {
 import { saveBlobDirectlyToPc } from "@/lib/pcStorage";
 import { docKind, googleViewerTabUrl } from "@/lib/viewer";
 import { BackButton } from "@/components/BackButton";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,15 +32,32 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  retrieveUserDataFromGoogleDrive,
+  scanSameUserDriveVault,
+  type DriveVaultScanResult,
+} from "@/lib/driveSync";
 import { toast } from "sonner";
 import {
   ArrowLeft,
   ArrowUpDown,
   BookOpen,
+  Cloud,
   Download,
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  Loader2,
+  RefreshCw,
   Trash2,
   Upload,
   Share2,
@@ -69,12 +87,66 @@ export const Route = createFileRoute("/_authenticated/documents/")({
 });
 
 function DocumentCollection() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [sortMode, setSortMode] = useState<DocumentSortMode>("recent");
   const documents = useDocuments(null, sortMode);
   const remove = useDeleteDocument();
   const [sharingDoc, setSharingDoc] = useState<DocumentRow | null>(null);
+  const [driveModalOpen, setDriveModalOpen] = useState(false);
+  const [driveScan, setDriveScan] = useState<DriveVaultScanResult | null>(null);
+  const [selectedSnapshotId, setSelectedSnapshotId] = useState<string>("");
+  const [isScanningDrive, setIsScanningDrive] = useState(false);
+  const [isRetrievingDrive, setIsRetrievingDrive] = useState(false);
+  const [confirmRetrieveOpen, setConfirmRetrieveOpen] = useState(false);
   const rows = documents.data ?? [];
   const totalBytes = rows.reduce((sum, r) => sum + (r.size_bytes || 0), 0);
+
+  async function handleOpenDriveModal() {
+    setDriveModalOpen(true);
+    if (!driveScan) {
+      await handleScanDrive();
+    }
+  }
+
+  async function handleScanDrive(promptSelect = false) {
+    setIsScanningDrive(true);
+    try {
+      const scan = await scanSameUserDriveVault({
+        expectedUserEmail: user?.email || null,
+        promptAccountSelect: promptSelect,
+      });
+      setDriveScan(scan);
+      setSelectedSnapshotId(scan.snapshots[0]?.id || "");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not scan your Google Drive files.");
+    } finally {
+      setIsScanningDrive(false);
+    }
+  }
+
+  async function handleConfirmDriveRetrieve() {
+    if (!user?.id) return;
+    setConfirmRetrieveOpen(false);
+    setIsRetrievingDrive(true);
+    try {
+      const res = await retrieveUserDataFromGoogleDrive({
+        userId: user.id,
+        expectedUserEmail: user.email || null,
+        snapshotFileId: selectedSnapshotId || null,
+        importFolderFiles: true,
+      });
+      await queryClient.invalidateQueries();
+      setDriveModalOpen(false);
+      toast.success(
+        `Retrieved from ${res.account.emailAddress || "Google Drive"}: ${res.driveFilesImported} Drive file(s) & ${res.subjectsCount} subject(s).`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to retrieve Drive files.");
+    } finally {
+      setIsRetrievingDrive(false);
+    }
+  }
 
   async function saveCopyToPc(doc: DocumentRow) {
     try {
@@ -111,6 +183,15 @@ function DocumentCollection() {
           <ArrowLeft className="h-4 w-4" /> Import files
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleOpenDriveModal()}
+            className="gap-1.5 rounded-full px-4"
+          >
+            <Cloud className="h-3.5 w-3.5 text-primary" /> Retrieve from Drive
+          </Button>
           <Button asChild size="sm" className="atheneum-vault-btn gap-1.5 rounded-full px-4">
             <Link to="/documents/upload">
               <Upload className="h-3.5 w-3.5" /> Import files
@@ -319,10 +400,156 @@ function DocumentCollection() {
           open={Boolean(sharingDoc)}
           onOpenChange={(open) => !open && setSharingDoc(null)}
           resourceType="document"
-          resourceId={sharingDoc.id}
+          resourceId={sharingDoc.storage_path || sharingDoc.id}
+          aliasIds={[sharingDoc.id, sharingDoc.storage_path]}
           resourceTitle={sharingDoc.name}
         />
       )}
+
+      <Dialog open={driveModalOpen} onOpenChange={setDriveModalOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif flex items-center gap-2">
+              <Cloud className="h-5 w-5 text-primary" /> Retrieve Same-User Drive Files
+            </DialogTitle>
+            <DialogDescription>
+              Restore your study library and import PDFs stored in the Google Drive{" "}
+              <strong>Atheneum</strong> folder belonging to{" "}
+              <span className="font-mono text-foreground">{user?.email || "your account"}</span>.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">
+                {driveScan
+                  ? `Verified: ${driveScan.account.emailAddress || "Google Drive"}`
+                  : "Scan your Google Drive to list saved snapshots and study files."}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleScanDrive(true)}
+                disabled={isScanningDrive || isRetrievingDrive}
+                className="h-8 gap-1.5 text-xs shrink-0"
+              >
+                {isScanningDrive ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                <span>{driveScan ? "Switch / Rescan" : "Scan Drive"}</span>
+              </Button>
+            </div>
+
+            {isScanningDrive && !driveScan ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                <span>Scanning your Google Drive vault…</span>
+              </div>
+            ) : driveScan ? (
+              <div className="space-y-3 rounded-lg border border-border/80 bg-muted/30 p-3">
+                {driveScan.snapshots.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="font-medium text-foreground">Vault Backup Snapshot</p>
+                    <Select value={selectedSnapshotId} onValueChange={setSelectedSnapshotId}>
+                      <SelectTrigger className="h-8 text-xs bg-card">
+                        <SelectValue placeholder="Choose backup snapshot" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {driveScan.snapshots.map((snap) => (
+                          <SelectItem key={snap.id} value={snap.id}>
+                            {snap.name}
+                            {snap.modifiedTime
+                              ? ` · ${new Date(snap.modifiedTime).toLocaleDateString()}`
+                              : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <p className="font-medium text-foreground">
+                    Drive Study Files ({driveScan.studyFiles.length})
+                  </p>
+                  {driveScan.studyFiles.length === 0 ? (
+                    <p className="text-muted-foreground">
+                      No PDFs or documents found inside your Google Drive Atheneum folder yet.
+                    </p>
+                  ) : (
+                    <ul className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                      {driveScan.studyFiles.map((f) => (
+                        <li
+                          key={f.id}
+                          className="flex items-center justify-between gap-2 rounded border border-border/60 bg-card/70 px-2.5 py-1.5"
+                        >
+                          <span className="truncate font-medium text-foreground">{f.name}</span>
+                          {f.size && (
+                            <span className="font-mono text-[10px] text-muted-foreground shrink-0">
+                              {formatBytes(Number(f.size))}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDriveModalOpen(false)}
+              disabled={isRetrievingDrive}
+            >
+              Close
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                isScanningDrive ||
+                isRetrievingDrive ||
+                !driveScan ||
+                (driveScan.snapshots.length === 0 && driveScan.studyFiles.length === 0)
+              }
+              onClick={() => setConfirmRetrieveOpen(true)}
+              className="gap-1.5"
+            >
+              {isRetrievingDrive ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              <span>Retrieve &amp; Import</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={confirmRetrieveOpen} onOpenChange={setConfirmRetrieveOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Google Drive Retrieval</AlertDialogTitle>
+            <AlertDialogDescription>
+              Restore your Kamimo data and import {driveScan?.studyFiles.length ?? 0} Drive file(s)
+              from {driveScan?.account.emailAddress || user?.email || "your Google Drive"} onto this
+              device?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleConfirmDriveRetrieve()}>
+              Retrieve to Device
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

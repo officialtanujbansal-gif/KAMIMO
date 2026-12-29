@@ -1,6 +1,8 @@
 import { useRef, useState, useMemo } from "react";
-import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate, useSearch } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
+import { UnsavedNavigationDialog } from "@/components/UnsavedNavigationDialog";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -139,6 +141,15 @@ function UploadDashboard() {
 
   const validFilesCount = queue.filter((i) => i.status === "ready").length;
   const errorFilesCount = queue.filter((i) => i.status === "error").length;
+  const hasPendingQueue =
+    isUploading ||
+    queue.some((i) => i.status === "ready" || i.status === "uploading" || i.status === "error");
+
+  const blocker = useBlocker({
+    shouldBlockFn: () => hasPendingQueue,
+    enableBeforeUnload: hasPendingQueue,
+    withResolver: true,
+  });
 
   async function handleImport() {
     const readyItems = queue.filter((i) => i.status === "ready");
@@ -301,7 +312,7 @@ function UploadDashboard() {
       <BackButton label="Back to Documents Vault" to="/documents" />
       <section className="atheneum-bento-card mb-8 overflow-hidden">
         <div aria-hidden="true" className="atheneum-prismatic-rule h-[2.5px] w-full" />
-        <div className="p-6 sm:p-7 flex flex-wrap items-center justify-between gap-3">
+        <div className="p-4 sm:p-7 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-primary">
               The archive desk
@@ -419,6 +430,13 @@ function UploadDashboard() {
                 size="sm"
                 onClick={() => inputRef.current?.click()}
                 disabled={isUploading || isPickingDrive}
+                title={
+                  isUploading
+                    ? "Wait for the current upload to finish"
+                    : isPickingDrive
+                      ? "Google Drive picker is open"
+                      : undefined
+                }
               >
                 Choose files to upload
               </Button>
@@ -428,6 +446,15 @@ function UploadDashboard() {
                 size="sm"
                 onClick={() => void handlePickFromDrive()}
                 disabled={isUploading || isPickingDrive || drive.isLoading}
+                title={
+                  isUploading
+                    ? "Wait for the current upload to finish"
+                    : isPickingDrive
+                      ? "Importing selected Drive files…"
+                      : drive.isLoading
+                        ? "Connecting to Google Drive…"
+                        : undefined
+                }
                 className="gap-1.5"
               >
                 {isPickingDrive ? (
@@ -585,15 +612,17 @@ function UploadDashboard() {
                           <span className="font-mono text-[11px] text-destructive">Failed</span>
                         )}
                         {!isUploading && item.status !== "uploading" && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                            onClick={() => removeQueueItem(item.id)}
-                            aria-label={`Remove ${item.file.name}`}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
+                          <ActionTooltip label={`Remove ${item.file.name}`}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                              onClick={() => removeQueueItem(item.id)}
+                              aria-label={`Remove ${item.file.name}`}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </Button>
+                          </ActionTooltip>
                         )}
                       </div>
                     </li>
@@ -602,12 +631,26 @@ function UploadDashboard() {
               </ul>
 
               <div className="border-t p-4 bg-card flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-muted-foreground">
-                  Ready to upload: {validFilesCount} of {queue.length} files
-                </span>
+                <div className="space-y-0.5">
+                  <span className="text-xs text-muted-foreground block">
+                    Ready to upload: {validFilesCount} of {queue.length} files
+                  </span>
+                  {validFilesCount === 0 && errorFilesCount > 0 && (
+                    <span className="text-[11px] font-medium text-destructive block" role="alert">
+                      Remove or replace invalid files before uploading.
+                    </span>
+                  )}
+                </div>
                 <Button
                   onClick={() => void handleImport()}
                   disabled={isUploading || validFilesCount === 0}
+                  title={
+                    isUploading
+                      ? "Upload in progress…"
+                      : validFilesCount === 0
+                        ? "Add at least one valid file to upload"
+                        : undefined
+                  }
                   className="gap-2"
                 >
                   {isUploading ? (
@@ -684,6 +727,19 @@ function UploadDashboard() {
           </div>
         </div>
       </div>
+      <UnsavedNavigationDialog
+        open={blocker.status === "blocked"}
+        title={isUploading ? "Upload in progress" : "Leave with un-uploaded files?"}
+        description={
+          isUploading
+            ? "Files are currently uploading to your vault. Leaving now may interrupt the transfer."
+            : `You still have ${queue.length} queued file${queue.length === 1 ? "" : "s"} not yet uploaded to your vault.`
+        }
+        stayLabel="Stay here"
+        leaveLabel="Leave anyway"
+        onStay={() => blocker.reset?.()}
+        onLeave={() => blocker.proceed?.()}
+      />
     </AppShell>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import {
   Select,
   SelectContent,
@@ -21,6 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  getActiveBearerShare,
+  generateLocalShareKey,
   useResourceShares,
   useResourceShareActivity,
   useUpsertShare,
@@ -29,8 +30,18 @@ import {
   type ShareRole,
   type ShareRecord,
 } from "@/lib/shares";
+import { useMaterials, useSubject } from "@/lib/atheneum";
+import {
+  buildSubjectShareUrl,
+  generateShareCode,
+  getPublishedSubjectMeta,
+  publishSharedSubject,
+} from "@/lib/sharedLibrary";
 import { useAuth } from "@/hooks/useAuth";
+import { useUserProfile } from "@/hooks/useUserProfile";
 import { toast } from "sonner";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
+import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
 import {
   Share2,
   Users,
@@ -46,6 +57,7 @@ import {
   Download,
   Ban,
   Link2Off,
+  KeyRound,
 } from "lucide-react";
 
 interface ShareDialogProps {
@@ -54,6 +66,7 @@ interface ShareDialogProps {
   resourceType: ResourceType;
   resourceId: string;
   resourceTitle: string;
+  aliasIds?: string[];
 }
 
 function validateEmailAddress(raw: string): {
@@ -74,8 +87,10 @@ export function ShareDialog({
   resourceType,
   resourceId,
   resourceTitle,
+  aliasIds = [],
 }: ShareDialogProps) {
   useAuth();
+  const { displayName } = useUserProfile();
   const [activeTab, setActiveTab] = useState<"people" | "activity">("people");
 
   // Invite form state
@@ -90,11 +105,23 @@ export function ShareDialog({
   const [notifyUser, setNotifyUser] = useState(true);
 
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
   const [isMintingLink, setIsMintingLink] = useState(false);
+  const [activeShareUrl, setActiveShareUrl] = useState("");
+  const [activeShareKey, setActiveShareKey] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const isDirty = Boolean(open && inviteEmail.trim());
+  useUnsavedChangesWarning(isDirty);
+
+  // Subject publication context when sharing a curriculum
+  const subjectQuery = useSubject(resourceType === "subject" ? resourceId : "");
+  const materialsQuery = useMaterials(resourceType === "subject" ? resourceId : "");
 
   // Queries & Mutations
-  const sharesQuery = useResourceShares(resourceType, resourceId);
-  const activityQuery = useResourceShareActivity(resourceType, resourceId);
+  const sharesQuery = useResourceShares(resourceType, resourceId, aliasIds);
+  const activityQuery = useResourceShareActivity(resourceType, resourceId, aliasIds);
   const upsertMutation = useUpsertShare();
   const revokeMutation = useRevokeShare();
 
@@ -104,12 +131,50 @@ export function ShareDialog({
     (s) => !s.grantee_email && !s.grantee_id && !s.revoked_at && !s.is_blocked,
   );
 
-  const buildTokenizedUrl = (token: string) => {
+  const buildTokenizedUrl = (token: string, keyCode?: string) => {
     if (typeof window === "undefined") return "";
-    return resourceType === "subject"
-      ? `${window.location.origin}/subjects/${encodeURIComponent(resourceId)}?token=${encodeURIComponent(token)}`
-      : `${window.location.origin}/viewer?path=${encodeURIComponent(resourceId)}&name=${encodeURIComponent(resourceTitle)}&token=${encodeURIComponent(token)}`;
+    if (resourceType === "subject") {
+      const existingMeta = getPublishedSubjectMeta(resourceId);
+      return buildSubjectShareUrl({
+        subjectId: resourceId,
+        shareCode: keyCode || existingMeta?.shareCode || generateShareCode(resourceId),
+        token,
+        record: existingMeta,
+      });
+    }
+    const params = new URLSearchParams();
+    const isHttp = resourceId.startsWith("http://") || resourceId.startsWith("https://");
+    if (isHttp) {
+      params.set("url", resourceId);
+    } else {
+      params.set("path", resourceId);
+    }
+    params.set("name", resourceTitle);
+    params.set("token", token);
+    if (keyCode) {
+      params.set("key", keyCode);
+    }
+    return `${window.location.origin}/viewer?${params.toString()}`;
   };
+
+  useEffect(() => {
+    if (!open || !resourceId) return;
+    const activeBearer = getActiveBearerShare(resourceType, resourceId, aliasIds);
+    const defaultKey =
+      resourceType === "subject"
+        ? generateShareCode(resourceId)
+        : generateLocalShareKey(resourceType, resourceId);
+
+    if (activeBearer?.share_token) {
+      const resolvedKey = activeBearer.share_key || defaultKey;
+      setActiveShareKey(resolvedKey);
+      setActiveShareUrl(buildTokenizedUrl(activeBearer.share_token, resolvedKey));
+    } else {
+      setActiveShareKey(resourceType === "subject" ? defaultKey : "");
+      setActiveShareUrl("");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, resourceType, resourceId, shares.length]);
 
   const handleCopyLink = async () => {
     setIsMintingLink(true);
@@ -121,6 +186,11 @@ export function ShareDialog({
           expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
         }
       }
+      const keyCode =
+        resourceType === "subject"
+          ? generateShareCode(resourceId)
+          : generateLocalShareKey(resourceType, resourceId);
+
       const minted = await upsertMutation.mutateAsync({
         resourceType,
         resourceId,
@@ -133,14 +203,28 @@ export function ShareDialog({
         isBlocked: false,
         expiresAt,
         mintLinkToken: true,
+        shareKey: keyCode,
       });
       if (!minted.shareToken) {
         throw new Error("Could not generate a secure share link.");
       }
-      const link = buildTokenizedUrl(minted.shareToken);
+
+      if (resourceType === "subject" && subjectQuery.data) {
+        publishSharedSubject(
+          subjectQuery.data,
+          materialsQuery.data ?? [],
+          displayName || "Scholar",
+          "viewer",
+          minted.shareToken,
+        );
+      }
+
+      const link = buildTokenizedUrl(minted.shareToken, minted.shareKey || keyCode);
+      setActiveShareUrl(link);
+      setActiveShareKey(minted.shareKey || keyCode);
       await navigator.clipboard.writeText(link);
       setCopiedLink(true);
-      toast.success("Unguessable tokenized share link minted and copied!");
+      toast.success("Share link & key minted and copied!");
       setTimeout(() => setCopiedLink(false), 2500);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to generate share link.");
@@ -149,12 +233,39 @@ export function ShareDialog({
     }
   };
 
+  const handleCopyKey = async () => {
+    const keyToCopy =
+      activeShareKey ||
+      (resourceType === "subject"
+        ? generateShareCode(resourceId)
+        : generateLocalShareKey(resourceType, resourceId));
+    if (!keyToCopy) return;
+    try {
+      if (resourceType === "subject" && subjectQuery.data) {
+        publishSharedSubject(
+          subjectQuery.data,
+          materialsQuery.data ?? [],
+          displayName || "Scholar",
+          "viewer",
+        );
+      }
+      await navigator.clipboard.writeText(keyToCopy);
+      setCopiedKey(true);
+      toast.success(`Share key ${keyToCopy} copied!`);
+      setTimeout(() => setCopiedKey(false), 2200);
+    } catch {
+      toast.error("Failed to copy share key.");
+    }
+  };
+
   const handleRevokeActiveLinks = async () => {
     try {
       await revokeMutation.mutateAsync({
         resourceType,
         resourceId,
+        aliasIds,
       });
+      setActiveShareUrl("");
       toast.success("All shared links for this resource were revoked immediately.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to revoke shared links.");
@@ -182,9 +293,12 @@ export function ShareDialog({
   const handleInvite = async () => {
     const val = validateEmailAddress(inviteEmail);
     if (!val.valid || !val.normalized) {
-      toast.error(val.error || "Please enter a valid email address.");
+      const msg = val.error || "Please enter a valid email address.";
+      setEmailError(msg);
+      document.getElementById("share-invite-email")?.focus();
       return;
     }
+    setEmailError(null);
 
     let expiresAt: string | null = null;
     if (expiresInDays !== "never") {
@@ -268,13 +382,25 @@ export function ShareDialog({
           ? `Blocked ${share.grantee_email}. Deny rule active.`
           : `Unblocked ${share.grantee_email}.`,
       );
-    } catch (err) {
+    } catch {
       toast.error("Failed to update block state.");
     }
   };
 
+  const handleOpenChange = (next: boolean) => {
+    if (!next && isDirty && !upsertMutation.isPending) {
+      setConfirmDiscard(true);
+      return;
+    }
+    if (!next) {
+      setEmailError(null);
+      setConfirmDiscard(false);
+    }
+    onOpenChange(next);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2">
@@ -292,45 +418,127 @@ export function ShareDialog({
           </div>
         </DialogHeader>
 
-        {/* Top: Mint CSPRNG Share Link & Immediate Revocation */}
-        <div className="p-3 rounded-lg bg-muted/40 border flex items-center justify-between gap-3 text-xs">
-          <div className="min-w-0 flex-1">
-            <p className="font-medium text-foreground truncate">Unguessable Access Link</p>
-            <p className="text-muted-foreground text-[11px] truncate">
-              Generates a cryptographic link with expiry &amp; instant revocation. Personal notes
-              remain private.
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {activeBearerLinks.length > 0 && (
+        {/* Top: Mint Portable Share Link & Share Key + Instant Revocation */}
+        <div className="p-3.5 rounded-lg bg-muted/40 border space-y-2.5 text-xs">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-foreground truncate">
+                Shareable Link &amp; Access Key
+              </p>
+              <p className="text-muted-foreground text-[11px] truncate">
+                Works across browsers &amp; Shared Library. Personal notes remain private.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {activeBearerLinks.length > 0 && (
+                <ActionTooltip label="Immediately revoke all active bearer share links">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleRevokeActiveLinks}
+                    disabled={revokeMutation.isPending}
+                    title={
+                      revokeMutation.isPending
+                        ? "Revoking active share links…"
+                        : "Immediately revoke all bearer share links"
+                    }
+                    className="h-8 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
+                  >
+                    <Link2Off className="h-3.5 w-3.5" />
+                    <span>Revoke Links</span>
+                  </Button>
+                </ActionTooltip>
+              )}
               <Button
                 size="sm"
-                variant="ghost"
-                onClick={handleRevokeActiveLinks}
-                disabled={revokeMutation.isPending}
-                className="h-8 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
-                title="Immediately revoke all bearer share links"
+                variant="outline"
+                onClick={handleCopyLink}
+                disabled={isMintingLink}
+                title={isMintingLink ? "Generating a secure share link…" : undefined}
+                className="shrink-0 gap-1.5 h-8 text-xs font-medium"
               >
-                <Link2Off className="h-3.5 w-3.5" />
-                <span>Revoke Links</span>
+                {copiedLink ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {isMintingLink ? "Minting…" : copiedLink ? "Copied" : "Mint & Copy Link"}
+                </span>
               </Button>
-            )}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleCopyLink}
-              disabled={isMintingLink}
-              className="shrink-0 gap-1.5 h-8 text-xs font-medium"
-            >
-              {copiedLink ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              <span>{isMintingLink ? "Minting…" : copiedLink ? "Copied" : "Mint & Copy Link"}</span>
-            </Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <div className="sm:col-span-8">
+              <Input
+                readOnly
+                value={activeShareUrl || "Click Mint & Copy Link to generate a shareable URL"}
+                className="h-8 text-[11px] font-mono bg-background select-all"
+                onClick={(e) => (e.target as HTMLInputElement).select()}
+                aria-label="Shareable link URL"
+              />
+            </div>
+            <div className="sm:col-span-4 flex items-center gap-1.5">
+              <div className="flex h-8 flex-1 items-center gap-1.5 rounded-md border bg-background px-2 font-mono text-[11px] text-foreground min-w-0">
+                <KeyRound className="h-3 w-3 text-primary shrink-0" />
+                <span className="truncate font-semibold">
+                  {activeShareKey || generateShareCode(resourceId)}
+                </span>
+              </div>
+              <ActionTooltip label="Copy short share key">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  onClick={handleCopyKey}
+                  className="h-8 w-8 shrink-0"
+                  aria-label="Copy short share key"
+                >
+                  {copiedKey ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </ActionTooltip>
+            </div>
           </div>
         </div>
+
+        {confirmDiscard && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground"
+          >
+            <span className="font-medium">Discard your unsaved email invitation?</span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setConfirmDiscard(false)}
+                className="h-7 px-2 text-xs"
+              >
+                Keep editing
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                onClick={() => {
+                  setInviteEmail("");
+                  setEmailError(null);
+                  setConfirmDiscard(false);
+                  onOpenChange(false);
+                }}
+                className="h-7 px-2.5 text-xs"
+              >
+                Discard
+              </Button>
+            </div>
+          </div>
+        )}
 
         <Tabs
           value={activeTab}
@@ -373,27 +581,50 @@ export function ShareDialog({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2">
-                <Input
-                  placeholder="scholar@university.edu"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  className="text-xs h-9"
-                />
-                <Select
-                  value={selectedRole}
-                  onValueChange={(v) => handleRoleChange(v as ShareRole)}
-                  disabled={isBlocked}
-                >
-                  <SelectTrigger className="w-full sm:w-32 h-9 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="viewer">Viewer</SelectItem>
-                    <SelectItem value="commenter">Commenter</SelectItem>
-                    <SelectItem value="editor">Editor</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="space-y-1.5">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Input
+                    id="share-invite-email"
+                    placeholder="scholar@university.edu"
+                    value={inviteEmail}
+                    onChange={(e) => {
+                      setInviteEmail(e.target.value);
+                      if (emailError) setEmailError(null);
+                      if (confirmDiscard) setConfirmDiscard(false);
+                    }}
+                    aria-invalid={Boolean(emailError)}
+                    aria-describedby={emailError ? "share-invite-email-error" : undefined}
+                    className={`text-xs h-9 ${emailError ? "border-destructive focus-visible:ring-destructive" : ""}`}
+                  />
+                  <Select
+                    value={selectedRole}
+                    onValueChange={(v) => handleRoleChange(v as ShareRole)}
+                    disabled={isBlocked}
+                  >
+                    <SelectTrigger
+                      className="w-full sm:w-32 h-9 text-xs"
+                      title={
+                        isBlocked ? "Role selection disabled while Block User is active" : undefined
+                      }
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="viewer">Viewer</SelectItem>
+                      <SelectItem value="commenter">Commenter</SelectItem>
+                      <SelectItem value="editor">Editor</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {emailError && (
+                  <p
+                    id="share-invite-email-error"
+                    role="alert"
+                    className="text-xs font-medium text-destructive"
+                  >
+                    {emailError}
+                  </p>
+                )}
               </div>
 
               {/* Explicit Permission Toggles */}
@@ -477,12 +708,27 @@ export function ShareDialog({
                 </div>
               </div>
 
-              <div className="pt-2 flex justify-end">
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+                {!inviteEmail.trim() && !emailError ? (
+                  <span id="share-grant-hint" className="text-[11px] text-muted-foreground">
+                    Enter a collaborator email address above to grant access.
+                  </span>
+                ) : (
+                  <span />
+                )}
                 <Button
                   size="sm"
                   onClick={handleInvite}
                   disabled={!inviteEmail.trim() || upsertMutation.isPending}
-                  className="h-8 text-xs gap-1.5"
+                  title={
+                    upsertMutation.isPending
+                      ? "Saving access rule…"
+                      : !inviteEmail.trim()
+                        ? "Enter an email address above first"
+                        : undefined
+                  }
+                  aria-describedby={!inviteEmail.trim() ? "share-grant-hint" : undefined}
+                  className="h-8 text-xs gap-1.5 disabled:cursor-not-allowed"
                 >
                   {isBlocked ? (
                     <Ban className="h-3.5 w-3.5" />
@@ -512,6 +758,7 @@ export function ShareDialog({
                   {shares.map((s) => {
                     const isRevoked = Boolean(s.revoked_at);
                     const isExpired = s.expires_at && new Date(s.expires_at).getTime() < Date.now();
+                    const isBearerLink = !s.grantee_email && !s.grantee_id;
 
                     return (
                       <li
@@ -521,7 +768,11 @@ export function ShareDialog({
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
                             <span className="font-medium text-foreground truncate">
-                              {s.grantee_email || s.grantee_id || "Unknown"}
+                              {s.grantee_email ||
+                                s.grantee_id ||
+                                (isBearerLink
+                                  ? `Share Link (${s.share_key || s.token_prefix || "key"})`
+                                  : "Unknown")}
                             </span>
                             {s.is_blocked ? (
                               <Badge
@@ -567,30 +818,40 @@ export function ShareDialog({
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleToggleBlock(s)}
-                            className="h-7 text-[11px] px-2 text-muted-foreground hover:text-destructive"
-                            title={
-                              s.is_blocked
-                                ? "Unblock collaborator"
-                                : "Block collaborator (Deny wins)"
-                            }
-                          >
-                            <Ban className="h-3.5 w-3.5" />
-                          </Button>
+                          {!isBearerLink && (
+                            <ActionTooltip
+                              label={
+                                s.is_blocked
+                                  ? "Unblock collaborator"
+                                  : "Block collaborator (Deny wins)"
+                              }
+                            >
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleToggleBlock(s)}
+                                aria-label={
+                                  s.is_blocked ? "Unblock collaborator" : "Block collaborator"
+                                }
+                                className="h-7 text-[11px] px-2 text-muted-foreground hover:text-destructive"
+                              >
+                                <Ban className="h-3.5 w-3.5" />
+                              </Button>
+                            </ActionTooltip>
+                          )}
 
                           {!isRevoked && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleRevoke(s)}
-                              className="h-7 text-[11px] px-2 text-muted-foreground hover:text-destructive"
-                              title="Revoke access"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            <ActionTooltip label="Revoke access">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleRevoke(s)}
+                                aria-label="Revoke access"
+                                className="h-7 text-[11px] px-2 text-muted-foreground hover:text-destructive"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </ActionTooltip>
                           )}
                         </div>
                       </li>
@@ -607,7 +868,7 @@ export function ShareDialog({
               <span className="font-semibold uppercase tracking-wider text-[10px]">
                 Access Events ({activities.length})
               </span>
-              <span className="text-[10px]">Real-time audit log</span>
+              <span className="text-[10px]">Local device audit log</span>
             </div>
 
             {activities.length === 0 ? (

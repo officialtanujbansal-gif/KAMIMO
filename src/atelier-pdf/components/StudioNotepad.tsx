@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { PaperStyle, SketchStroke, StudioNote } from "../types";
 import { splitPolylineByCapsule } from "../lib/eraserGeometry";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 
 interface StudioNotepadProps {
   notes: StudioNote[];
@@ -400,29 +401,37 @@ export const StudioNotepad: React.FC<StudioNotepadProps> = ({
         <div className="flex items-center gap-1.5">
           {view === "editor" && activeNote && (
             <>
-              <button
-                type="button"
-                data-sketch-active={activeNote.pinned ? "true" : undefined}
-                onClick={() =>
-                  onUpdateNote({
-                    ...activeNote,
-                    pinned: !activeNote.pinned,
-                    updatedAt: Date.now(),
-                  })
-                }
-                title={activeNote.pinned ? "Unpin note" : "Pin note"}
-                className={`sketch-btn-sm p-1.5 ${activeNote.pinned ? "btn-red" : "btn-paper"}`}
+              <ActionTooltip label={activeNote.pinned ? "Unpin note" : "Pin note"}>
+                <button
+                  type="button"
+                  data-sketch-active={activeNote.pinned ? "true" : undefined}
+                  onClick={() =>
+                    onUpdateNote({
+                      ...activeNote,
+                      pinned: !activeNote.pinned,
+                      updatedAt: Date.now(),
+                    })
+                  }
+                  aria-label={activeNote.pinned ? "Unpin note" : "Pin note"}
+                  className={`sketch-btn-sm p-1.5 ${activeNote.pinned ? "btn-red" : "btn-paper"}`}
+                >
+                  <Pin className="h-3.5 w-3.5" />
+                </button>
+              </ActionTooltip>
+              <ActionTooltip
+                label={padTab === "sketch" ? "Export sketch as PNG" : "Export note as Markdown"}
               >
-                <Pin className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleExportNote}
-                title={padTab === "sketch" ? "Export sketch as PNG" : "Export note as Markdown"}
-                className="sketch-btn-sm btn-paper p-1.5"
-              >
-                <Download className="h-3.5 w-3.5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={handleExportNote}
+                  aria-label={
+                    padTab === "sketch" ? "Export sketch as PNG" : "Export note as Markdown"
+                  }
+                  className="sketch-btn-sm btn-paper p-1.5"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                </button>
+              </ActionTooltip>
             </>
           )}
           <button
@@ -469,11 +478,21 @@ export const StudioNotepad: React.FC<StudioNotepadProps> = ({
                 return (
                   <div
                     key={n.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-current={isSelected ? "true" : undefined}
                     onClick={() => {
                       onSelectNote(n.id);
                       setView("editor");
                     }}
-                    className={`group flex cursor-pointer items-start justify-between gap-2 rounded-xl px-3 py-2.5 ${
+                    onKeyDown={(e) => {
+                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        onSelectNote(n.id);
+                        setView("editor");
+                      }
+                    }}
+                    className={`group flex cursor-pointer items-start justify-between gap-2 rounded-xl px-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)] ${
                       isSelected
                         ? "bg-[var(--primary-yellow-soft)]"
                         : "hover:bg-[var(--bg-surface-alt)]"
@@ -505,17 +524,19 @@ export const StudioNotepad: React.FC<StudioNotepadProps> = ({
                         )}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteNote(n.id);
-                      }}
-                      title="Delete note"
-                      className="rounded p-1 text-[var(--ink-muted)] opacity-0 transition-opacity hover:text-[var(--primary-red)] group-hover:opacity-100"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <ActionTooltip label="Delete note">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteNote(n.id);
+                        }}
+                        aria-label={`Delete note ${n.title || "Untitled Note"}`}
+                        className="rounded p-1 text-[var(--ink-muted)] opacity-0 transition-opacity hover:text-[var(--primary-red)] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </ActionTooltip>
                   </div>
                 );
               })
@@ -676,6 +697,11 @@ export const StudioNotepad: React.FC<StudioNotepadProps> = ({
                               updatedAt: Date.now(),
                             })
                           }
+                          aria-label={
+                            item.checked
+                              ? `Mark "${item.text || "task"}" incomplete`
+                              : `Mark "${item.text || "task"}" complete`
+                          }
                           className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border border-[var(--border-ink)] ${
                             item.checked
                               ? "bg-[var(--primary-yellow)] text-[var(--primary-yellow-ink)]"
@@ -687,6 +713,7 @@ export const StudioNotepad: React.FC<StudioNotepadProps> = ({
                         <input
                           type="text"
                           value={item.text}
+                          aria-label="Checklist item text"
                           onChange={(e) =>
                             onUpdateNote({
                               ...activeNote,
@@ -702,19 +729,22 @@ export const StudioNotepad: React.FC<StudioNotepadProps> = ({
                               : "text-[var(--ink)]"
                           }`}
                         />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateNote({
-                              ...activeNote,
-                              checklist: activeNote.checklist.filter((c) => c.id !== item.id),
-                              updatedAt: Date.now(),
-                            })
-                          }
-                          className="text-[var(--ink-muted)] opacity-0 transition-opacity hover:text-[var(--primary-red)] group-hover:opacity-100"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
+                        <ActionTooltip label="Remove checklist item">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateNote({
+                                ...activeNote,
+                                checklist: activeNote.checklist.filter((c) => c.id !== item.id),
+                                updatedAt: Date.now(),
+                              })
+                            }
+                            aria-label="Remove checklist item"
+                            className="text-[var(--ink-muted)] opacity-0 transition-opacity hover:text-[var(--primary-red)] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </ActionTooltip>
                       </div>
                     ))}
                   </div>
@@ -727,12 +757,17 @@ export const StudioNotepad: React.FC<StudioNotepadProps> = ({
                         if (e.key === "Enter") handleAddChecklistItem();
                       }}
                       placeholder="Add a checklist item..."
+                      aria-label="New checklist item"
                       className="sketch-input flex-1 px-2.5 py-1.5 text-xs font-medium outline-none"
                     />
                     <button
                       type="button"
+                      disabled={!newTaskText.trim()}
+                      title={
+                        !newTaskText.trim() ? "Type a checklist item first" : "Add checklist item"
+                      }
                       onClick={handleAddChecklistItem}
-                      className="sketch-btn-sm btn-blue px-2.5 py-1.5 text-xs font-bold"
+                      className="sketch-btn-sm btn-blue px-2.5 py-1.5 text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed"
                     >
                       Add
                     </button>
@@ -753,60 +788,71 @@ export const StudioNotepad: React.FC<StudioNotepadProps> = ({
                       { id: "eraser", icon: Eraser, label: "Eraser" },
                     ] as const
                   ).map(({ id, icon: Icon, label }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      title={label}
-                      onClick={() => setSketchTool(id)}
-                      className={`sketch-btn-sm p-1.5 ${
-                        sketchTool === id
-                          ? id === "highlighter"
-                            ? "btn-yellow"
-                            : "btn-blue"
-                          : "btn-paper"
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                    </button>
+                    <ActionTooltip key={id} label={label}>
+                      <button
+                        type="button"
+                        aria-label={label}
+                        onClick={() => setSketchTool(id)}
+                        className={`sketch-btn-sm p-1.5 ${
+                          sketchTool === id
+                            ? id === "highlighter"
+                              ? "btn-yellow"
+                              : "btn-blue"
+                            : "btn-paper"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </button>
+                    </ActionTooltip>
                   ))}
                 </div>
 
                 <div className="flex items-center gap-1.5">
                   {INK_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-label={`Ink color ${hex}`}
-                      onClick={() => {
-                        setInkColor(hex);
-                        if (sketchTool === "eraser") setSketchTool("fineliner");
-                      }}
-                      className="h-5 w-5 rounded-full border border-[var(--border-ink)]"
-                      style={{
-                        backgroundColor: isDark && hex === "#1D1D1F" ? "#E8F0E4" : hex,
-                        outline:
-                          inkColor === hex && sketchTool !== "eraser"
-                            ? "2px solid var(--primary-yellow)"
-                            : "none",
-                        outlineOffset: "2px",
-                      }}
-                    />
+                    <ActionTooltip key={hex} label={`Ink color ${hex}`}>
+                      <button
+                        type="button"
+                        aria-label={`Ink color ${hex}`}
+                        onClick={() => {
+                          setInkColor(hex);
+                          if (sketchTool === "eraser") setSketchTool("fineliner");
+                        }}
+                        className="h-5 w-5 rounded-full border border-[var(--border-ink)]"
+                        style={{
+                          backgroundColor: isDark && hex === "#1D1D1F" ? "#E8F0E4" : hex,
+                          outline:
+                            inkColor === hex && sketchTool !== "eraser"
+                              ? "2px solid var(--primary-yellow)"
+                              : "none",
+                          outlineOffset: "2px",
+                        }}
+                      />
+                    </ActionTooltip>
                   ))}
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={handleUndoStroke}
-                    title="Undo stroke"
-                    className="sketch-btn-sm btn-paper p-1"
+                  <ActionTooltip
+                    label={activeNote.strokes.length === 0 ? "Nothing to undo" : "Undo stroke"}
                   >
-                    <Undo2 className="h-3.5 w-3.5" />
-                  </button>
+                    <button
+                      type="button"
+                      disabled={activeNote.strokes.length === 0}
+                      onClick={handleUndoStroke}
+                      aria-label="Undo stroke"
+                      className="sketch-btn-sm btn-paper p-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Undo2 className="h-3.5 w-3.5" />
+                    </button>
+                  </ActionTooltip>
                   <button
                     type="button"
+                    disabled={activeNote.strokes.length === 0}
+                    title={
+                      activeNote.strokes.length === 0 ? "Canvas is already blank" : "Clear sketch"
+                    }
                     onClick={handleClearSketch}
-                    className="sketch-btn-sm btn-red px-2 py-0.5 text-[11px] font-semibold"
+                    className="sketch-btn-sm btn-red px-2 py-0.5 text-[11px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     Clear
                   </button>

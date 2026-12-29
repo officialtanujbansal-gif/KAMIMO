@@ -11,8 +11,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
 import { openAiAssistant } from "@/lib/aiAssistantEvents";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -157,9 +159,16 @@ export function NotesAppsModal({
   const [attachedLinks, setAttachedLinks] = useState<AttachedNoteLink[]>([]);
   const [newTitle, setNewTitle] = useState("");
   const [newUrl, setNewUrl] = useState("");
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const hasUnsavedLinkDraft = Boolean(open && (newTitle.trim() || newUrl.trim()));
+  useUnsavedChangesWarning(hasUnsavedLinkDraft);
 
   useEffect(() => {
     if (!open) return;
+    setUrlError(null);
+    setConfirmDiscard(false);
     try {
       const saved = window.localStorage.getItem(storageKey);
       setNoteText(saved ?? "");
@@ -174,6 +183,18 @@ export function NotesAppsModal({
       // ignore storage errors
     }
   }, [open, storageKey, linksKey]);
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next && hasUnsavedLinkDraft) {
+      setConfirmDiscard(true);
+      return;
+    }
+    if (!next) {
+      setUrlError(null);
+      setConfirmDiscard(false);
+    }
+    onOpenChange(next);
+  };
 
   const handleNoteChange = (next: string) => {
     setNoteText(next);
@@ -235,9 +256,11 @@ export function NotesAppsModal({
     e.preventDefault();
     const safeUrl = isSafeHttpUrl(newUrl);
     if (!safeUrl) {
-      toast.error("Enter a valid Notion, Docs, or notes URL.");
+      setUrlError("Please enter a valid Notion, Google Docs, or web URL (https://…).");
+      document.getElementById("notes-attach-url")?.focus();
       return;
     }
+    setUrlError(null);
     const app = detectAppLabel(safeUrl);
     const title = newTitle.trim() || `${subjectName} — ${app}`;
     const entry: AttachedNoteLink = {
@@ -249,6 +272,7 @@ export function NotesAppsModal({
     persistLinks([entry, ...attachedLinks]);
     setNewTitle("");
     setNewUrl("");
+    setConfirmDiscard(false);
     toast.success(`Attached ${app} link`);
   };
 
@@ -257,7 +281,7 @@ export function NotesAppsModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-3xl max-h-[86vh] flex flex-col border-amber-300/35 bg-[#12101d]/96 text-[#f6f1e6] backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.88)] overflow-hidden">
         <DialogHeader className="space-y-2 shrink-0">
           <div className="flex items-center justify-between gap-3 pr-6">
@@ -353,7 +377,8 @@ export function NotesAppsModal({
                     variant="outline"
                     onClick={handleCopy}
                     disabled={!noteText.trim()}
-                    className="h-8 border-white/20 bg-white/6 text-white hover:bg-white/15 cursor-pointer"
+                    title={!noteText.trim() ? "Write some notes first before copying" : undefined}
+                    className="h-8 border-white/20 bg-white/6 text-white hover:bg-white/15 cursor-pointer disabled:cursor-not-allowed"
                   >
                     {copied ? (
                       <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-300" />
@@ -368,7 +393,8 @@ export function NotesAppsModal({
                     variant="outline"
                     onClick={handleDownload}
                     disabled={!noteText.trim()}
-                    className="h-8 border-white/20 bg-white/6 text-white hover:bg-white/15 cursor-pointer"
+                    title={!noteText.trim() ? "Write some notes first before exporting" : undefined}
+                    className="h-8 border-white/20 bg-white/6 text-white hover:bg-white/15 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Download className="mr-1.5 h-3.5 w-3.5" />
                     <span>Export .md</span>
@@ -416,35 +442,91 @@ export function NotesAppsModal({
           {/* ---------------- TAB 2: NOTION & NOTES APPS + ATTACHED LINKS ---------------- */}
           {tab === "apps" && (
             <div className="space-y-4">
+              {confirmDiscard && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-2 text-xs text-amber-100"
+                >
+                  <span className="font-medium">Discard your unattached note link draft?</span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setConfirmDiscard(false)}
+                      className="h-7 px-2 text-xs text-white hover:bg-white/15"
+                    >
+                      Keep editing
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => {
+                        setNewTitle("");
+                        setNewUrl("");
+                        setUrlError(null);
+                        setConfirmDiscard(false);
+                        onOpenChange(false);
+                      }}
+                      className="h-7 px-2.5 text-xs"
+                    >
+                      Discard
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               {/* Attach custom Notion / Google Docs / Note URL */}
               <div className="rounded-xl border border-white/12 bg-white/[0.04] p-3.5 space-y-2.5">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200 block">
                   Attach Your Notion Page, Google Doc, or Note Link ({subjectName})
                 </span>
-                <form
-                  onSubmit={handleAttachLink}
-                  className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2"
-                >
-                  <Input
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="Title (e.g. Chapter 3 Summary)"
-                    className="h-9 bg-black/40 border-white/15 text-xs text-white placeholder:text-slate-400"
-                  />
-                  <Input
-                    value={newUrl}
-                    onChange={(e) => setNewUrl(e.target.value)}
-                    placeholder="Paste Notion, Google Docs, Keep, or note URL…"
-                    className="h-9 bg-black/40 border-white/15 text-xs text-white placeholder:text-slate-400"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    className="h-9 bg-amber-300 text-[#1b1406] hover:bg-amber-200 font-bold cursor-pointer"
-                  >
-                    <Plus className="mr-1 h-3.5 w-3.5" />
-                    <span>Attach</span>
-                  </Button>
+                <form noValidate onSubmit={handleAttachLink} className="space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2">
+                    <Input
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      placeholder="Title (e.g. Chapter 3 Summary)"
+                      aria-label="Note link title"
+                      className="h-9 bg-black/40 border-white/15 text-xs text-white placeholder:text-slate-300"
+                    />
+                    <Input
+                      id="notes-attach-url"
+                      value={newUrl}
+                      onChange={(e) => {
+                        setNewUrl(e.target.value);
+                        if (urlError) setUrlError(null);
+                      }}
+                      placeholder="Paste Notion, Google Docs, Keep, or note URL…"
+                      aria-label="Note link URL"
+                      aria-invalid={Boolean(urlError)}
+                      aria-describedby={urlError ? "notes-attach-url-error" : undefined}
+                      className={cn(
+                        "h-9 bg-black/40 text-xs text-white placeholder:text-slate-300",
+                        urlError
+                          ? "border-rose-400 focus-visible:ring-rose-400"
+                          : "border-white/15",
+                      )}
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      className="h-9 bg-amber-300 text-[#1b1406] hover:bg-amber-200 font-bold cursor-pointer"
+                    >
+                      <Plus className="mr-1 h-3.5 w-3.5" />
+                      <span>Attach</span>
+                    </Button>
+                  </div>
+                  {urlError && (
+                    <p
+                      id="notes-attach-url-error"
+                      role="alert"
+                      className="text-xs font-medium text-rose-300"
+                    >
+                      {urlError}
+                    </p>
+                  )}
                 </form>
 
                 {attachedLinks.length > 0 && (
@@ -466,16 +548,18 @@ export function NotesAppsModal({
                           <span className="truncate text-xs font-semibold text-white">
                             {link.title}
                           </span>
-                          <ExternalLink className="h-3 w-3 text-slate-400 shrink-0" />
+                          <ExternalLink className="h-3 w-3 text-slate-300 shrink-0" />
                         </a>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveLink(link.id)}
-                          aria-label={`Remove ${link.title}`}
-                          className="text-slate-400 hover:text-rose-300 cursor-pointer p-1"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <ActionTooltip label={`Remove ${link.title}`}>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveLink(link.id)}
+                            aria-label={`Remove ${link.title}`}
+                            className="text-slate-300 hover:text-rose-300 cursor-pointer p-1"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </ActionTooltip>
                       </div>
                     ))}
                   </div>

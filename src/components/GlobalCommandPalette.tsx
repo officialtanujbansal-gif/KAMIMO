@@ -15,6 +15,7 @@ import { openVaultStash } from "@/lib/vaultStashEvents";
 import { useDeviceTheme } from "@/lib/deviceTheme";
 import { inferSubjectCategory } from "@/lib/subjectCategories";
 import { AthenAiLogo } from "@/components/AtheneumLogo";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import {
   BookOpen,
   FileEdit,
@@ -98,15 +99,16 @@ export function GlobalCommandPalette() {
       </button>
 
       {/* Mobile & Tablet compact search icon trigger */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg border border-border/70 bg-card/60 hover:bg-card hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all cursor-pointer shadow-2xs shrink-0"
-        title="Search Kamimo"
-        aria-label="Search"
-      >
-        <Search className="h-3.5 w-3.5" />
-      </button>
+      <ActionTooltip label="Search Kamimo (⌘K)">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg border border-border/70 bg-card/60 hover:bg-card hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all cursor-pointer shadow-2xs shrink-0"
+          aria-label="Search"
+        >
+          <Search className="h-3.5 w-3.5" />
+        </button>
+      </ActionTooltip>
 
       <CommandDialog open={open} onOpenChange={setOpen}>
         <CommandInput placeholder="Search all subjects, lectures, documents & commands…" />

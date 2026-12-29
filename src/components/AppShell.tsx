@@ -1,7 +1,7 @@
-import { type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { BookOpen, FolderArchive, Home, Moon, Share2, Sun } from "lucide-react";
+import { BookOpen, FolderArchive, Home, LayoutGrid, Moon, Share2, Sun } from "lucide-react";
 import { WelcomeDialog } from "@/components/WelcomeDialog";
 import { FloatingAiAssistant } from "@/components/FloatingAiAssistant";
 import { ProfileMenu } from "@/components/ProfileMenu";
@@ -10,9 +10,13 @@ import { KamimoWordmark } from "@/components/AtheneumLogo";
 import { MyVaultStashDialog } from "@/components/MyVaultStashDialog";
 import { KeyboardShortcutsDialog } from "@/components/KeyboardShortcutsDialog";
 import { openVaultStash } from "@/lib/vaultStashEvents";
+import { openAiAssistant } from "@/lib/aiAssistantEvents";
 import { useDeviceTheme } from "@/lib/deviceTheme";
 import { useFeatureFlags } from "@/lib/featureFlags";
+import { subscribeWorkspaceAuth } from "@/lib/workspaceAuth";
+import { flushQuietDriveAutoSync, scheduleQuietDriveAutoSync } from "@/lib/driveSync";
 import { LiveHeaderClock } from "@/components/LiveHeaderClock";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import { cn } from "@/lib/utils";
 
 function SketchyActiveBorder() {
@@ -98,6 +102,25 @@ export function AppShell({
   const isVaultActive = location.pathname.startsWith("/documents");
   const isSharedActive = location.pathname.startsWith("/shared");
   const hideHeaderClock = isHomeActive || isLibraryActive;
+  const hideFloatingAiButton = isStudio || isFullbleed;
+
+  useEffect(() => {
+    const unsubscribe = subscribeWorkspaceAuth((token, user) => {
+      if (token) {
+        scheduleQuietDriveAutoSync(user?.uid, 1800);
+      }
+    });
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        void flushQuietDriveAutoSync();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      unsubscribe();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
 
   return (
     <div
@@ -156,7 +179,7 @@ export function AppShell({
 
         <div
           className={cn(
-            "relative z-10 mx-auto flex h-14 items-center justify-between gap-4 px-4 sm:px-6",
+            "relative z-10 mx-auto flex h-14 items-center justify-between gap-1.5 sm:gap-4 px-2.5 sm:px-6",
             isStudio || isFullbleed ? "max-w-none" : "max-w-6xl",
           )}
         >
@@ -166,15 +189,18 @@ export function AppShell({
             className="sketchy-header-badge flex items-center gap-2 shrink-0 whitespace-nowrap transition-transform"
             aria-label="Kamimo Study Room"
           >
-            <KamimoWordmark height={44} />
+            <KamimoWordmark height={40} className="sm:h-[44px]" />
           </Link>
 
           {/* Center Zone: Single-line Nav Links with animated sketchy SVG active border */}
-          <nav className="flex items-center gap-1.5 sm:gap-3 text-xs sm:text-[13px] font-semibold">
+          <nav
+            aria-label="Primary navigation"
+            className="flex items-center gap-0.5 sm:gap-3 text-xs sm:text-[13px] font-semibold"
+          >
             <Link
               to="/home"
               className={cn(
-                "relative inline-flex items-center gap-1.5 px-3 py-1 rounded-md transition-all whitespace-nowrap shrink-0",
+                "relative inline-flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap shrink-0",
                 isHomeActive ? "sketchy-nav-pill" : "text-muted-foreground hover:text-foreground",
               )}
               title="Study Room Home"
@@ -187,7 +213,7 @@ export function AppShell({
             <Link
               to="/dashboard"
               className={cn(
-                "relative inline-flex items-center gap-1.5 px-3 py-1 rounded-md transition-all whitespace-nowrap shrink-0",
+                "relative inline-flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap shrink-0",
                 isLibraryActive
                   ? "sketchy-nav-pill"
                   : "text-muted-foreground hover:text-foreground",
@@ -203,7 +229,7 @@ export function AppShell({
             <Link
               to="/documents"
               className={cn(
-                "relative inline-flex items-center gap-1.5 px-3 py-1 rounded-md transition-all whitespace-nowrap shrink-0",
+                "relative inline-flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap shrink-0",
                 isVaultActive ? "sketchy-nav-pill" : "text-muted-foreground hover:text-foreground",
               )}
               title="PC Document Vault"
@@ -217,7 +243,7 @@ export function AppShell({
               <Link
                 to="/shared"
                 className={cn(
-                  "relative inline-flex items-center gap-1.5 px-3 py-1 rounded-md transition-all whitespace-nowrap shrink-0",
+                  "relative inline-flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap shrink-0",
                   isSharedActive
                     ? "sketchy-nav-pill"
                     : "text-muted-foreground hover:text-foreground",
@@ -232,21 +258,39 @@ export function AppShell({
           </nav>
 
           {/* Right Zone: Search (hidden on I1 /home), optional Clock (hidden on Library & I1 Home), Theme Toggle, Profile */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             {!isHomeActive && <GlobalCommandPalette />}
 
             {!hideHeaderClock && <LiveHeaderClock className="hidden sm:inline-flex px-1" />}
 
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleDarkMode}
-              className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/70 rounded-md shrink-0"
-              title={isDark ? "Switch to Crisp Paper (Light)" : "Switch to Midnight Slate (Dark)"}
-              aria-label="Toggle Kamimo theme"
+            {isEnabled("ai_tutor") && hideFloatingAiButton && (
+              <ActionTooltip label="AI Apps — Gemini, ChatGPT, Claude & more (Ctrl+J)">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => openAiAssistant()}
+                  className="h-8 gap-1.5 px-2 sm:px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/70 rounded-md shrink-0 cursor-pointer"
+                  aria-label="Open AI Apps"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5 text-primary" />
+                  <span className="hidden md:inline">AI Apps</span>
+                </Button>
+              </ActionTooltip>
+            )}
+
+            <ActionTooltip
+              label={isDark ? "Switch to Crisp Paper (Light)" : "Switch to Midnight Slate (Dark)"}
             >
-              {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={toggleDarkMode}
+                className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/70 rounded-md shrink-0"
+                aria-label="Toggle Kamimo theme"
+              >
+                {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              </Button>
+            </ActionTooltip>
 
             <div className="shrink-0">
               <ProfileMenu />
@@ -270,7 +314,7 @@ export function AppShell({
         </main>
       )}
 
-      {isEnabled("ai_tutor") && <FloatingAiAssistant />}
+      {isEnabled("ai_tutor") && <FloatingAiAssistant showFloatingButton={!hideFloatingAiButton} />}
 
       {!isStudio && !isFullbleed && (
         <footer className="relative z-10 border-t border-border bg-background/80 py-7 mt-16">

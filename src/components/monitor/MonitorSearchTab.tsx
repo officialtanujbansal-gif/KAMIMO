@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ExternalLink, Loader2, Play, Search, Youtube } from "lucide-react";
+import { ArrowLeft, ExternalLink, Loader2, Play, RotateCcw, Search, Youtube } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -74,11 +74,13 @@ export function MonitorSearchTab({ initialSource = "web" }: { initialSource?: Se
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [queryError, setQueryError] = useState<string | null>(null);
   const [webResults, setWebResults] = useState<WebResult[]>([]);
   const [videoResults, setVideoResults] = useState<VideoResult[]>([]);
   const [activeVideo, setActiveVideo] = useState<VideoResult | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const lastSearchRef = useRef<{ query: string; source: SearchSource } | null>(null);
 
   useEffect(() => {
     setSource(initialSource);
@@ -86,11 +88,23 @@ export function MonitorSearchTab({ initialSource = "web" }: { initialSource?: Se
 
   const runSearch = useCallback(async (q: string, nextSource: SearchSource) => {
     const trimmed = q.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setQueryError("Enter a topic or question to search.");
+      return;
+    }
+
+    setQueryError(null);
+    lastSearchRef.current = { query: trimmed, source: nextSource };
 
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15_000);
 
     setLoading(true);
     setError(null);
@@ -103,6 +117,9 @@ export function MonitorSearchTab({ initialSource = "web" }: { initialSource?: Se
           `/api/music/search?q=${encodeURIComponent(trimmed)}&filter=videos`,
           { signal: controller.signal },
         );
+        if (!res.ok) {
+          throw new Error(`Search returned HTTP ${res.status}`);
+        }
         const data = (await res.json()) as { items?: VideoResult[]; error?: string | null };
         if (controller.signal.aborted) return;
         setVideoResults(Array.isArray(data.items) ? data.items : []);
@@ -112,16 +129,25 @@ export function MonitorSearchTab({ initialSource = "web" }: { initialSource?: Se
           `/api/search/web?q=${encodeURIComponent(trimmed)}&provider=${encodeURIComponent(nextSource)}`,
           { signal: controller.signal },
         );
+        if (!res.ok) {
+          throw new Error(`Search returned HTTP ${res.status}`);
+        }
         const data = (await res.json()) as { results?: WebResult[]; error?: string | null };
         if (controller.signal.aborted) return;
         setWebResults(Array.isArray(data.results) ? data.results : []);
         if (!data.results?.length) setError(data.error || "No inline results found.");
       }
     } catch (err) {
-      if ((err as { name?: string })?.name === "AbortError") return;
-      setError("Search failed. Try opening the full view link below.");
+      if (timedOut) {
+        setError("Search timed out after 15 seconds. Please try again.");
+      } else if ((err as { name?: string })?.name === "AbortError") {
+        return;
+      } else {
+        setError("Search failed. Retry or open the full view link below.");
+      }
     } finally {
-      if (!controller.signal.aborted) setLoading(false);
+      window.clearTimeout(timeoutId);
+      if (!controller.signal.aborted || timedOut) setLoading(false);
     }
   }, []);
 
@@ -151,38 +177,57 @@ export function MonitorSearchTab({ initialSource = "web" }: { initialSource?: Se
     <div className="flex h-full min-h-[380px] flex-col gap-3">
       {/* Search Bar */}
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void runSearch(query, source);
         }}
-        className="flex flex-wrap items-center gap-2 shrink-0"
+        className="space-y-1 shrink-0"
       >
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-cyan-300" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search the web, YouTube videos, Wikipedia, or GitHub inside this monitor…"
-            className="h-9 bg-black/45 border-white/15 pl-9 pr-3 text-xs text-white placeholder:text-slate-400 focus:border-cyan-300"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 w-full sm:w-auto sm:flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-cyan-300" />
+            <Input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (queryError) setQueryError(null);
+              }}
+              aria-label="Search query"
+              aria-invalid={Boolean(queryError)}
+              aria-describedby={queryError ? "monitor-search-error" : undefined}
+              placeholder="Search the web, YouTube videos, Wikipedia, or GitHub inside this monitor…"
+              className="h-9 bg-black/45 border-white/15 pl-9 pr-3 text-xs text-white placeholder:text-slate-300/75 focus:border-cyan-300"
+            />
+          </div>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={loading}
+            title={loading ? "Searching inline…" : undefined}
+            className="h-9 bg-cyan-400 text-[#041320] hover:bg-cyan-300 font-bold cursor-pointer shrink-0"
+          >
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Search"}
+          </Button>
+          <a
+            href={fullViewHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/15 bg-white/8 px-3 text-xs font-semibold text-white hover:bg-white/18 shrink-0"
+          >
+            <span>Full View</span>
+            <ExternalLink className="h-3 w-3" />
+          </a>
         </div>
-        <Button
-          type="submit"
-          size="sm"
-          disabled={loading}
-          className="h-9 bg-cyan-400 text-[#041320] hover:bg-cyan-300 font-bold cursor-pointer shrink-0"
-        >
-          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Search"}
-        </Button>
-        <a
-          href={fullViewHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/15 bg-white/8 px-3 text-xs font-semibold text-white hover:bg-white/18 shrink-0"
-        >
-          <span>Full View</span>
-          <ExternalLink className="h-3 w-3" />
-        </a>
+        {queryError && (
+          <p
+            id="monitor-search-error"
+            role="alert"
+            className="text-[11px] font-medium text-rose-300"
+          >
+            {queryError}
+          </p>
+        )}
       </form>
 
       {/* Source Tabs */}
@@ -258,8 +303,25 @@ export function MonitorSearchTab({ initialSource = "web" }: { initialSource?: Se
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 holo-scrollbar">
           {error && (
-            <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-              {error}
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
+            >
+              <span>{error}</span>
+              {lastSearchRef.current && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (lastSearchRef.current) {
+                      void runSearch(lastSearchRef.current.query, lastSearchRef.current.source);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-400/25 cursor-pointer shrink-0"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Retry</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -323,7 +385,7 @@ export function MonitorSearchTab({ initialSource = "web" }: { initialSource?: Se
                     <p className="line-clamp-2 text-xs font-bold text-white leading-snug">
                       {vid.title}
                     </p>
-                    <p className="truncate text-[10.5px] text-slate-400 mt-0.5">
+                    <p className="truncate text-[10.5px] text-slate-300 mt-0.5">
                       {vid.artist}
                       {vid.duration ? ` · ${vid.duration}` : ""}
                     </p>
@@ -347,11 +409,11 @@ export function MonitorSearchTab({ initialSource = "web" }: { initialSource?: Se
                     >
                       {r.title}
                     </a>
-                    <ExternalLink className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
+                    <ExternalLink className="h-3.5 w-3.5 text-slate-300 shrink-0 mt-0.5" />
                   </div>
-                  <p className="font-mono text-[10px] text-emerald-300/80 truncate">{r.source}</p>
+                  <p className="font-mono text-[10px] text-emerald-300/90 truncate">{r.source}</p>
                   {r.snippet && (
-                    <p className="line-clamp-2 text-xs text-slate-300 leading-relaxed">
+                    <p className="line-clamp-2 text-xs text-slate-200 leading-relaxed">
                       {r.snippet}
                     </p>
                   )}
@@ -364,7 +426,7 @@ export function MonitorSearchTab({ initialSource = "web" }: { initialSource?: Se
 
       {/* Compact External Full View Links Footer */}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2.5 shrink-0">
-        <span className="font-mono text-[9.5px] uppercase tracking-wider text-slate-400 mr-1">
+        <span className="font-mono text-[9.5px] uppercase tracking-wider text-slate-300 mr-1">
           Open full view:
         </span>
         {EXTERNAL_FULL_LINKS.map((link) => (

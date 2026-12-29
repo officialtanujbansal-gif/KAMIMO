@@ -22,6 +22,7 @@ import {
   PenTool,
   Plus,
   Redo2,
+  RefreshCw,
   Ruler,
   ScrollText,
   Search,
@@ -38,6 +39,8 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
+import { useDialogFocusTrap } from "@/hooks/useUnsavedChangesWarning";
 import { PDFCanvas } from "./components/PDFCanvas";
 import { StudioNotepad } from "./components/StudioNotepad";
 import { PencilLoader } from "./components/PencilLoader";
@@ -147,6 +150,7 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
 }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const confirmClearDialogRef = useRef<HTMLDivElement | null>(null);
 
   const [isDark, setIsDark] = useState<boolean>(loadInitialViewerDark);
   const [pdfBytes, setPdfBytes] = useState<ArrayBuffer | null>(null);
@@ -155,6 +159,7 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
   const [activeDocMeta, setActiveDocMeta] = useState<LibraryDocument | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadSeq, setReloadSeq] = useState<number>(0);
   const [isLandingDragOver, setIsLandingDragOver] = useState<boolean>(false);
   const [showLibraryHome, setShowLibraryHome] = useState<boolean>(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState<boolean>(false);
@@ -270,6 +275,10 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
       cancelled = true;
     };
   }, []);
+
+  useDialogFocusTrap(confirmClearOpen, confirmClearDialogRef, {
+    onEscape: () => setConfirmClearOpen(false),
+  });
 
   // Track fullscreen changes
   useEffect(() => {
@@ -422,6 +431,13 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
       return;
     }
 
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15_000);
+
     void (async () => {
       setIsLoading(true);
       setLoadError(null);
@@ -437,7 +453,7 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
             source: "local",
           });
         } else if (src) {
-          const resp = await fetch(src);
+          const resp = await fetch(src, { signal: controller.signal });
           if (!resp.ok) {
             throw new Error(`Could not load document (HTTP ${resp.status})`);
           }
@@ -461,18 +477,24 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
         if (cancelled) return;
         setPdfBytes(null);
         setLoadError(
-          err instanceof Error
-            ? err.message
-            : "This file could not be opened directly in the PDF viewer.",
+          timedOut
+            ? "Document request timed out after 15 seconds. Please try again."
+            : err instanceof Error
+              ? err.message
+              : "This file could not be opened directly in the PDF viewer.",
         );
         setIsLoading(false);
+      } finally {
+        window.clearTimeout(timeoutId);
       }
     })();
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, [file, src, docIdProp, nameProp, openDocumentFromBytes]);
+  }, [file, src, docIdProp, nameProp, openDocumentFromBytes, reloadSeq]);
 
   // Notify external page change listener safely
   useEffect(() => {
@@ -1167,18 +1189,19 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
               <div className="h-4 w-px bg-[var(--border-ink)] hidden sm:block" />
               <div className="hidden sm:flex items-center gap-1">
                 {TOOL_COLORS.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    onClick={() => setActiveColor(hex)}
-                    title={`Ink color ${hex}`}
-                    className={`h-4 w-4 rounded-full border transition-transform cursor-pointer ${
-                      activeColor === hex
-                        ? "scale-110 ring-2 ring-[var(--primary-yellow)] ring-offset-1 ring-offset-[var(--bg-surface)] border-white"
-                        : "border-black/20 hover:scale-105"
-                    }`}
-                    style={{ backgroundColor: isDark && hex === "#1D1D1F" ? "#E8F0E4" : hex }}
-                  />
+                  <ActionTooltip key={hex} label={`Ink color ${hex}`}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveColor(hex)}
+                      aria-label={`Ink color ${hex}`}
+                      className={`h-4 w-4 rounded-full border transition-transform cursor-pointer ${
+                        activeColor === hex
+                          ? "scale-110 ring-2 ring-[var(--primary-yellow)] ring-offset-1 ring-offset-[var(--bg-surface)] border-white"
+                          : "border-black/20 hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: isDark && hex === "#1D1D1F" ? "#E8F0E4" : hex }}
+                    />
+                  </ActionTooltip>
                 ))}
               </div>
             </>
@@ -1291,47 +1314,63 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
         <div className="flex flex-wrap items-center gap-1 shrink-0">
           {pdfBytes && (
             <>
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={historyPast.length === 0}
-                title="Undo (Ctrl+Z)"
-                className="sketch-btn-sm btn-paper p-1.5 disabled:opacity-35"
+              <ActionTooltip label={historyPast.length === 0 ? "Nothing to undo" : "Undo (Ctrl+Z)"}>
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={historyPast.length === 0}
+                  aria-label="Undo (Ctrl+Z)"
+                  className="sketch-btn-sm btn-paper p-1.5 disabled:opacity-35 disabled:cursor-not-allowed"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                </button>
+              </ActionTooltip>
+              <ActionTooltip
+                label={historyFuture.length === 0 ? "Nothing to redo" : "Redo (Ctrl+Shift+Z)"}
               >
-                <Undo2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleRedo}
-                disabled={historyFuture.length === 0}
-                title="Redo (Ctrl+Shift+Z)"
-                className="sketch-btn-sm btn-paper p-1.5 disabled:opacity-35"
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={historyFuture.length === 0}
+                  aria-label="Redo (Ctrl+Shift+Z)"
+                  className="sketch-btn-sm btn-paper p-1.5 disabled:opacity-35 disabled:cursor-not-allowed"
+                >
+                  <Redo2 className="h-3.5 w-3.5" />
+                </button>
+              </ActionTooltip>
+              <ActionTooltip
+                label={
+                  (annotationsByPage[pageNumber]?.length ?? 0) === 0
+                    ? "No annotations on this page"
+                    : "Clear page annotations"
+                }
               >
-                <Redo2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleClearCurrentPage}
-                disabled={(annotationsByPage[pageNumber]?.length ?? 0) === 0}
-                title="Clear page annotations"
-                className="sketch-btn-sm btn-paper p-1.5 text-[var(--primary-red)] disabled:opacity-30"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={handleClearCurrentPage}
+                  disabled={(annotationsByPage[pageNumber]?.length ?? 0) === 0}
+                  aria-label="Clear page annotations"
+                  className="sketch-btn-sm btn-paper p-1.5 text-[var(--primary-red)] disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </ActionTooltip>
 
               <div className="h-4 w-px bg-[var(--border-ink)] mx-0.5" />
 
               {/* Page Navigation */}
               <div className="flex items-center gap-0.5 bg-[var(--bg-surface-alt)] rounded-lg px-1 py-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleStepPage(-1)}
-                  disabled={pageNumber <= 1}
-                  title="Previous page"
-                  className="sketch-btn-sm btn-paper p-0.5 disabled:opacity-35"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
+                <ActionTooltip label={pageNumber <= 1 ? "Already on first page" : "Previous page"}>
+                  <button
+                    type="button"
+                    onClick={() => handleStepPage(-1)}
+                    disabled={pageNumber <= 1}
+                    aria-label="Previous page"
+                    className="sketch-btn-sm btn-paper p-0.5 disabled:opacity-35 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                </ActionTooltip>
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -1352,29 +1391,35 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                     aria-label="Current page"
                     className="w-8 bg-transparent text-center font-semibold text-[var(--primary-blue)] focus:outline-none"
                   />
-                  <span className="opacity-55">/ {totalPages}</span>
+                  <span className="opacity-70">/ {totalPages}</span>
                 </form>
-                <button
-                  type="button"
-                  onClick={() => handleStepPage(1)}
-                  disabled={pageNumber >= totalPages}
-                  title="Next page"
-                  className="sketch-btn-sm btn-paper p-0.5 disabled:opacity-35"
+                <ActionTooltip
+                  label={pageNumber >= totalPages ? "Already on last page" : "Next page"}
                 >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStepPage(1)}
+                    disabled={pageNumber >= totalPages}
+                    aria-label="Next page"
+                    className="sketch-btn-sm btn-paper p-0.5 disabled:opacity-35 disabled:cursor-not-allowed"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </ActionTooltip>
               </div>
 
               {/* Zoom Controls (25%-400%, Fit Width, Fit Page, Actual 100%) */}
               <div className="hidden sm:flex items-center gap-0.5 bg-[var(--bg-surface-alt)] rounded-lg px-1 py-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleManualZoomChange(zoom - 0.15)}
-                  title="Zoom out"
-                  className="sketch-btn-sm btn-paper p-0.5"
-                >
-                  <ZoomOut className="h-3.5 w-3.5" />
-                </button>
+                <ActionTooltip label="Zoom out">
+                  <button
+                    type="button"
+                    onClick={() => handleManualZoomChange(zoom - 0.15)}
+                    aria-label="Zoom out"
+                    className="sketch-btn-sm btn-paper p-0.5"
+                  >
+                    <ZoomOut className="h-3.5 w-3.5" />
+                  </button>
+                </ActionTooltip>
                 <button
                   type="button"
                   onClick={() =>
@@ -1391,14 +1436,16 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                 >
                   {Math.round(zoom * 100)}%
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleManualZoomChange(zoom + 0.15)}
-                  title="Zoom in"
-                  className="sketch-btn-sm btn-paper p-0.5"
-                >
-                  <ZoomIn className="h-3.5 w-3.5" />
-                </button>
+                <ActionTooltip label="Zoom in">
+                  <button
+                    type="button"
+                    onClick={() => handleManualZoomChange(zoom + 0.15)}
+                    aria-label="Zoom in"
+                    className="sketch-btn-sm btn-paper p-0.5"
+                  >
+                    <ZoomIn className="h-3.5 w-3.5" />
+                  </button>
+                </ActionTooltip>
               </div>
 
               {/* Reading Filter */}
@@ -1417,8 +1464,8 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                 type="button"
                 disabled={isExporting}
                 onClick={() => void handleExportPdf()}
-                title="Save annotated PDF to PC"
-                className="sketch-btn-sm btn-paper p-1.5 flex items-center gap-1 text-[11px] font-semibold disabled:opacity-45"
+                title={isExporting ? "Exporting annotated PDF…" : "Save annotated PDF to PC"}
+                className="sketch-btn-sm btn-paper p-1.5 flex items-center gap-1 text-[11px] font-semibold disabled:opacity-45 disabled:cursor-wait"
               >
                 <Download className="h-3.5 w-3.5" />
                 {!compact && <span className="hidden xl:inline">Save to PC</span>}
@@ -1427,14 +1474,16 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
           )}
 
           {onSaveCopyToPc && pdfBytes && !compact && (
-            <button
-              type="button"
-              onClick={onSaveCopyToPc}
-              title="Save original copy to PC"
-              className="sketch-btn-sm btn-paper p-1.5 hidden 2xl:flex"
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-            </button>
+            <ActionTooltip label="Save original copy to PC">
+              <button
+                type="button"
+                onClick={onSaveCopyToPc}
+                aria-label="Save original copy to PC"
+                className="sketch-btn-sm btn-paper p-1.5 hidden 2xl:flex"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+              </button>
+            </ActionTooltip>
           )}
 
           {/* Right Studio Panel: Notepad */}
@@ -1479,18 +1528,20 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
           <AnimatedThemeToggle isDark={isDark} onToggle={toggleTheme} />
 
           {/* Fullscreen */}
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-            className="sketch-btn-sm btn-paper p-1.5"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" />
-            )}
-          </button>
+          <ActionTooltip label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}>
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+              className="sketch-btn-sm btn-paper p-1.5"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </ActionTooltip>
         </div>
       </div>
 
@@ -1510,35 +1561,39 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
         {pdfBytes && (
           <div className="sketch-panel border-y-0 border-l-0 w-11 shrink-0 flex flex-col items-center py-2 gap-1 z-10 overflow-y-auto">
             {railTools.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTool(t.id)}
-                title={`${t.label} (${t.keyHint})`}
-                aria-label={`${t.label} (${t.keyHint})`}
-                className={`sketch-btn-sm h-8 w-8 flex items-center justify-center transition-colors ${
-                  tool === t.id ? "btn-yellow" : "btn-paper opacity-80 hover:opacity-100"
-                }`}
-              >
-                {t.icon}
-              </button>
+              <ActionTooltip key={t.id} label={`${t.label} (${t.keyHint})`} side="right">
+                <button
+                  type="button"
+                  onClick={() => setTool(t.id)}
+                  aria-label={`${t.label} (${t.keyHint})`}
+                  className={`sketch-btn-sm h-8 w-8 flex items-center justify-center transition-colors ${
+                    tool === t.id ? "btn-yellow" : "btn-paper opacity-85 hover:opacity-100"
+                  }`}
+                >
+                  {t.icon}
+                </button>
+              </ActionTooltip>
             ))}
 
             <div className="w-5 h-px bg-[var(--border-ink)] my-1" />
 
-            <button
-              type="button"
-              onClick={() => handleToggleBookmarkPage(pageNumber)}
-              title={
+            <ActionTooltip
+              label={
                 isCurrentPageBookmarked ? "Remove page bookmark (B)" : "Bookmark this page (B)"
               }
-              aria-label="Toggle page bookmark"
-              className={`sketch-btn-sm h-8 w-8 flex items-center justify-center transition-colors ${
-                isCurrentPageBookmarked ? "btn-red" : "btn-paper opacity-80 hover:opacity-100"
-              }`}
+              side="right"
             >
-              <Bookmark className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => handleToggleBookmarkPage(pageNumber)}
+                aria-label="Toggle page bookmark"
+                className={`sketch-btn-sm h-8 w-8 flex items-center justify-center transition-colors ${
+                  isCurrentPageBookmarked ? "btn-red" : "btn-paper opacity-85 hover:opacity-100"
+                }`}
+              >
+                <Bookmark className="h-4 w-4" />
+              </button>
+            </ActionTooltip>
           </div>
         )}
 
@@ -1561,21 +1616,23 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                     className={`flex-1 py-1 px-1 text-[10px] font-semibold rounded-md cursor-pointer whitespace-nowrap ${
                       leftTab === tab.id
                         ? "bg-[var(--bg-surface)] text-[var(--primary-blue)]"
-                        : "opacity-70"
+                        : "opacity-75"
                     }`}
                   >
                     {tab.label}
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => setLeftDrawerOpen(false)}
-                className="sketch-btn-sm btn-paper p-1"
-                aria-label="Close sidebar"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <ActionTooltip label="Close sidebar">
+                <button
+                  type="button"
+                  onClick={() => setLeftDrawerOpen(false)}
+                  className="sketch-btn-sm btn-paper p-1"
+                  aria-label="Close sidebar"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </ActionTooltip>
             </div>
 
             {leftTab === "sections" && (
@@ -1699,25 +1756,29 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                                 p.{bm.page}
                               </span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingBookmarkId(bm.id);
-                                setEditingBookmarkText(bm.label);
-                              }}
-                              aria-label="Rename bookmark"
-                              className="p-1 opacity-55 hover:opacity-100 cursor-pointer"
-                            >
-                              <Pencil className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteBookmarkById(bm)}
-                              aria-label="Delete bookmark"
-                              className="p-1 opacity-55 hover:text-[var(--primary-red)] hover:opacity-100 cursor-pointer"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
+                            <ActionTooltip label="Rename bookmark">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingBookmarkId(bm.id);
+                                  setEditingBookmarkText(bm.label);
+                                }}
+                                aria-label="Rename bookmark"
+                                className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                            </ActionTooltip>
+                            <ActionTooltip label="Delete bookmark">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteBookmarkById(bm)}
+                                aria-label="Delete bookmark"
+                                className="p-1 opacity-70 hover:text-[var(--primary-red)] hover:opacity-100 cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </ActionTooltip>
                           </>
                         )}
                       </div>
@@ -1795,26 +1856,34 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                             </div>
                           </button>
                           <div className="flex items-center gap-0.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleFavoriteDoc(d)}
-                              aria-label="Toggle favorite"
-                              className={`p-1 cursor-pointer ${
-                                d.favorite
-                                  ? "text-[var(--primary-yellow)]"
-                                  : "opacity-35 hover:opacity-100"
-                              }`}
+                            <ActionTooltip
+                              label={d.favorite ? "Remove favorite" : "Mark as favorite"}
                             >
-                              <Star className={`h-3.5 w-3.5 ${d.favorite ? "fill-current" : ""}`} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteLibraryDoc(d.id)}
-                              aria-label={`Delete ${d.name}`}
-                              className="p-1 opacity-35 hover:text-[var(--primary-red)] hover:opacity-100 cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleFavoriteDoc(d)}
+                                aria-label="Toggle favorite"
+                                className={`p-1 cursor-pointer ${
+                                  d.favorite
+                                    ? "text-[var(--primary-yellow)]"
+                                    : "opacity-65 hover:opacity-100"
+                                }`}
+                              >
+                                <Star
+                                  className={`h-3.5 w-3.5 ${d.favorite ? "fill-current" : ""}`}
+                                />
+                              </button>
+                            </ActionTooltip>
+                            <ActionTooltip label={`Delete ${d.name}`}>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteLibraryDoc(d.id)}
+                                aria-label={`Delete ${d.name}`}
+                                className="p-1 opacity-65 hover:text-[var(--primary-red)] hover:opacity-100 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </ActionTooltip>
                           </div>
                         </div>
                       );
@@ -1828,7 +1897,12 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                     type="button"
                     onClick={() => setConfirmClearOpen(true)}
                     disabled={libraryDocs.length === 0 && notes.length === 0}
-                    className="text-[10px] font-semibold text-[var(--primary-red)] hover:underline disabled:opacity-40 cursor-pointer"
+                    title={
+                      libraryDocs.length === 0 && notes.length === 0
+                        ? "No local PC data to clear"
+                        : "Remove all local PDFs and notes from this PC"
+                    }
+                    className="text-[10px] font-semibold text-[var(--primary-red)] hover:underline disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     Clear PC data
                   </button>
@@ -1850,8 +1924,18 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                 <p className="text-sm font-semibold text-[var(--primary-red)]">
                   Could not open document
                 </p>
-                <p className="text-xs opacity-75 leading-relaxed">{loadError}</p>
+                <p className="text-xs opacity-85 leading-relaxed">{loadError}</p>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  {(src || file) && (
+                    <button
+                      type="button"
+                      onClick={() => setReloadSeq((n) => n + 1)}
+                      className="sketch-btn btn-paper border border-[var(--border-ink)] px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Retry</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={triggerOpenFilePicker}
@@ -2051,22 +2135,32 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                             </div>
                           </button>
                           <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleFavoriteDoc(d)}
-                              className={`p-1 cursor-pointer ${
-                                d.favorite ? "text-[var(--primary-yellow)]" : "opacity-40"
-                              }`}
+                            <ActionTooltip
+                              label={d.favorite ? "Remove favorite" : "Mark as favorite"}
                             >
-                              <Star className={`h-4 w-4 ${d.favorite ? "fill-current" : ""}`} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteLibraryDoc(d.id)}
-                              className="p-1 opacity-40 hover:text-[var(--primary-red)] cursor-pointer"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleFavoriteDoc(d)}
+                                aria-label="Toggle favorite"
+                                className={`p-1 cursor-pointer ${
+                                  d.favorite
+                                    ? "text-[var(--primary-yellow)]"
+                                    : "opacity-65 hover:opacity-100"
+                                }`}
+                              >
+                                <Star className={`h-4 w-4 ${d.favorite ? "fill-current" : ""}`} />
+                              </button>
+                            </ActionTooltip>
+                            <ActionTooltip label={`Delete ${d.name}`}>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteLibraryDoc(d.id)}
+                                aria-label={`Delete ${d.name}`}
+                                className="p-1 opacity-65 hover:text-[var(--primary-red)] hover:opacity-100 cursor-pointer"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </ActionTooltip>
                           </div>
                         </div>
                       );
@@ -2135,7 +2229,7 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                   className={`flex-1 py-1 text-[11px] font-semibold rounded-md cursor-pointer flex items-center justify-center gap-1 ${
                     rightTab === "notepad"
                       ? "bg-[var(--bg-surface)] text-[var(--primary-blue)]"
-                      : "opacity-70"
+                      : "opacity-75"
                   }`}
                 >
                   <NotebookPen className="h-3.5 w-3.5" />
@@ -2147,21 +2241,23 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
                   className={`flex-1 py-1 text-[11px] font-semibold rounded-md cursor-pointer flex items-center justify-center gap-1 ${
                     rightTab === "gemini"
                       ? "bg-[var(--primary-yellow)] text-[var(--primary-yellow-ink)]"
-                      : "opacity-70"
+                      : "opacity-75"
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   Ask Gemini
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setRightPanelOpen(false)}
-                className="sketch-btn-sm btn-paper p-1"
-                aria-label="Close studio panel"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <ActionTooltip label="Close studio panel">
+                <button
+                  type="button"
+                  onClick={() => setRightPanelOpen(false)}
+                  className="sketch-btn-sm btn-paper p-1"
+                  aria-label="Close studio panel"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </ActionTooltip>
             </div>
 
             {rightTab === "notepad" ? (
@@ -2197,8 +2293,10 @@ export const AtelierPdfViewer: React.FC<AtelierPdfViewerProps> = ({
       {/* Inline Clear PC Data Confirmation Modal (no window.confirm) */}
       {confirmClearOpen && (
         <div
+          ref={confirmClearDialogRef}
           role="dialog"
           aria-modal="true"
+          aria-label="Clear all local PC data"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
         >
           <div className="sketch-card w-full max-w-sm p-6 space-y-4">

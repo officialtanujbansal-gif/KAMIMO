@@ -43,6 +43,8 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
+
 export interface AtheneumAuthProps {
   redirectPath?: string;
 }
@@ -58,6 +60,11 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+  }>({});
 
   const busy = loading || googleLoading;
 
@@ -109,10 +116,34 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
     const password = String(formData.get("password") ?? "");
     const name = String(formData.get("name") ?? "").trim();
 
-    if (!email) {
-      setErrorMessage("Please provide a valid email address.");
+    const nextFieldErrors: { name?: string; email?: string; password?: string } = {};
+
+    if (mode === "register" && !name) {
+      nextFieldErrors.name = "Please enter your full name.";
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      nextFieldErrors.email = "Please enter a valid email address (e.g. scholar@university.edu).";
+    }
+    if (mode !== "forgot") {
+      if (!password) {
+        nextFieldErrors.password = "Please enter your password.";
+      } else if (mode === "register" && password.length < 6) {
+        nextFieldErrors.password = "Password must be at least 6 characters long.";
+      }
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      const firstErrorId = nextFieldErrors.name
+        ? "field-name"
+        : nextFieldErrors.email
+          ? "field-email"
+          : "field-password";
+      document.getElementById(firstErrorId)?.focus();
       return;
     }
+
+    setFieldErrors({});
 
     if (mode === "forgot") {
       setLoading(true);
@@ -126,16 +157,6 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
       } finally {
         setLoading(false);
       }
-      return;
-    }
-
-    if (!password) {
-      setErrorMessage("Please enter your password.");
-      return;
-    }
-
-    if (mode === "register" && password.length < 6) {
-      setErrorMessage("Password must be at least 6 characters long.");
       return;
     }
 
@@ -344,6 +365,7 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
                       setMode("signin");
                       setErrorMessage(null);
                       setStatusMessage(null);
+                      setFieldErrors({});
                     }}
                     className={`rounded-md py-2 transition-all cursor-pointer ${
                       mode === "signin"
@@ -360,6 +382,7 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
                       setMode("register");
                       setErrorMessage(null);
                       setStatusMessage(null);
+                      setFieldErrors({});
                     }}
                     className={`rounded-md py-2 transition-all cursor-pointer ${
                       mode === "register"
@@ -394,7 +417,12 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
                 </div>
               )}
 
-              <form id="atheneum-auth-form" onSubmit={handleSubmit} className="space-y-4">
+              <form
+                id="atheneum-auth-form"
+                noValidate
+                onSubmit={handleSubmit}
+                className="space-y-4"
+              >
                 {mode === "register" && (
                   <div>
                     <label
@@ -411,8 +439,26 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
                       disabled={busy}
                       autoComplete="name"
                       placeholder="Ada Lovelace"
-                      className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
+                      aria-invalid={Boolean(fieldErrors.name)}
+                      aria-describedby={fieldErrors.name ? "field-name-error" : undefined}
+                      onChange={() => {
+                        if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                      }}
+                      className={`w-full rounded-lg border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 disabled:opacity-50 ${
+                        fieldErrors.name
+                          ? "border-destructive focus:border-destructive focus:ring-destructive"
+                          : "border-input focus:border-primary focus:ring-primary"
+                      }`}
                     />
+                    {fieldErrors.name && (
+                      <p
+                        id="field-name-error"
+                        role="alert"
+                        className="mt-1 text-xs font-medium text-destructive"
+                      >
+                        {fieldErrors.name}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -429,12 +475,29 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
                     name="email"
                     type="email"
                     inputMode="email"
-                    required
                     disabled={busy}
                     autoComplete="username email"
                     placeholder="scholar@university.edu"
-                    className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email ? "field-email-error" : undefined}
+                    onChange={() => {
+                      if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+                    }}
+                    className={`w-full rounded-lg border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 disabled:opacity-50 ${
+                      fieldErrors.email
+                        ? "border-destructive focus:border-destructive focus:ring-destructive"
+                        : "border-input focus:border-primary focus:ring-primary"
+                    }`}
                   />
+                  {fieldErrors.email && (
+                    <p
+                      id="field-email-error"
+                      role="alert"
+                      className="mt-1 text-xs font-medium text-destructive"
+                    >
+                      {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
 
                 {mode !== "forgot" && (
@@ -455,6 +518,7 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
                             setMode("forgot");
                             setErrorMessage(null);
                             setStatusMessage(null);
+                            setFieldErrors({});
                           }}
                           className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
                         >
@@ -468,28 +532,48 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
                         id="field-password"
                         name="password"
                         type={showPassword ? "text" : "password"}
-                        required
-                        minLength={6}
                         disabled={busy}
                         autoComplete={mode === "signin" ? "current-password" : "new-password"}
                         placeholder="••••••••"
-                        className="w-full rounded-lg border border-input bg-background py-2.5 pl-3.5 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
+                        aria-invalid={Boolean(fieldErrors.password)}
+                        aria-describedby={fieldErrors.password ? "field-password-error" : undefined}
+                        onChange={() => {
+                          if (fieldErrors.password) {
+                            setFieldErrors((p) => ({ ...p, password: undefined }));
+                          }
+                        }}
+                        className={`w-full rounded-lg border bg-background py-2.5 pl-3.5 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 disabled:opacity-50 ${
+                          fieldErrors.password
+                            ? "border-destructive focus:border-destructive focus:ring-destructive"
+                            : "border-input focus:border-primary focus:ring-primary"
+                        }`}
                       />
-                      <button
-                        id="auth-toggle-pwd-visibility"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={showPassword ? "Hide password" : "Show password"}
-                        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </button>
+                      <ActionTooltip label={showPassword ? "Hide password" : "Show password"}>
+                        <button
+                          id="auth-toggle-pwd-visibility"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </ActionTooltip>
                     </div>
+                    {fieldErrors.password && (
+                      <p
+                        id="field-password-error"
+                        role="alert"
+                        className="mt-1 text-xs font-medium text-destructive"
+                      >
+                        {fieldErrors.password}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -497,7 +581,8 @@ export function AtheneumAuth({ redirectPath = "/home" }: AtheneumAuthProps) {
                   id="auth-submit-btn"
                   type="submit"
                   disabled={busy}
-                  className="atheneum-vault-btn mt-2 flex w-full items-center justify-center rounded-full py-2.5 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                  title={busy ? "Please wait for the current sign-in request to finish" : undefined}
+                  className="atheneum-vault-btn mt-2 flex w-full items-center justify-center rounded-full py-2.5 text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {loading ? (
                     <span className="flex items-center gap-2">

@@ -9,9 +9,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
+import { scheduleQuietDriveAutoSync } from "@/lib/driveSync";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 export interface ExamTargetData {
   examName: string;
@@ -138,6 +142,8 @@ export function ExamCountdownCard({
   const [formExamName, setFormExamName] = useState(data.examName);
   const [formExamDate, setFormExamDate] = useState(data.examDate);
   const [formSubjectTrack, setFormSubjectTrack] = useState(data.subjectTrack || "");
+  const [fieldErrors, setFieldErrors] = useState<{ examName?: string; examDate?: string }>({});
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const [daysLeft, setDaysLeft] = useState<number>(0);
   const [isPassed, setIsPassed] = useState<boolean>(false);
@@ -160,6 +166,7 @@ export function ExamCountdownCard({
     (next: CardLayout) => {
       try {
         localStorage.setItem(`${LAYOUT_STORAGE_PREFIX}${layoutKey}`, JSON.stringify(next));
+        scheduleQuietDriveAutoSync();
       } catch {
         // ignore storage quota errors
       }
@@ -250,11 +257,33 @@ export function ExamCountdownCard({
     return () => clearInterval(interval);
   }, [data.examDate]);
 
+  const isEditDirty = Boolean(
+    isEditDialogOpen &&
+    (formExamName !== data.examName ||
+      formExamDate !== data.examDate.slice(0, 10) ||
+      formSubjectTrack !== (data.subjectTrack || "")),
+  );
+  useUnsavedChangesWarning(isEditDirty);
+
   const handleOpenEdit = () => {
     setFormExamName(data.examName);
     setFormExamDate(data.examDate.slice(0, 10));
     setFormSubjectTrack(data.subjectTrack || "");
+    setFieldErrors({});
+    setConfirmDiscard(false);
     setIsEditDialogOpen(true);
+  };
+
+  const handleEditDialogOpenChange = (next: boolean) => {
+    if (!next && isEditDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    if (!next) {
+      setFieldErrors({});
+      setConfirmDiscard(false);
+    }
+    setIsEditDialogOpen(next);
   };
 
   const handleResetLayout = (e?: React.MouseEvent) => {
@@ -396,14 +425,19 @@ export function ExamCountdownCard({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors: { examName?: string; examDate?: string } = {};
     if (!formExamName.trim()) {
-      toast.error("Please enter the exam title");
-      return;
+      nextErrors.examName = "Please enter the exam title.";
     }
     if (!formExamDate) {
-      toast.error("Please select an exam date");
+      nextErrors.examDate = "Please select a target exam date.";
+    }
+    if (nextErrors.examName || nextErrors.examDate) {
+      setFieldErrors(nextErrors);
+      document.getElementById(nextErrors.examName ? "exam-name" : "exam-date")?.focus();
       return;
     }
+    setFieldErrors({});
 
     const updated: ExamTargetData = {
       examName: formExamName.trim(),
@@ -414,10 +448,12 @@ export function ExamCountdownCard({
     setData(updated);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      scheduleQuietDriveAutoSync();
     } catch {
       // ignore
     }
 
+    setConfirmDiscard(false);
     setIsEditDialogOpen(false);
     toast.success("Exam countdown updated!");
   };
@@ -454,17 +490,24 @@ export function ExamCountdownCard({
           ref={cardRef}
           id="hero-exam-target-card"
           role="group"
-          aria-label="Draggable and resizable exam countdown poster"
+          tabIndex={0}
+          aria-label={`Exam countdown poster for ${data.examName}. Press Enter to edit or use corner handles to resize.`}
           onPointerDown={handleDragPointerDown}
           onClick={handleCardClick}
-          title="Drag to move, pull corners to resize, or click to edit"
+          onKeyDown={(e) => {
+            if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              handleOpenEdit();
+            }
+          }}
+          title="Drag to move, pull corners to resize, or click / press Enter to edit"
           style={{
             width: `${layout.width}px`,
             height: `${layout.height}px`,
             transform: `translate3d(${layout.x}px, ${layout.y}px, 0)`,
             touchAction: "none",
           }}
-          className={`group relative select-none text-left ${
+          className={`group relative select-none text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-[4px] ${
             isActive
               ? "z-50 rotate-0 cursor-grabbing"
               : "rotate-[-2deg] hover:rotate-0 transition-[transform,box-shadow] duration-150 cursor-grab"
@@ -519,28 +562,30 @@ export function ExamCountdownCard({
 
               <div className="flex items-center gap-0.5 shrink-0" data-no-drag="true">
                 {isCustomized && (
+                  <ActionTooltip label="Reset card position & size">
+                    <button
+                      type="button"
+                      onClick={handleResetLayout}
+                      aria-label="Reset card position and size"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded text-[#4a3723] hover:bg-[#14101c]/10 hover:text-[#14101c] transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="h-2.5 w-2.5" />
+                    </button>
+                  </ActionTooltip>
+                )}
+                <ActionTooltip label="Edit exam title & date">
                   <button
                     type="button"
-                    onClick={handleResetLayout}
-                    title="Reset card position & size"
-                    aria-label="Reset card position and size"
-                    className="inline-flex h-5 w-5 items-center justify-center rounded text-[#6b5335] opacity-75 hover:opacity-100 hover:bg-[#14101c]/10 hover:text-[#14101c] transition-colors cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenEdit();
+                    }}
+                    aria-label="Edit exam countdown"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded text-[#4a3723] hover:bg-[#14101c]/10 hover:text-[#b91c1c] transition-colors cursor-pointer"
                   >
-                    <RotateCcw className="h-2.5 w-2.5" />
+                    <Pencil className="h-2.5 w-2.5" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleOpenEdit();
-                  }}
-                  title="Edit exam title and date"
-                  aria-label="Edit exam countdown"
-                  className="inline-flex h-5 w-5 items-center justify-center rounded text-[#6b5335] opacity-70 group-hover:opacity-100 hover:bg-[#14101c]/10 hover:text-[#dc2626] transition-colors cursor-pointer"
-                >
-                  <Pencil className="h-2.5 w-2.5" />
-                </button>
+                </ActionTooltip>
               </div>
             </div>
 
@@ -642,21 +687,28 @@ export function ExamCountdownCard({
           ref={cardRef}
           id="hero-exam-target-card"
           role="group"
-          aria-label="Draggable and resizable exam countdown card"
+          tabIndex={0}
+          aria-label={`Exam countdown card for ${data.examName}. Press Enter to edit or use corner handle to resize.`}
           onPointerDown={handleDragPointerDown}
           onClick={handleCardClick}
+          onKeyDown={(e) => {
+            if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              handleOpenEdit();
+            }
+          }}
           style={{
             width: `${layout.width}px`,
             height: `${layout.height}px`,
             transform: `translate3d(${layout.x}px, ${layout.y}px, 0)`,
             touchAction: "none",
           }}
-          className={`relative overflow-hidden rounded-xl bg-background/85 backdrop-blur-md border p-3.5 sm:p-4 select-none flex flex-col justify-center group transition-colors ${
+          className={`relative overflow-hidden rounded-xl bg-background/85 backdrop-blur-md border p-3.5 sm:p-4 select-none flex flex-col justify-center group transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
             isActive
               ? "z-50 border-primary shadow-xl cursor-grabbing"
               : "z-30 border-border hover:border-primary/50 cursor-grab"
           }`}
-          title="Drag to move, pull corners to resize, or click to edit"
+          title="Drag to move, pull corners to resize, or click / press Enter to edit"
         >
           <div className="flex items-center justify-between gap-3 min-w-0 w-full">
             <div className="flex items-center justify-center shrink-0 min-w-[2.75rem] sm:min-w-[3.25rem]">
@@ -675,28 +727,30 @@ export function ExamCountdownCard({
                 </span>
                 <div className="flex items-center gap-1 shrink-0" data-no-drag="true">
                   {isCustomized && (
+                    <ActionTooltip label="Reset card position & size">
+                      <button
+                        type="button"
+                        onClick={handleResetLayout}
+                        aria-label="Reset card position and size"
+                        className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </button>
+                    </ActionTooltip>
+                  )}
+                  <ActionTooltip label="Edit exam countdown">
                     <button
                       type="button"
-                      onClick={handleResetLayout}
-                      title="Reset position & size"
-                      aria-label="Reset card position and size"
-                      className="flex items-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenEdit();
+                      }}
+                      aria-label="Edit exam countdown"
+                      className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:text-primary transition-colors cursor-pointer"
                     >
-                      <RotateCcw className="h-3 w-3" />
+                      <Pencil className="h-3 w-3" />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenEdit();
-                    }}
-                    title="Edit exam countdown"
-                    aria-label="Edit exam countdown"
-                    className="flex items-center text-muted-foreground group-hover:text-primary transition-colors cursor-pointer"
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </button>
+                  </ActionTooltip>
                 </div>
               </div>
 
@@ -750,7 +804,7 @@ export function ExamCountdownCard({
         </div>
       )}
 
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+      <Dialog open={isEditDialogOpen} onOpenChange={handleEditDialogOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-serif text-xl">
@@ -763,7 +817,39 @@ export function ExamCountdownCard({
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSave} className="space-y-4 py-2">
+          <form noValidate onSubmit={handleSave} className="space-y-4 py-2">
+            {confirmDiscard && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground"
+              >
+                <span className="font-medium">Discard unsaved exam countdown edits?</span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirmDiscard(false)}
+                    className="h-7 px-2 text-xs"
+                  >
+                    Keep editing
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      setConfirmDiscard(false);
+                      setIsEditDialogOpen(false);
+                    }}
+                    className="h-7 px-2.5 text-xs"
+                  >
+                    Discard
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="exam-name" className="text-xs font-semibold">
                 Exam Title
@@ -771,10 +857,29 @@ export function ExamCountdownCard({
               <Input
                 id="exam-name"
                 value={formExamName}
-                onChange={(e) => setFormExamName(e.target.value)}
+                onChange={(e) => {
+                  setFormExamName(e.target.value);
+                  if (fieldErrors.examName) {
+                    setFieldErrors((p) => ({ ...p, examName: undefined }));
+                  }
+                  if (confirmDiscard) setConfirmDiscard(false);
+                }}
                 placeholder="e.g. Final Semester Examination, SAT, USMLE"
-                required
+                aria-invalid={Boolean(fieldErrors.examName)}
+                aria-describedby={fieldErrors.examName ? "exam-name-error" : undefined}
+                className={cn(
+                  fieldErrors.examName && "border-destructive focus-visible:ring-destructive",
+                )}
               />
+              {fieldErrors.examName && (
+                <p
+                  id="exam-name-error"
+                  role="alert"
+                  className="text-xs font-medium text-destructive"
+                >
+                  {fieldErrors.examName}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -785,9 +890,28 @@ export function ExamCountdownCard({
                 id="exam-date"
                 type="date"
                 value={formExamDate}
-                onChange={(e) => setFormExamDate(e.target.value)}
-                required
+                onChange={(e) => {
+                  setFormExamDate(e.target.value);
+                  if (fieldErrors.examDate) {
+                    setFieldErrors((p) => ({ ...p, examDate: undefined }));
+                  }
+                  if (confirmDiscard) setConfirmDiscard(false);
+                }}
+                aria-invalid={Boolean(fieldErrors.examDate)}
+                aria-describedby={fieldErrors.examDate ? "exam-date-error" : undefined}
+                className={cn(
+                  fieldErrors.examDate && "border-destructive focus-visible:ring-destructive",
+                )}
               />
+              {fieldErrors.examDate && (
+                <p
+                  id="exam-date-error"
+                  role="alert"
+                  className="text-xs font-medium text-destructive"
+                >
+                  {fieldErrors.examDate}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -797,7 +921,10 @@ export function ExamCountdownCard({
               <Input
                 id="subject-track"
                 value={formSubjectTrack}
-                onChange={(e) => setFormSubjectTrack(e.target.value)}
+                onChange={(e) => {
+                  setFormSubjectTrack(e.target.value);
+                  if (confirmDiscard) setConfirmDiscard(false);
+                }}
                 placeholder="e.g. Computer Science, Medical Sciences"
               />
             </div>
@@ -818,7 +945,11 @@ export function ExamCountdownCard({
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleEditDialogOpenChange(false)}
+                >
                   Cancel
                 </Button>
                 <Button type="submit">Save Countdown</Button>

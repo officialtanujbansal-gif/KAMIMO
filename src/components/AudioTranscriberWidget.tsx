@@ -1,6 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Mic, Square, Upload, Loader2, Check, Copy, FileAudio, AlertCircle } from "lucide-react";
+import {
+  Mic,
+  Square,
+  Upload,
+  Loader2,
+  Check,
+  Copy,
+  FileAudio,
+  AlertCircle,
+  RotateCcw,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import { cn } from "@/lib/utils";
 import { blobToBase64, transcribeAudioWithGemini } from "@/lib/geminiClient";
 import {
@@ -56,6 +67,7 @@ export function AudioTranscriberWidget({
   const chunksRef = useRef<BlobPart[]>([]);
   const timerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastAudioRef = useRef<{ blob: Blob; rawMime: string; label: string } | null>(null);
 
   useEffect(() => {
     if (!compact) {
@@ -72,6 +84,7 @@ export function AudioTranscriberWidget({
   }, []);
 
   const runTranscription = async (blob: Blob, rawMime: string, label: string) => {
+    lastAudioRef.current = { blob, rawMime, label };
     setTranscribing(true);
     setErrorMessage(null);
     try {
@@ -83,6 +96,7 @@ export function AudioTranscriberWidget({
         subjectName,
       });
 
+      lastAudioRef.current = null;
       setLastTranscript(res.transcript);
       onTranscript(res.transcript);
       toast.success("Audio transcribed with Gemini");
@@ -110,6 +124,12 @@ export function AudioTranscriberWidget({
     } finally {
       setTranscribing(false);
     }
+  };
+
+  const retryLastTranscription = () => {
+    const attempt = lastAudioRef.current;
+    if (!attempt || transcribing) return;
+    void runTranscription(attempt.blob, attempt.rawMime, attempt.label);
   };
 
   const startRecording = async () => {
@@ -236,17 +256,50 @@ export function AudioTranscriberWidget({
           </span>
         </Button>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          disabled={recording || transcribing}
-          onClick={() => fileInputRef.current?.click()}
-          title="Upload audio file (.mp3, .wav, .m4a, .webm) to transcribe"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
+        <ActionTooltip
+          label={
+            recording
+              ? "Stop recording before uploading an audio file"
+              : transcribing
+                ? "Wait for current transcription to finish"
+                : "Upload audio file (.mp3, .wav, .m4a, .webm) to transcribe"
+          }
         >
-          <Upload className="h-3.5 w-3.5" />
-        </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={recording || transcribing}
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Upload audio file to transcribe"
+            title={
+              recording
+                ? "Stop recording first"
+                : transcribing
+                  ? "Transcription in progress…"
+                  : "Upload audio file"
+            }
+            className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5" />
+          </Button>
+        </ActionTooltip>
+
+        {errorMessage && lastAudioRef.current && (
+          <ActionTooltip label={`Transcription failed (${errorMessage}) — click to retry`}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={transcribing}
+              onClick={retryLastTranscription}
+              className="h-7 px-2 text-[11px] gap-1 text-destructive border-destructive/40"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Retry
+            </Button>
+          </ActionTooltip>
+        )}
       </div>
     );
   }
@@ -276,6 +329,7 @@ export function AudioTranscriberWidget({
             variant={recording ? "destructive" : "default"}
             size="sm"
             disabled={transcribing}
+            title={transcribing ? "Transcription in progress…" : undefined}
             onClick={recording ? stopRecording : startRecording}
             className="h-8 text-xs gap-1.5 cursor-pointer"
           >
@@ -300,6 +354,13 @@ export function AudioTranscriberWidget({
             variant="outline"
             size="sm"
             disabled={recording || transcribing}
+            title={
+              recording
+                ? "Stop recording first before uploading audio"
+                : transcribing
+                  ? "Transcription in progress…"
+                  : undefined
+            }
             onClick={() => fileInputRef.current?.click()}
             className="h-8 text-xs gap-1.5 cursor-pointer"
           >
@@ -310,9 +371,27 @@ export function AudioTranscriberWidget({
       </div>
 
       {errorMessage && (
-        <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
-          <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-          <span>{errorMessage}</span>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/35 bg-destructive/10 p-2.5 text-xs text-destructive"
+        >
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+          {lastAudioRef.current && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={transcribing}
+              onClick={retryLastTranscription}
+              className="h-7 px-2.5 text-[11px] gap-1 border-destructive/40 bg-background text-destructive hover:bg-destructive/10 shrink-0"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Retry
+            </Button>
+          )}
         </div>
       )}
 

@@ -17,6 +17,7 @@ import { pdfjsLib } from "@/lib/pdfWorker";
 import { SecureDocumentViewer } from "@/components/SecureDocumentViewer";
 import { AcademicDocumentSkeleton } from "@/components/AcademicDocumentSkeleton";
 import { BackButton } from "@/components/BackButton";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 
 const LazyAtelierPdfViewer = lazy(() =>
   import("@/atelier-pdf/AtelierPdfViewer").then((mod) => ({ default: mod.AtelierPdfViewer })),
@@ -700,26 +701,32 @@ export function LegacyPdfViewer({ src, name }: { src: string; name: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/90 p-2 shadow-sm shrink-0">
         {/* Navigation */}
         <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="First page (Home)"
-            disabled={page <= 1}
-            onClick={() => handlePageChange(1)}
+          <ActionTooltip label={page <= 1 ? "Already on first page" : "First page (Home)"}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="First page (Home)"
+              disabled={page <= 1}
+              onClick={() => handlePageChange(1)}
+            >
+              <ChevronsLeft className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
+          <ActionTooltip
+            label={page <= 1 ? "Already on first page" : "Previous page (Left Arrow or K)"}
           >
-            <ChevronsLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Previous page (Left Arrow or K)"
-            disabled={page <= 1}
-            onClick={() => handlePageChange(page - 1)}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Previous page (Left Arrow or K)"
+              disabled={page <= 1}
+              onClick={() => handlePageChange(page - 1)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
 
           <form onSubmit={handlePageInputSubmit} className="flex items-center gap-1.5 px-1">
             <Input
@@ -733,59 +740,69 @@ export function LegacyPdfViewer({ src, name }: { src: string; name: string }) {
             <span className="text-xs text-muted-foreground">/ {doc.numPages}</span>
           </form>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Next page (Right Arrow or J)"
-            disabled={page >= doc.numPages}
-            onClick={() => handlePageChange(page + 1)}
+          <ActionTooltip
+            label={page >= doc.numPages ? "Already on last page" : "Next page (Right Arrow or J)"}
           >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Last page (End)"
-            disabled={page >= doc.numPages}
-            onClick={() => handlePageChange(doc.numPages)}
-          >
-            <ChevronsRight className="h-4 w-4" />
-          </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Next page (Right Arrow or J)"
+              disabled={page >= doc.numPages}
+              onClick={() => handlePageChange(page + 1)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
+          <ActionTooltip label={page >= doc.numPages ? "Already on last page" : "Last page (End)"}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Last page (End)"
+              disabled={page >= doc.numPages}
+              onClick={() => handlePageChange(doc.numPages)}
+            >
+              <ChevronsRight className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
         </div>
 
         {/* Zoom & View Modes */}
-        <div className="flex items-center gap-1 sm:gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Zoom out (-)"
-            onClick={() => {
-              setFit("custom");
-              setZoom((z) => Math.max(0.3, Number((z - 0.15).toFixed(2))));
-            }}
-          >
-            <ZoomOut className="h-4 w-4" />
-          </Button>
+        <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+          <ActionTooltip label="Zoom out (-)">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Zoom out (-)"
+              onClick={() => {
+                setFit("custom");
+                setZoom((z) => Math.max(0.3, Number((z - 0.15).toFixed(2))));
+              }}
+            >
+              <ZoomOut className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
 
           <span className="w-14 text-center text-xs font-medium">
             {fit === "width" ? "Fit W" : fit === "page" ? "Fit H" : `${Math.round(zoom * 100)}%`}
           </span>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Zoom in (+)"
-            onClick={() => {
-              setFit("custom");
-              setZoom((z) => Math.min(3.5, Number((z + 0.15).toFixed(2))));
-            }}
-          >
-            <ZoomIn className="h-4 w-4" />
-          </Button>
+          <ActionTooltip label="Zoom in (+)">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Zoom in (+)"
+              onClick={() => {
+                setFit("custom");
+                setZoom((z) => Math.min(3.5, Number((z + 0.15).toFixed(2))));
+              }}
+            >
+              <ZoomIn className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
 
           <Button
             variant={fit === "width" ? "secondary" : "ghost"}
@@ -807,16 +824,17 @@ export function LegacyPdfViewer({ src, name }: { src: string; name: string }) {
             <Scan className="mr-1.5 h-3.5 w-3.5" /> Fit page
           </Button>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            title="Rotate 90° (R)"
-            aria-label="Rotate clockwise"
-            onClick={() => setRotation((r) => (r + 90) % 360)}
-          >
-            <RotateCw className="h-4 w-4" />
-          </Button>
+          <ActionTooltip label="Rotate 90° (R)">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Rotate clockwise"
+              onClick={() => setRotation((r) => (r + 90) % 360)}
+            >
+              <RotateCw className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
 
           <Button
             variant={showThumbs ? "secondary" : "ghost"}
@@ -831,25 +849,31 @@ export function LegacyPdfViewer({ src, name }: { src: string; name: string }) {
 
         {/* Engine switcher & Shortcuts guide */}
         <div className="flex items-center gap-1.5">
-          <Button
-            variant={showShortcuts ? "secondary" : "ghost"}
-            size="icon"
-            className="h-8 w-8 text-muted-foreground"
-            onClick={() => setShowShortcuts((v) => !v)}
-            title="Keyboard shortcuts (?)"
-          >
-            <Keyboard className="h-4 w-4" />
-          </Button>
+          <ActionTooltip label="Keyboard shortcuts (?)">
+            <Button
+              variant={showShortcuts ? "secondary" : "ghost"}
+              size="icon"
+              className="h-8 w-8 text-muted-foreground"
+              aria-label="Keyboard shortcuts"
+              onClick={() => setShowShortcuts((v) => !v)}
+            >
+              <Keyboard className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => setIsFullscreen((v) => !v)}
-            title={isFullscreen ? "Exit Fullscreen (Esc or F)" : "Enter Fullscreen (F)"}
+          <ActionTooltip
+            label={isFullscreen ? "Exit Fullscreen (Esc or F)" : "Enter Fullscreen (F)"}
           >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-          </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+              onClick={() => setIsFullscreen((v) => !v)}
+            >
+              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </Button>
+          </ActionTooltip>
 
           {isPublic ? (
             <Button
@@ -1220,26 +1244,30 @@ export function DocxViewer({
       {/* Top Academic Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border bg-card/80 p-2.5 shadow-sm">
         {/* Zoom & Font controls */}
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Zoom out"
-            onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
-          >
-            <ZoomOut className="h-4 w-4" />
-          </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ActionTooltip label="Zoom out">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Zoom out"
+              onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
+            >
+              <ZoomOut className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
           <span className="w-12 text-center text-xs font-medium">{Math.round(zoom * 100)}%</span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            aria-label="Zoom in"
-            onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.1).toFixed(2))))}
-          >
-            <ZoomIn className="h-4 w-4" />
-          </Button>
+          <ActionTooltip label="Zoom in">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Zoom in"
+              onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.1).toFixed(2))))}
+            >
+              <ZoomIn className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
           <Button
             variant="ghost"
             size="sm"
@@ -1275,8 +1303,8 @@ export function DocxViewer({
         </div>
 
         {/* Search & Metadata */}
-        <div className="flex items-center gap-2">
-          <div className="relative w-40 sm:w-52">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative w-full sm:w-52">
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="Find in text…"
@@ -1611,7 +1639,7 @@ export function CsvViewer({ src, name }: { src: string; name: string }) {
             {filtered.length} of {dataRows.length} records
           </span>
         </div>
-        <div className="relative w-64">
+        <div className="relative w-full sm:w-64">
           <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             placeholder="Search rows…"
@@ -1741,8 +1769,8 @@ export function TextViewer({ src }: { src: string }) {
           <span>{text.length.toLocaleString()} characters</span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative w-48">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative w-full sm:w-48">
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="Find in text…"
@@ -1834,37 +1862,45 @@ export function ImageViewer({ src, name }: { src: string; name: string }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between rounded-xl border bg-card/80 p-2 shadow-sm">
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => setZoom((z) => Math.max(0.2, Number((z - 0.2).toFixed(2))))}
-          >
-            <ZoomOut className="h-4 w-4" />
-          </Button>
+          <ActionTooltip label="Zoom out">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Zoom out"
+              onClick={() => setZoom((z) => Math.max(0.2, Number((z - 0.2).toFixed(2))))}
+            >
+              <ZoomOut className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
           <span className="w-14 text-center text-xs font-medium">{Math.round(zoom * 100)}%</span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => setZoom((z) => Math.min(4, Number((z + 0.2).toFixed(2))))}
-          >
-            <ZoomIn className="h-4 w-4" />
-          </Button>
+          <ActionTooltip label="Zoom in">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label="Zoom in"
+              onClick={() => setZoom((z) => Math.min(4, Number((z + 0.2).toFixed(2))))}
+            >
+              <ZoomIn className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
           <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setZoom(1)}>
             Reset
           </Button>
         </div>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8"
-          onClick={() => setRot((r) => (r + 90) % 360)}
-          title="Rotate"
-        >
-          <RotateCw className="h-4 w-4" />
-        </Button>
+        <ActionTooltip label="Rotate 90°">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            aria-label="Rotate 90 degrees"
+            onClick={() => setRot((r) => (r + 90) % 360)}
+          >
+            <RotateCw className="h-4 w-4" />
+          </Button>
+        </ActionTooltip>
       </div>
 
       <div className="flex max-h-[78vh] min-h-[50vh] items-center justify-center overflow-auto rounded-xl border border-border bg-muted/30 p-6">

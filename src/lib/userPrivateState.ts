@@ -1,5 +1,6 @@
 import type { Material } from "@/lib/atheneum";
 import { syncVaultSnapshotToPcFolder } from "@/lib/pcStorage";
+import { scheduleQuietDriveAutoSync } from "@/lib/driveSync";
 
 let cachedRuntimeUserId: string | null = null;
 
@@ -157,6 +158,7 @@ export function savePrivateMaterialState(
   try {
     localStorage.setItem(key, JSON.stringify(map));
     void syncVaultSnapshotToPcFolder(uid);
+    scheduleQuietDriveAutoSync(uid);
   } catch (err) {
     console.warn("[PrivateUserState] Failed to save to localStorage:", err);
   }

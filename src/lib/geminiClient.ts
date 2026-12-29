@@ -32,14 +32,36 @@ export interface GeminiChatRequest {
   action?: "chat" | "summarise_notes" | "make_quiz" | "make_flashcards" | "explain_simply";
 }
 
+const GEMINI_TIMEOUT_MS = 35_000;
+
+async function fetchGeminiWithTimeout(
+  url: string,
+  payload: unknown,
+  label: string,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if ((err as { name?: string })?.name === "AbortError") {
+      throw new Error(`${label} timed out after 35s. Please try again.`);
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
 export async function sendGeminiChat(payload: GeminiChatRequest): Promise<GeminiChatResponse> {
-  const response = await fetch("/api/gemini/chat", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
+  const response = await fetchGeminiWithTimeout("/api/gemini/chat", payload, "Gemini chat");
 
   const data = (await response.json().catch(() => ({}))) as Partial<GeminiChatResponse> & {
     error?: string;
@@ -67,13 +89,11 @@ export async function transcribeAudioWithGemini(payload: {
   prompt?: string;
   subjectName?: string;
 }): Promise<GeminiTranscribeResponse> {
-  const response = await fetch("/api/gemini/transcribe", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
+  const response = await fetchGeminiWithTimeout(
+    "/api/gemini/transcribe",
+    payload,
+    "Audio transcription",
+  );
 
   const data = (await response.json().catch(() => ({}))) as Partial<GeminiTranscribeResponse> & {
     error?: string;

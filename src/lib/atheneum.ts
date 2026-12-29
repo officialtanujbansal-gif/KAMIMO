@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getActiveUserId, savePrivateMaterialState } from "@/lib/userPrivateState";
 import { syncVaultSnapshotToPcFolder } from "@/lib/pcStorage";
+import { scheduleQuietDriveAutoSync } from "@/lib/driveSync";
 
 export type Subject = {
   id: string;
@@ -189,6 +190,7 @@ export function setStoredSubjects(userId: string, subjects: Subject[]) {
     const sorted = sortSubjects(subjects);
     localStorage.setItem(`atheneum_subjects_${userId}`, JSON.stringify(sorted));
     void syncVaultSnapshotToPcFolder(userId);
+    scheduleQuietDriveAutoSync(userId);
     notifyChange();
   } catch (err) {
     console.warn("[StudyStore] error saving subjects", err);
@@ -216,6 +218,7 @@ export function setStoredMaterials(userId: string, materials: Material[]) {
     const sorted = sortMaterials(materials);
     localStorage.setItem(`atheneum_materials_${userId}`, JSON.stringify(sorted));
     void syncVaultSnapshotToPcFolder(userId);
+    scheduleQuietDriveAutoSync(userId);
     notifyChange();
   } catch (err) {
     console.warn("[StudyStore] error saving materials", err);

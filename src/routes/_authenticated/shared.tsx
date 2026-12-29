@@ -13,13 +13,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  buildRetrieveShareUrl,
   getRetrievedSharedSubjects,
   lookupSharedSubject,
   addRetrievedSubject,
   removeRetrievedSubject,
   recordCollaboratorAccess,
   evaluateUserSubjectAccess,
-  generateShareCode,
   type SharedSubjectRecord,
 } from "@/lib/sharedLibrary";
 import { inferSubjectCategory } from "@/lib/subjectCategories";
@@ -45,6 +45,7 @@ interface SharedSearchParams {
   code?: string;
   id?: string;
   subjectId?: string;
+  pack?: string;
 }
 
 export const Route = createFileRoute("/_authenticated/shared")({
@@ -56,6 +57,7 @@ export const Route = createFileRoute("/_authenticated/shared")({
       code: typeof search.code === "string" ? search.code : undefined,
       id: typeof search.id === "string" ? search.id : undefined,
       subjectId: typeof search.subjectId === "string" ? search.subjectId : undefined,
+      pack: typeof search.pack === "string" ? search.pack : undefined,
     };
   },
   head: () => ({
@@ -103,13 +105,15 @@ function SharedLibraryPage() {
       try {
         const record = await lookupSharedSubject(rawTarget);
         if (!record) {
-          toast.error("Subject not found. Please verify the share link or code.");
+          toast.error(
+            "Subject not found. Paste the full minted share link or ask the owner for an updated link.",
+          );
           return;
         }
 
         addRetrievedSubject(record);
 
-        recordCollaboratorAccess(record.id, {
+        void recordCollaboratorAccess(record.id, {
           userId: user?.id,
           userName: displayName || user?.email?.split("@")[0] || "Peer Scholar",
           userEmail: user?.email || email,
@@ -118,8 +122,12 @@ function SharedLibraryPage() {
         refreshList();
         setRetrieveInput("");
         toast.success(`Saved "${record.name}" shared by ${record.ownerName} to your PC library.`);
-      } catch {
-        toast.error("Unable to retrieve subject. Please check the link and try again.");
+      } catch (err) {
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : "Unable to retrieve subject. Please check the link and try again.",
+        );
       } finally {
         setIsRetrieving(false);
       }
@@ -127,17 +135,25 @@ function SharedLibraryPage() {
     [retrieveInput, refreshList, user?.id, user?.email, email, displayName],
   );
 
-  // Handle auto-retrieval from URL search params
+  // Handle auto-retrieval from URL search params (passing full href so pack + code + token resolve together)
   useEffect(() => {
     const codeToRetrieve =
-      searchParams.token ||
-      searchParams.retrieve ||
+      searchParams.pack ||
       searchParams.code ||
+      searchParams.retrieve ||
       searchParams.id ||
-      searchParams.subjectId;
+      searchParams.subjectId ||
+      searchParams.token;
     if (codeToRetrieve) {
-      setRetrieveInput(codeToRetrieve);
-      void handleRetrieveSubject(codeToRetrieve);
+      const displayVal =
+        searchParams.code ||
+        searchParams.retrieve ||
+        searchParams.id ||
+        searchParams.subjectId ||
+        "";
+      if (displayVal) setRetrieveInput(displayVal);
+      const lookupPayload = typeof window !== "undefined" ? window.location.href : codeToRetrieve;
+      void handleRetrieveSubject(lookupPayload);
     }
   }, [
     searchParams.token,
@@ -145,6 +161,7 @@ function SharedLibraryPage() {
     searchParams.code,
     searchParams.id,
     searchParams.subjectId,
+    searchParams.pack,
     handleRetrieveSubject,
   ]);
 
@@ -155,14 +172,13 @@ function SharedLibraryPage() {
   };
 
   const handleCopyLink = async (subject: SharedSubjectRecord) => {
-    const code = subject.shareCode || generateShareCode(subject.id);
-    const link =
-      typeof window !== "undefined"
-        ? `${window.location.origin}/shared?retrieve=${code}`
-        : `/shared?retrieve=${code}`;
+    const link = buildRetrieveShareUrl({
+      record: subject,
+      token: subject.shareToken,
+    });
     try {
       await navigator.clipboard.writeText(link);
-      toast.success("Share link copied to clipboard!");
+      toast.success("Portable share link copied to clipboard!");
     } catch {
       toast.error("Failed to copy link");
     }

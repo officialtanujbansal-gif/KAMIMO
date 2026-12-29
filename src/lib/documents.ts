@@ -7,13 +7,20 @@ import {
   removeLocalFile,
   saveLocalFile,
 } from "./file-store";
-import { uploadFileToGoogleDrive, getLocalActiveStorageProvider } from "./google-drive";
+import {
+  downloadGoogleDriveFile,
+  extractGoogleDriveFileId,
+  getActiveDriveToken,
+  getLocalActiveStorageProvider,
+  uploadFileToGoogleDrive,
+} from "./google-drive";
 import {
   deleteFileFromConnectedPcFolder,
   readFileFromConnectedPcFolder,
   syncVaultSnapshotToPcFolder,
   writeFileToConnectedPcFolder,
 } from "./pcStorage";
+import { scheduleQuietDriveAutoSync } from "./driveSync";
 
 export type DocumentRow = {
   id: string;
@@ -160,6 +167,7 @@ export function saveLocalDocMetadata(userId: string, docs: DocumentRow[]) {
     const sorted = sortDocuments(docs);
     localStorage.setItem(`atheneum_docs_${userId}`, JSON.stringify(sorted));
     void syncVaultSnapshotToPcFolder(userId);
+    scheduleQuietDriveAutoSync(userId);
   } catch {
     // ignore storage quota errors
   }
@@ -582,7 +590,45 @@ export async function resolveDocumentResource(
     };
   }
 
-  // 4. External HTTP / HTTPS URL
+  // 4. Same-user Google Drive retrieval (download natively into local cache when Drive token is active)
+  const inferredDriveFileId =
+    matchedDocById?.drive_file_id ||
+    extractGoogleDriveFileId(clean) ||
+    extractGoogleDriveFileId(raw);
+  if (inferredDriveFileId) {
+    try {
+      const driveToken = await getActiveDriveToken(currentUserId);
+      if (driveToken) {
+        const driveBlob = await downloadGoogleDriveFile(
+          inferredDriveFileId,
+          matchedDocById?.file_type,
+          driveToken,
+        );
+        if (driveBlob && driveBlob.size > 0) {
+          const resolvedName = docName || matchedDocById?.name || filename;
+          const cacheKey = matchedDocById?.id || clean || inferredDriveFileId;
+          await saveLocalFile(cacheKey, driveBlob, resolvedName);
+          registerLocalFileAliases(
+            [matchedDocById?.id || "", clean, raw, inferredDriveFileId, resolvedName],
+            driveBlob,
+            resolvedName,
+          );
+          const blobUrl = URL.createObjectURL(driveBlob);
+          return {
+            viewUrl: blobUrl,
+            downloadUrl: blobUrl,
+            blob: driveBlob,
+            isBlob: true,
+            filename: resolvedName,
+          };
+        }
+      }
+    } catch {
+      // Fall through cleanly to external Drive URL
+    }
+  }
+
+  // 5. External HTTP / HTTPS URL
   if (
     clean.startsWith("http://") ||
     clean.startsWith("https://") ||

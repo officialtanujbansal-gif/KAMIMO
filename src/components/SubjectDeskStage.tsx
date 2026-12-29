@@ -48,6 +48,8 @@ import {
 import { type Material } from "@/lib/atheneum";
 import { useGlobalMusic } from "@/lib/musicContext";
 import { NotesAppsModal } from "@/components/NotesAppsModal";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
+import { useDialogFocusTrap } from "@/hooks/useUnsavedChangesWarning";
 import { parseYouTubeUrl } from "@/lib/youtube";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -200,8 +202,9 @@ export function SubjectDeskStage({
 }: SubjectDeskStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const laptopListRef = useRef<HTMLDivElement | null>(null);
+  const laptopDialogRef = useRef<HTMLDivElement | null>(null);
   const coverRect = useArtworkCoverRect(stageRef);
-  const { openMusic, isPlaying: musicPlaying } = useGlobalMusic();
+  const { toggleCornerPopup, isPlaying: musicPlaying } = useGlobalMusic();
 
   const [query, setQuery] = useState("");
   const [hoveredBookId, setHoveredBookId] = useState<string | null>(null);
@@ -253,14 +256,9 @@ export function SubjectDeskStage({
     }
   }, [books, selectedBookId]);
 
-  useEffect(() => {
-    if (!laptopExpanded) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLaptopExpanded(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [laptopExpanded]);
+  useDialogFocusTrap(laptopExpanded, laptopDialogRef, {
+    onEscape: () => setLaptopExpanded(false),
+  });
 
   const handleBookClick = (book: Material) => {
     if (selectedBookId === book.id) {
@@ -443,15 +441,16 @@ export function SubjectDeskStage({
               </span>
               <div className="flex items-center gap-0.5 shrink-0">
                 {!readOnly && onAddBook && (
-                  <button
-                    type="button"
-                    onClick={onAddBook}
-                    title="Add book"
-                    aria-label="Add book to shelf"
-                    className="inline-flex h-4 w-4 items-center justify-center rounded bg-white/10 text-cyan-200 hover:bg-white/25 cursor-pointer"
-                  >
-                    <Plus className="h-2.5 w-2.5" />
-                  </button>
+                  <ActionTooltip label="Add book to shelf">
+                    <button
+                      type="button"
+                      onClick={onAddBook}
+                      aria-label="Add book to shelf"
+                      className="inline-flex h-4 w-4 items-center justify-center rounded bg-white/10 text-cyan-200 hover:bg-white/25 cursor-pointer"
+                    >
+                      <Plus className="h-2.5 w-2.5" />
+                    </button>
+                  </ActionTooltip>
                 )}
                 <button
                   type="button"
@@ -496,7 +495,7 @@ export function SubjectDeskStage({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Find…"
                   aria-label="Search books on laptop screen"
-                  className="h-4 w-full rounded bg-black/50 px-1 text-[6.5px] text-white placeholder:text-white/35 focus:outline-none focus:ring-1 focus:ring-cyan-300"
+                  className="h-4 w-full rounded bg-black/50 px-1 text-[6.5px] text-white placeholder:text-white/60 focus:outline-none focus:ring-1 focus:ring-cyan-300"
                 />
               </div>
             </div>
@@ -564,15 +563,16 @@ export function SubjectDeskStage({
                           </span>
                         </div>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenBook(book)}
-                        title={`Open ${book.title}`}
-                        aria-label={`Open ${book.title}`}
-                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-white/10 text-cyan-200 hover:bg-[#fde047] hover:text-[#120e08] cursor-pointer"
-                      >
-                        <ArrowRight className="h-2.5 w-2.5" />
-                      </button>
+                      <ActionTooltip label={`Open ${book.title}`}>
+                        <button
+                          type="button"
+                          onClick={() => onOpenBook(book)}
+                          aria-label={`Open ${book.title}`}
+                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-white/10 text-cyan-200 hover:bg-[#fde047] hover:text-[#120e08] cursor-pointer"
+                        >
+                          <ArrowRight className="h-2.5 w-2.5" />
+                        </button>
+                      </ActionTooltip>
                     </div>
                   );
                 })
@@ -582,22 +582,26 @@ export function SubjectDeskStage({
             {/* Bottom Scroll & Quick Control Strip */}
             <div className="flex items-center justify-between gap-1 border-t border-white/10 bg-[#0b0f1d] px-1 py-0.5 shrink-0">
               <div className="flex items-center gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => scrollLaptopList(-68)}
-                  aria-label="Scroll laptop shelf up"
-                  className="flex h-4 w-4 items-center justify-center rounded bg-white/10 text-white hover:bg-white/25 cursor-pointer"
-                >
-                  <ChevronUp className="h-2.5 w-2.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollLaptopList(68)}
-                  aria-label="Scroll laptop shelf down"
-                  className="flex h-4 w-4 items-center justify-center rounded bg-white/10 text-white hover:bg-white/25 cursor-pointer"
-                >
-                  <ChevronDown className="h-2.5 w-2.5" />
-                </button>
+                <ActionTooltip label="Scroll laptop shelf up">
+                  <button
+                    type="button"
+                    onClick={() => scrollLaptopList(-68)}
+                    aria-label="Scroll laptop shelf up"
+                    className="flex h-4 w-4 items-center justify-center rounded bg-white/10 text-white hover:bg-white/25 cursor-pointer"
+                  >
+                    <ChevronUp className="h-2.5 w-2.5" />
+                  </button>
+                </ActionTooltip>
+                <ActionTooltip label="Scroll laptop shelf down">
+                  <button
+                    type="button"
+                    onClick={() => scrollLaptopList(68)}
+                    aria-label="Scroll laptop shelf down"
+                    className="flex h-4 w-4 items-center justify-center rounded bg-white/10 text-white hover:bg-white/25 cursor-pointer"
+                  >
+                    <ChevronDown className="h-2.5 w-2.5" />
+                  </button>
+                </ActionTooltip>
               </div>
               {focusedBook ? (
                 <button
@@ -608,7 +612,7 @@ export function SubjectDeskStage({
                   Open →
                 </button>
               ) : (
-                <span className="font-mono text-[5.8px] uppercase text-white/45 truncate">
+                <span className="font-mono text-[5.8px] uppercase text-white/75 truncate">
                   Scroll · Tap
                 </span>
               )}
@@ -816,7 +820,7 @@ export function SubjectDeskStage({
                 <div className="flex flex-1 flex-col items-center justify-center p-3 text-center text-white/90 bg-[#131826]">
                   <ListVideo className="h-7 w-7 text-rose-400/85 mb-1.5" />
                   <p className="text-[11px] font-bold">No Videos Yet</p>
-                  <p className="text-[9px] text-slate-400 mt-0.5 max-w-[180px]">
+                  <p className="text-[9px] text-slate-300 mt-0.5 max-w-[180px]">
                     Add a YouTube lecture or playlist to preview it here.
                   </p>
                   {!readOnly && onAddBook && (
@@ -833,22 +837,22 @@ export function SubjectDeskStage({
             </div>
           </div>
 
-          {/* -------- HEADPHONES HOTSPOT -> SIMPMUSIC / YT MUSIC PLAYER -------- */}
+          {/* -------- HEADPHONES HOTSPOT -> KAMIMO PLAYER CORNER POPUP -------- */}
           <button
             type="button"
-            onClick={openMusic}
-            aria-label="Open SimpMusic YouTube Music player from desk headphones"
+            onClick={toggleCornerPopup}
+            aria-label="Open KAMIMO Player from desk headphones"
             style={{ left: "39.8%", top: "70.2%", width: "10.0%", height: "11.2%" }}
             className={cn(
               "group absolute z-20 rounded-full border-2 transition-all duration-200 cursor-pointer flex items-start justify-center pt-0.5 focus-visible:outline-none",
               musicPlaying
-                ? "border-pink-400/85 bg-pink-500/14 shadow-[0_0_30px_rgba(236,72,153,0.58)]"
-                : "border-transparent hover:border-pink-400/80 hover:bg-pink-500/10 hover:shadow-[0_0_28px_rgba(236,72,153,0.45)]",
+                ? "border-[#fa243c]/85 bg-[#fa243c]/14 shadow-[0_0_30px_rgba(250,36,60,0.52)]"
+                : "border-transparent hover:border-[#fa243c]/80 hover:bg-[#fa243c]/10 hover:shadow-[0_0_28px_rgba(250,36,60,0.42)]",
             )}
           >
-            <span className="inline-flex items-center gap-1 rounded-full border border-pink-400/65 bg-[rgba(16,10,28,0.9)] px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-pink-200 shadow-lg backdrop-blur-xs opacity-95 group-hover:opacity-100 group-hover:scale-105 transition-all whitespace-nowrap">
-              <Headphones className="h-2.5 w-2.5 text-cyan-300" />
-              <span>{musicPlaying ? "Playing" : "YT Music"}</span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#fa243c]/65 bg-[rgba(24,18,22,0.92)] px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-white shadow-lg backdrop-blur-xs opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-hover:scale-105 transition-all whitespace-nowrap">
+              <Headphones className="h-2.5 w-2.5 text-[#fa243c]" />
+              <span>{musicPlaying ? "Playing" : "KAMIMO Player"}</span>
             </span>
           </button>
 
@@ -860,7 +864,7 @@ export function SubjectDeskStage({
             style={{ left: "49.5%", top: "71.8%", width: "11.5%", height: "9.2%" }}
             className="group absolute z-20 rounded-[12px] border-2 border-transparent hover:border-amber-300/80 hover:bg-amber-400/12 hover:shadow-[0_0_24px_rgba(251,191,36,0.4)] focus-visible:border-amber-300 focus-visible:outline-none transition-all duration-200 cursor-pointer flex items-start justify-center pt-0.5"
           >
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/65 bg-[rgba(18,14,10,0.9)] px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-amber-200 shadow-lg backdrop-blur-xs opacity-95 group-hover:opacity-100 group-hover:scale-105 transition-all whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/65 bg-[rgba(18,14,10,0.9)] px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-amber-200 shadow-lg backdrop-blur-xs opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-hover:scale-105 transition-all whitespace-nowrap">
               <NotebookPen className="h-2.5 w-2.5 text-[#fde047]" />
               <span>Notes</span>
             </span>
@@ -886,19 +890,31 @@ export function SubjectDeskStage({
                 className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#fde047] px-3 font-mono text-[10px] font-bold uppercase text-[#120e08] hover:brightness-105 cursor-pointer"
               >
                 <Maximize2 className="h-3 w-3" />
-                <span>Open Laptop</span>
+                <span>Laptop</span>
               </button>
 
-              {focusedBook && (
-                <button
-                  type="button"
-                  onClick={() => onOpenBook(focusedBook)}
-                  className="hidden lg:inline-flex h-7 items-center gap-1 rounded-full border border-cyan-300/45 bg-cyan-400/15 px-3 font-mono text-[10px] font-bold text-cyan-100 hover:bg-cyan-400/25 cursor-pointer"
-                >
-                  <span className="max-w-[160px] truncate">{focusedBook.title}</span>
-                  <ArrowRight className="h-3 w-3" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setNotesOpen(true)}
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-white/8 px-2.5 font-mono text-[10px] font-bold uppercase text-amber-200 hover:bg-amber-400/20 cursor-pointer"
+              >
+                <NotebookPen className="h-3 w-3 text-[#fde047]" />
+                <span>Notes</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleCornerPopup}
+                className={cn(
+                  "inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors",
+                  musicPlaying
+                    ? "bg-[#fa243c]/25 text-white border border-[#fa243c]/60"
+                    : "bg-white/8 text-rose-200 hover:bg-[#fa243c]/20",
+                )}
+              >
+                <Headphones className="h-3 w-3 text-[#fa243c]" />
+                <span>{musicPlaying ? "Playing" : "Player"}</span>
+              </button>
             </div>
           </div>
         ) : (
@@ -1153,6 +1169,7 @@ export function SubjectDeskStage({
          ===================================================================== */}
       {laptopExpanded && (
         <div
+          ref={laptopDialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={`${subjectName} expanded laptop library`}
@@ -1174,12 +1191,14 @@ export function SubjectDeskStage({
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/12 bg-[#14182b] px-4 py-3 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setLaptopExpanded(false)}
-                      aria-label="Close expanded laptop"
-                      className="h-3 w-3 rounded-full bg-[#ff5f56] hover:brightness-110 cursor-pointer"
-                    />
+                    <ActionTooltip label="Close expanded laptop (Esc)">
+                      <button
+                        type="button"
+                        onClick={() => setLaptopExpanded(false)}
+                        aria-label="Close expanded laptop"
+                        className="h-3 w-3 rounded-full bg-[#ff5f56] hover:brightness-110 cursor-pointer"
+                      />
+                    </ActionTooltip>
                     <span className="h-3 w-3 rounded-full bg-[#ffbd2e]" aria-hidden="true" />
                     <span className="h-3 w-3 rounded-full bg-[#27c93f]" aria-hidden="true" />
                   </div>
@@ -1242,13 +1261,13 @@ export function SubjectDeskStage({
 
                 <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
                   <div className="relative flex-1 sm:w-56">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/45" />
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/65" />
                     <input
                       type="text"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="Search books, PDFs, videos…"
-                      className="h-8 w-full rounded-md border border-white/15 bg-[#0a0e1a] pl-8 pr-3 text-xs text-white placeholder:text-white/40 focus:border-cyan-300 focus:outline-none"
+                      className="h-8 w-full rounded-md border border-white/15 bg-[#0a0e1a] pl-8 pr-3 text-xs text-white placeholder:text-white/55 focus:border-cyan-300 focus:outline-none"
                     />
                   </div>
                   {allBooksCount > 1 && (
@@ -1440,7 +1459,8 @@ export function SubjectDeskStage({
               type="button"
               onClick={() => activeDocPreview && onOpenBook(activeDocPreview)}
               disabled={!activeDocPreview}
-              className="rounded-[10px] border-2 border-cyan-400/55 bg-[rgba(14,18,32,0.88)] p-3 text-left flex items-center gap-3 disabled:opacity-60"
+              title={!activeDocPreview ? "Add a PDF book to open it from here" : undefined}
+              className="rounded-[10px] border-2 border-cyan-400/55 bg-[rgba(14,18,32,0.88)] p-3 text-left flex items-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#dc2626] text-white">
                 <FileText className="h-5 w-5" />
@@ -1459,7 +1479,10 @@ export function SubjectDeskStage({
               type="button"
               onClick={() => activeMediaPreview && onOpenBook(activeMediaPreview)}
               disabled={!activeMediaPreview}
-              className="rounded-[10px] border-2 border-pink-400/55 bg-[rgba(14,18,32,0.88)] p-3 text-left flex items-center gap-3 disabled:opacity-60"
+              title={
+                !activeMediaPreview ? "Add a video or playlist to open it from here" : undefined
+              }
+              className="rounded-[10px] border-2 border-pink-400/55 bg-[rgba(14,18,32,0.88)] p-3 text-left flex items-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-cyan-400/20 border border-cyan-300/60 text-cyan-200">
                 <Play className="h-5 w-5 fill-current ml-0.5" />
@@ -1494,16 +1517,16 @@ export function SubjectDeskStage({
             </button>
             <button
               type="button"
-              onClick={openMusic}
-              className="rounded-[10px] border border-pink-400/50 bg-[rgba(20,12,32,0.88)] p-2.5 text-left flex items-center gap-2.5 cursor-pointer"
+              onClick={toggleCornerPopup}
+              className="rounded-[10px] border border-[#fa243c]/50 bg-[rgba(24,16,20,0.9)] p-2.5 text-left flex items-center gap-2.5 cursor-pointer"
             >
-              <Headphones className="h-4 w-4 text-pink-300 shrink-0" />
+              <Headphones className="h-4 w-4 text-[#fa243c] shrink-0" />
               <div className="min-w-0">
-                <span className="font-mono text-[9px] uppercase tracking-wider text-pink-300 block">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-rose-200 block">
                   Headphones
                 </span>
                 <span className="text-xs font-bold text-white block truncate">
-                  {musicPlaying ? "Playing…" : "Focus Music"}
+                  {musicPlaying ? "Playing…" : "KAMIMO Player"}
                 </span>
               </div>
             </button>
@@ -1511,26 +1534,28 @@ export function SubjectDeskStage({
 
           <section className="rounded-[12px] border border-white/15 bg-[rgba(12,10,22,0.9)] backdrop-blur-md p-3 space-y-2.5">
             <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/50" />
+              <div className="relative flex-1 min-w-0">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/65" />
                 <input
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Find book..."
                   aria-label="Filter books on this shelf"
-                  className="comic-input-clean h-8 w-full rounded-[6px] border border-white/15 bg-[#0e1120] pl-8 pr-2 text-xs text-white placeholder:text-white/40"
+                  className="comic-input-clean h-8 w-full rounded-[6px] border border-white/15 bg-[#0e1120] pl-8 pr-2 text-xs text-white placeholder:text-white/55"
                 />
               </div>
               {!readOnly && onAddBook && (
-                <button
-                  type="button"
-                  onClick={onAddBook}
-                  aria-label="Add book"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-white/15 bg-white/8 text-white shrink-0 cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
+                <ActionTooltip label="Add book to shelf">
+                  <button
+                    type="button"
+                    onClick={onAddBook}
+                    aria-label="Add book"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-white/15 bg-white/8 text-white shrink-0 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </ActionTooltip>
               )}
               <button
                 type="button"
@@ -1542,8 +1567,8 @@ export function SubjectDeskStage({
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1">
                 {(
                   [
                     { key: "all", label: `All (${allBooksCount})` },

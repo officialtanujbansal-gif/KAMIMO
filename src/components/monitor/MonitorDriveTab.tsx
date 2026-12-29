@@ -8,10 +8,12 @@ import {
   Loader2,
   Presentation,
   RefreshCw,
+  RotateCcw,
   Search,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import { fetchGoogleWorkspaceJson, WorkspaceAuthError } from "@/lib/workspaceAuth";
 import { GoogleConnectCard } from "@/components/monitor/GoogleSignInCard";
 import { cn } from "@/lib/utils";
@@ -219,26 +221,32 @@ export function MonitorDriveTab({
             e.preventDefault();
             void loadFiles(search, filter);
           }}
-          className="relative flex-1 min-w-[200px]"
+          className="relative min-w-0 w-full sm:w-auto sm:flex-1"
         >
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-300" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search Google Drive files"
             placeholder="Search your Google Drive files…"
-            className="h-9 bg-black/45 border-white/15 pl-9 pr-3 text-xs text-white placeholder:text-slate-400"
+            className="h-9 bg-black/45 border-white/15 pl-9 pr-3 text-xs text-white placeholder:text-slate-300/75"
           />
         </form>
 
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => void loadFiles(search, filter)}
-          className="h-9 border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
-        >
-          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-        </Button>
+        <ActionTooltip label={loading ? "Refreshing Google Drive…" : "Refresh Google Drive"}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={loading}
+            aria-label="Refresh Google Drive files"
+            title={loading ? "Refreshing Google Drive…" : "Refresh Google Drive files"}
+            onClick={() => void loadFiles(search, filter)}
+            className="h-9 border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+          </Button>
+        </ActionTooltip>
 
         <a
           href="https://drive.google.com/"
@@ -281,15 +289,28 @@ export function MonitorDriveTab({
       </div>
 
       {error && (
-        <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2">
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-2"
+        >
           <span>{error}</span>
-          <button
-            type="button"
-            onClick={onConnect}
-            className="underline font-semibold cursor-pointer shrink-0"
-          >
-            Reconnect
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void loadFiles(search, filter)}
+              className="inline-flex items-center gap-1 rounded-md border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-400/25 cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Retry</span>
+            </button>
+            <button
+              type="button"
+              onClick={onConnect}
+              className="underline font-semibold cursor-pointer"
+            >
+              Reconnect
+            </button>
+          </div>
         </div>
       )}
 
@@ -300,7 +321,7 @@ export function MonitorDriveTab({
             <span>Loading your Google Drive…</span>
           </div>
         ) : files.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-400">
+          <div className="py-12 text-center text-xs text-slate-300">
             No matching files found in your Google Drive.
           </div>
         ) : (
@@ -326,25 +347,27 @@ export function MonitorDriveTab({
                     <p className="truncate text-xs sm:text-[13px] font-semibold text-white">
                       {file.name}
                     </p>
-                    <p className="truncate text-[10.5px] text-slate-400">
+                    <p className="truncate text-[10.5px] text-slate-300">
                       {meta.label}
                       {modDate ? ` · ${modDate}` : ""}
                       {sz ? ` · ${sz}` : ""}
                     </p>
                   </div>
                 </button>
-                <a
-                  href={
-                    file.webViewLink ||
-                    `https://drive.google.com/file/d/${encodeURIComponent(file.id)}/view`
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Open full view in Google Drive"
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white shrink-0"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                <ActionTooltip label="Open full view in Google Drive">
+                  <a
+                    href={
+                      file.webViewLink ||
+                      `https://drive.google.com/file/d/${encodeURIComponent(file.id)}/view`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Open ${file.name} in Google Drive`}
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white shrink-0"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </ActionTooltip>
               </div>
             );
           })

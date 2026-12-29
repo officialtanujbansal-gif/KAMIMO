@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, Loader2, Mail, RefreshCw } from "lucide-react";
+import { ArrowLeft, ExternalLink, Loader2, Mail, RefreshCw, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import { fetchGoogleWorkspaceJson, WorkspaceAuthError } from "@/lib/workspaceAuth";
 import { GoogleConnectCard } from "@/components/monitor/GoogleSignInCard";
 import { cn } from "@/lib/utils";
@@ -176,7 +177,7 @@ export function MonitorGmailTab({
             <h3 className="text-base font-bold text-white leading-snug">{selected.subject}</h3>
             <p className="text-xs text-slate-300">{selected.from}</p>
             {selected.date && (
-              <p className="font-mono text-[10px] text-slate-400">{selected.date}</p>
+              <p className="font-mono text-[10px] text-slate-300">{selected.date}</p>
             )}
           </div>
           <p className="whitespace-pre-wrap text-xs sm:text-sm leading-relaxed text-slate-200">
@@ -195,15 +196,20 @@ export function MonitorGmailTab({
           <span>Recent Inbox</span>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void loadInbox()}
-            className="h-8 border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-          </Button>
+          <ActionTooltip label={loading ? "Refreshing inbox…" : "Refresh Gmail inbox"}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={loading}
+              aria-label="Refresh Gmail inbox"
+              title={loading ? "Refreshing inbox…" : "Refresh Gmail inbox"}
+              onClick={() => void loadInbox()}
+              className="h-8 border-white/15 bg-white/5 text-white hover:bg-white/15 cursor-pointer"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            </Button>
+          </ActionTooltip>
           <a
             href="https://mail.google.com/"
             target="_blank"
@@ -217,15 +223,28 @@ export function MonitorGmailTab({
       </div>
 
       {error && (
-        <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2">
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-2"
+        >
           <span>{error}</span>
-          <button
-            type="button"
-            onClick={onConnect}
-            className="underline font-semibold cursor-pointer shrink-0"
-          >
-            Reconnect
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void loadInbox()}
+              className="inline-flex items-center gap-1 rounded-md border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-400/25 cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Retry</span>
+            </button>
+            <button
+              type="button"
+              onClick={onConnect}
+              className="underline font-semibold cursor-pointer"
+            >
+              Reconnect
+            </button>
+          </div>
         </div>
       )}
 
@@ -236,7 +255,7 @@ export function MonitorGmailTab({
             <span>Loading your inbox…</span>
           </div>
         ) : messages.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-400">Your inbox is empty.</div>
+          <div className="py-12 text-center text-xs text-slate-300">Your inbox is empty.</div>
         ) : (
           messages.map((msg) => (
             <button
@@ -256,13 +275,13 @@ export function MonitorGmailTab({
                   <span className="truncate">{msg.subject}</span>
                 </p>
                 {msg.date && (
-                  <span className="font-mono text-[9.5px] text-slate-400 shrink-0">
+                  <span className="font-mono text-[9.5px] text-slate-300 shrink-0">
                     {new Date(msg.date).toLocaleDateString()}
                   </span>
                 )}
               </div>
-              <p className="truncate text-[11px] text-slate-300 mt-0.5">{msg.from}</p>
-              <p className="line-clamp-1 text-[11px] text-slate-400 mt-0.5">{msg.snippet}</p>
+              <p className="truncate text-[11px] text-slate-200 mt-0.5">{msg.from}</p>
+              <p className="line-clamp-1 text-[11px] text-slate-300 mt-0.5">{msg.snippet}</p>
             </button>
           ))
         )}

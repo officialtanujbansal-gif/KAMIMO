@@ -5,12 +5,12 @@ import { ExamCountdownCard } from "@/components/ExamCountdownCard";
 import { StudyRoomScene } from "@/components/StudyRoomScene";
 import { DeskMonitorBrowser, type MonitorTabId } from "@/components/DeskMonitorBrowser";
 import { useGlobalMusic } from "@/lib/musicContext";
-import { Progress } from "@/components/ui/progress";
 import { subjectProgress, useAllMaterials, useSubjects } from "@/lib/atheneum";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import {
-  ArrowRight,
   Coffee,
+  Disc3,
   FolderArchive,
   Headphones,
   Maximize2,
@@ -18,7 +18,6 @@ import {
   Pause,
   Play,
   Search,
-  SkipBack,
   SkipForward,
   Sun,
   Sunset,
@@ -101,7 +100,7 @@ function I1StudyClock() {
 
   return (
     <div
-      className="pointer-events-auto relative inline-flex items-center gap-3 overflow-hidden rounded-2xl border-2 border-[#14101c] bg-[linear-gradient(135deg,rgba(14,20,38,0.92)_0%,rgba(22,18,40,0.92)_100%)] px-3.5 py-2.5 backdrop-blur-md shadow-[4px_4px_0_#14101c,0_0_28px_-6px_rgba(34,211,238,0.62)]"
+      className="pointer-events-auto relative inline-flex max-w-full items-center gap-2 sm:gap-3 overflow-hidden rounded-2xl border-2 border-[#14101c] bg-[linear-gradient(135deg,rgba(14,20,38,0.92)_0%,rgba(22,18,40,0.92)_100%)] px-2.5 py-2 sm:px-3.5 sm:py-2.5 backdrop-blur-md shadow-[4px_4px_0_#14101c,0_0_28px_-6px_rgba(34,211,238,0.62)]"
       aria-label={`Current local time ${parts.hours}:${parts.minutes}:${parts.seconds}`}
     >
       {/* Subtle chromatic top pinstripe */}
@@ -111,7 +110,7 @@ function I1StudyClock() {
       />
 
       {/* Illustrated Analog + Neon Seconds Ring Dial */}
-      <div className="relative h-14 w-14 shrink-0">
+      <div className="relative h-11 w-11 sm:h-14 sm:w-14 shrink-0">
         <svg
           viewBox="0 0 60 60"
           className="h-full w-full drop-shadow-[0_0_10px_rgba(34,211,238,0.4)]"
@@ -227,7 +226,7 @@ function I1StudyClock() {
           </span>
           <span className="text-xs font-bold text-[#f472b6]">:{parts.seconds}</span>
         </div>
-        <span className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#cbd5e1]/85">
+        <span className="mt-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-200">
           <span className="h-1.5 w-1.5 rounded-full bg-[#22d3ee]" aria-hidden="true" />
           <span>{parts.dateLabel}</span>
         </span>
@@ -243,16 +242,20 @@ function StudyRoomHome() {
   const { displayName } = useUserProfile();
   const {
     openMusic,
+    toggleCornerPopup,
     activeTrack,
     playerEmbedUrl: musicEmbedUrl,
     isYouTubeEmbed: musicIsYouTubeEmbed,
     isPlaying: musicPlaying,
     hasAudio: musicHasAudio,
     isPaused: musicPaused,
+    playbackTimeMs: musicPlaybackMs,
+    durationMs: musicDurationMs,
     togglePlayPause: toggleMusicPlayPause,
     stepTrack: stepMusicTrack,
   } = useGlobalMusic();
-  const showTabletPause = Boolean(musicEmbedUrl && musicIsYouTubeEmbed && !musicPaused);
+  const tabletProgressPercent =
+    musicDurationMs > 0 ? Math.min(100, Math.max(0, (musicPlaybackMs / musicDurationMs) * 100)) : 0;
   const [monitorOpen, setMonitorOpen] = useState(false);
   const [monitorTab, setMonitorTab] = useState<MonitorTabId>("search");
   const [monitorSearchSource, setMonitorSearchSource] = useState<"web" | "youtube">("web");
@@ -301,78 +304,126 @@ function StudyRoomHome() {
                 <I1StudyClock />
               </div>
 
-              {/* Exam Target Poster pinned onto the left plaster wall below the sconce without covering the painted wall clock or Kamimo sign */}
-              <div className="hidden md:block absolute left-[2.2%] top-[33%] z-30">
+              {/* Exam Target Poster pinned onto the left plaster wall cleanly below the clock */}
+              <div className="hidden md:block absolute left-[2.2%] top-[36%] z-30">
                 <ExamCountdownCard variant="poster" layoutKey="desktop-poster" />
               </div>
 
-              {/* -------- VERTICAL TABLET SCREEN: Live Headphones Music Player Controls -------- */}
-              <div
-                aria-label="Tablet screen music player controls"
+              {/* Compact Top-Right Scholar Room HUD (keeps bottom-left & room floor 100% unobstructed) */}
+              <div className="hidden md:flex absolute top-3 right-3.5 z-20 items-center gap-2 rounded-2xl border border-white/15 bg-[#0b1020]/80 px-3 py-2 text-xs shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md">
+                <div className="flex items-center gap-2 pr-1 text-[#cbd5e1] min-w-0">
+                  <TimeIcon className="h-3.5 w-3.5 text-[#67e8f9] shrink-0" />
+                  <span className="truncate font-semibold text-white max-w-[140px]">
+                    {displayName}
+                  </span>
+                  <span className="text-white/30" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="font-mono text-[11px] tabular-nums text-white/80 whitespace-nowrap">
+                    {subjectList.length}s · {all.length}b ·{" "}
+                    <strong className="text-[#67e8f9]">{overall.percent}%</strong>
+                  </span>
+                </div>
+
+                <span className="h-4 w-px bg-white/15" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={toggleCornerPopup}
+                  className={
+                    musicPlaying
+                      ? "inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#fa243c]/75 bg-[#fa243c]/20 px-2.5 text-[11px] font-semibold text-white hover:bg-[#fa243c]/30 transition-colors whitespace-nowrap cursor-pointer"
+                      : "inline-flex h-7 items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-2.5 text-[11px] font-semibold text-[#e2e8f0] hover:border-[#fa243c]/65 hover:bg-white/14 transition-colors whitespace-nowrap cursor-pointer"
+                  }
+                >
+                  <Headphones className="h-3 w-3 text-[#fa243c]" />
+                  <span>{musicPlaying ? "Playing" : "KAMIMO Player"}</span>
+                </button>
+
+                <Link
+                  to="/documents"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-2.5 text-[11px] font-semibold text-[#e2e8f0] hover:border-[#818cf8]/65 hover:bg-white/14 transition-colors whitespace-nowrap"
+                >
+                  <FolderArchive className="h-3 w-3 text-[#a5b4fc]" />
+                  <span>Docs</span>
+                </Link>
+              </div>
+
+              {/* -------- VERTICAL TABLET SCREEN: Playing Screen Only (opens KAMIMO Player on click) -------- */}
+              <button
+                type="button"
+                onClick={() => openMusic(activeTrack ? "nowplaying" : "ytmusic")}
+                aria-label="Open KAMIMO Player from tablet screen"
+                title={
+                  activeTrack
+                    ? `Playing: ${activeTrack.title} — Open KAMIMO Player`
+                    : "Open KAMIMO Player"
+                }
                 style={{ left: "36.0%", top: "49.1%", width: "3.75%", height: "10.0%" }}
                 className={
                   musicPlaying
-                    ? "group absolute z-20 overflow-hidden rounded-[3px] border border-pink-400/85 bg-[#120c24]/95 text-white shadow-[0_0_20px_rgba(236,72,153,0.62)] flex flex-col justify-between p-[3px] transition-all"
-                    : "group absolute z-20 overflow-hidden rounded-[3px] border border-cyan-300/40 bg-[#0e1226]/92 text-white shadow-[0_0_14px_rgba(34,211,238,0.28)] hover:border-pink-400/80 hover:shadow-[0_0_22px_rgba(236,72,153,0.5)] flex flex-col justify-between p-[3px] transition-all"
+                    ? "group absolute z-20 overflow-hidden rounded-[5px] border border-white/30 bg-[#181414] text-left text-white shadow-[0_0_20px_rgba(250,36,60,0.45)] flex flex-col justify-end transition-all cursor-pointer hover:scale-[1.03]"
+                    : "group absolute z-20 overflow-hidden rounded-[5px] border border-white/20 bg-[#181414] text-left text-white shadow-[0_0_14px_rgba(0,0,0,0.5)] hover:border-white/45 flex flex-col justify-end transition-all cursor-pointer hover:scale-[1.03]"
                 }
               >
-                <button
-                  type="button"
-                  onClick={openMusic}
-                  title={
-                    activeTrack
-                      ? `Open player — ${activeTrack.title}`
-                      : "Open Headphones Music Player"
-                  }
-                  aria-label="Open Focus Music player from tablet"
-                  className="flex flex-col items-center justify-center gap-[2px] flex-1 min-h-0 rounded-[2px] bg-gradient-to-b from-pink-500/20 via-purple-500/12 to-cyan-500/15 hover:from-pink-500/35 cursor-pointer px-[2px]"
-                >
-                  <div className="relative flex items-center justify-center">
-                    <Headphones className="h-3 w-3 text-cyan-300 group-hover:text-pink-200 transition-colors" />
-                    {musicPlaying && (
-                      <span className="absolute -top-0.5 -right-1 h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
-                    )}
-                  </div>
-                  <span className="truncate w-full text-center font-mono text-[4.5px] font-bold uppercase tracking-wider text-pink-100 leading-none">
-                    {activeTrack ? activeTrack.title : musicHasAudio ? "Playing" : "Music"}
+                {/* Full-bleed album artwork */}
+                {activeTrack?.thumbnail ? (
+                  <img
+                    src={activeTrack.thumbnail}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[radial-gradient(circle_at_35%_25%,#5e2028_0%,#24161a_52%,#121012_100%)]">
+                    <Disc3
+                      className={
+                        musicPlaying
+                          ? "mb-3 h-4 w-4 text-[#fa243c] animate-spin"
+                          : "mb-3 h-4 w-4 text-[#fa243c]"
+                      }
+                    />
                   </span>
-                </button>
+                )}
 
-                {/* Tablet mini transport controls */}
-                <div className="flex items-center justify-between gap-[2px] pt-[2px] shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => stepMusicTrack(-1)}
-                    aria-label="Previous song"
-                    title="Previous song"
-                    className="flex flex-1 h-3.5 items-center justify-center rounded-[2px] bg-white/10 hover:bg-white/25 text-white cursor-pointer"
-                  >
-                    <SkipBack className="h-2 w-2" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleMusicPlayPause}
-                    aria-label={showTabletPause ? "Pause music" : "Play music"}
-                    title={showTabletPause ? "Pause" : "Play"}
-                    className="flex flex-1 h-3.5 items-center justify-center rounded-[2px] bg-rose-500 hover:bg-rose-400 text-white cursor-pointer"
-                  >
-                    {showTabletPause ? (
-                      <Pause className="h-2 w-2 fill-current" />
-                    ) : (
-                      <Play className="h-2 w-2 fill-current ml-px" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => stepMusicTrack(1)}
-                    aria-label="Next song"
-                    title="Next song"
-                    className="flex flex-1 h-3.5 items-center justify-center rounded-[2px] bg-white/10 hover:bg-white/25 text-white cursor-pointer"
-                  >
-                    <SkipForward className="h-2 w-2" />
-                  </button>
-                </div>
-              </div>
+                {/* Progressive bottom blur & dark scrim */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(12,10,12,0.18)_0%,rgba(12,10,12,0.06)_36%,rgba(14,11,13,0.68)_66%,rgba(10,9,11,0.95)_100%)]"
+                />
+
+                {/* Clean Playing Screen Metadata & Progress Only (no controls) */}
+                <span className="relative z-10 w-full px-[3px] pb-[3.5px] space-y-[2px]">
+                  <span className="block truncate text-[4.8px] font-bold leading-tight text-white">
+                    {activeTrack
+                      ? activeTrack.title
+                      : musicHasAudio
+                        ? "Now Playing"
+                        : "KAMIMO Player"}
+                  </span>
+                  <span className="block truncate text-[3.8px] font-medium leading-none text-white/75">
+                    {activeTrack
+                      ? activeTrack.artist
+                      : musicPlaying
+                        ? "Focus Audio"
+                        : "Tap to play"}
+                  </span>
+                  <span className="block h-[1.5px] w-full overflow-hidden rounded-full bg-white/25">
+                    <span
+                      className={
+                        musicDurationMs > 0
+                          ? "block h-full bg-white transition-[width] duration-300"
+                          : musicPlaying
+                            ? "block h-full w-2/3 bg-white"
+                            : "block h-full w-1/4 bg-white/55"
+                      }
+                      style={
+                        musicDurationMs > 0 ? { width: `${tabletProgressPercent}%` } : undefined
+                      }
+                    />
+                  </span>
+                </span>
+              </button>
 
               {/* -------- LEFT DESK MONITOR: Embedded Google Workspace & Search -------- */}
               <div
@@ -394,7 +445,7 @@ function StudyRoomHome() {
                     <span className="text-[#34A853]">l</span>
                     <span className="text-[#EA4335]">e</span>
                   </span>
-                  <Maximize2 className="h-2.5 w-2.5 text-slate-400 group-hover:text-blue-600 transition-colors shrink-0" />
+                  <Maximize2 className="h-2.5 w-2.5 text-slate-600 group-hover:text-blue-600 transition-colors shrink-0" />
                 </button>
 
                 <button
@@ -402,8 +453,8 @@ function StudyRoomHome() {
                   onClick={() => openMonitor("search", "web")}
                   className="flex w-full items-center gap-1 rounded-full border border-slate-300 bg-white px-1.5 py-[2px] shadow-2xs cursor-pointer"
                 >
-                  <Search className="h-2 w-2 text-slate-400 shrink-0" />
-                  <span className="truncate text-[6px] text-slate-400 font-medium">
+                  <Search className="h-2 w-2 text-slate-600 shrink-0" />
+                  <span className="truncate text-[6px] text-slate-600 font-medium">
                     Search inside…
                   </span>
                 </button>
@@ -446,12 +497,12 @@ function StudyRoomHome() {
                     <Youtube className="h-2.5 w-2.5 text-[#ef4444] shrink-0" />
                     <span>YouTube</span>
                   </span>
-                  <Maximize2 className="h-2.5 w-2.5 text-slate-400 group-hover:text-rose-300 transition-colors shrink-0" />
+                  <Maximize2 className="h-2.5 w-2.5 text-slate-300 group-hover:text-rose-300 transition-colors shrink-0" />
                 </div>
 
                 <div className="flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-1.5 py-[2px]">
                   <Search className="h-2 w-2 text-rose-300 shrink-0" />
-                  <span className="truncate text-[6px] text-white/65 font-medium">
+                  <span className="truncate text-[6px] text-white/80 font-medium">
                     Search videos…
                   </span>
                 </div>
@@ -467,46 +518,80 @@ function StudyRoomHome() {
         />
 
         {/* Mobile clock, pinned exam poster & embedded desk monitor launchers */}
-        <div className="md:hidden absolute top-3 inset-x-3 z-30 flex flex-col gap-2 pointer-events-none">
-          <div className="flex items-start justify-between gap-2">
-            <div className="pointer-events-auto">
+        <div className="md:hidden absolute top-3 inset-x-2.5 sm:inset-x-3 z-30 flex flex-col gap-2 pointer-events-none">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="pointer-events-auto min-w-0 max-w-full">
               <I1StudyClock />
             </div>
-            <div className="pointer-events-auto relative mt-1 w-[128px] h-[142px] shrink-0">
+            <div className="pointer-events-auto relative mt-1 w-[122px] sm:w-[128px] h-[142px] shrink-0">
               <div className="absolute top-0 left-0 z-30">
                 <ExamCountdownCard variant="poster" layoutKey="mobile-poster" />
               </div>
             </div>
           </div>
-          <div className="pointer-events-auto flex items-center gap-2">
+          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => openMonitor("search", "web")}
-              className="flex flex-1 items-center gap-2 rounded-xl border border-white/20 bg-[rgba(12,16,32,0.9)] px-3 py-2 text-xs font-semibold text-white backdrop-blur-md cursor-pointer"
+              className="flex flex-1 min-w-0 items-center gap-2 rounded-xl border border-white/20 bg-[rgba(12,16,32,0.9)] px-2.5 sm:px-3 py-2 text-xs font-semibold text-white backdrop-blur-md cursor-pointer"
             >
-              <Search className="h-3.5 w-3.5 text-cyan-300" />
-              <span>Monitor Apps &amp; Search…</span>
+              <Search className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+              <span className="truncate">Monitor Apps &amp; Search…</span>
             </button>
-            <button
-              type="button"
-              onClick={openMusic}
-              aria-label="Open Focus Music headphones player"
-              className={
-                musicPlaying
-                  ? "inline-flex h-9 w-9 items-center justify-center rounded-xl border border-pink-400/80 bg-pink-500/30 text-pink-100 shadow-[0_0_16px_rgba(236,72,153,0.45)] shrink-0 cursor-pointer"
-                  : "inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-[rgba(18,12,32,0.9)] text-cyan-200 shrink-0 cursor-pointer"
-              }
-            >
-              <Headphones className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => openMonitor("search", "youtube")}
-              aria-label="Open embedded YouTube video search"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#ef4444] text-white shrink-0 cursor-pointer"
-            >
-              <Youtube className="h-4 w-4" />
-            </button>
+            <ActionTooltip label="Open KAMIMO Player popup">
+              <button
+                type="button"
+                onClick={toggleCornerPopup}
+                aria-label="Open KAMIMO Player headphones popup"
+                className={
+                  musicPlaying
+                    ? "inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#fa243c]/80 bg-[#fa243c]/25 text-white shadow-md shrink-0 cursor-pointer"
+                    : "inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-[rgba(28,28,30,0.9)] text-white/90 shrink-0 cursor-pointer"
+                }
+              >
+                <Headphones className="h-4 w-4" />
+              </button>
+            </ActionTooltip>
+            {musicHasAudio && musicIsYouTubeEmbed && (
+              <>
+                <ActionTooltip label={musicPaused ? "Play music" : "Pause music"}>
+                  <button
+                    type="button"
+                    onClick={toggleMusicPlayPause}
+                    aria-label={musicPaused ? "Play music" : "Pause music"}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#1c1c1e] shrink-0 cursor-pointer"
+                  >
+                    {musicPaused ? (
+                      <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                    ) : (
+                      <Pause className="h-3.5 w-3.5 fill-current" />
+                    )}
+                  </button>
+                </ActionTooltip>
+                {activeTrack && (
+                  <ActionTooltip label="Next song">
+                    <button
+                      type="button"
+                      onClick={() => stepMusicTrack(1)}
+                      aria-label="Next song"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-[rgba(28,28,30,0.9)] text-white shrink-0 cursor-pointer"
+                    >
+                      <SkipForward className="h-3.5 w-3.5 fill-current" />
+                    </button>
+                  </ActionTooltip>
+                )}
+              </>
+            )}
+            <ActionTooltip label="Open embedded YouTube search">
+              <button
+                type="button"
+                onClick={() => openMonitor("search", "youtube")}
+                aria-label="Open embedded YouTube video search"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#ef4444] text-white shrink-0 cursor-pointer"
+              >
+                <Youtube className="h-4 w-4" />
+              </button>
+            </ActionTooltip>
           </div>
         </div>
 
@@ -517,90 +602,22 @@ function StudyRoomHome() {
           onClose={() => setMonitorOpen(false)}
         />
 
-        {/* Merged Lobby Overlay: Greeting, Real Vault Stats & Direct Actions blended into the room floor */}
+        {/* Compact Mobile Summary Bar (desktop uses clean top-right HUD + scene Enter Vault CTA) */}
         <section
-          aria-label="Study room summary and shortcuts"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#070b14]/94 via-[#070b14]/65 to-transparent px-4 pt-10 pb-3.5 sm:px-6 lg:px-8"
+          aria-label="Mobile study room summary"
+          className="md:hidden pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#070b14]/95 via-[#070b14]/70 to-transparent px-4 pt-8 pb-3"
         >
-          <div className="mx-auto flex max-w-7xl flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="pointer-events-auto min-w-0 space-y-1.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#cbd5e1]">
-                <span className="inline-flex items-center gap-1.5 text-[#67e8f9] font-medium">
-                  <TimeIcon className="h-3.5 w-3.5" />
-                  {period}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#f8fafc] font-semibold">
-                  {greeting}, <span className="text-[#c4b5fd]">{displayName}</span>
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] sm:text-xs text-[#e2e8f0] tabular-nums">
-                <span>
-                  <strong className="text-white">{subjectList.length}</strong>{" "}
-                  {subjectList.length === 1 ? "shelf" : "shelves"}
-                </span>
-                <span className="text-white/30" aria-hidden="true">
-                  ·
-                </span>
-                <span>
-                  <strong className="text-white">{all.length}</strong>{" "}
-                  {all.length === 1 ? "book" : "books"}
-                </span>
-                <span className="text-white/30" aria-hidden="true">
-                  ·
-                </span>
-                <span>
-                  <strong className="text-white">{totalChapters}</strong>{" "}
-                  {totalChapters === 1 ? "chapter" : "chapters"}
-                </span>
-                <span className="text-white/30" aria-hidden="true">
-                  ·
-                </span>
-                <span>
-                  <strong className="text-[#67e8f9]">{overall.percent}%</strong> read
-                </span>
-              </div>
-
-              {all.length > 0 && (
-                <Progress
-                  value={overall.percent}
-                  className="h-1 max-w-[260px] bg-white/15 [&>div]:bg-[linear-gradient(90deg,#06b6d4_0%,#6366f1_52%,#ec4899_100%)]"
-                />
-              )}
+          <div className="pointer-events-auto flex items-center justify-between gap-2 text-xs text-[#cbd5e1]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <TimeIcon className="h-3.5 w-3.5 text-[#67e8f9] shrink-0" />
+              <span className="truncate font-semibold text-white">
+                {greeting}, {displayName}
+              </span>
             </div>
-
-            <div className="pointer-events-auto flex items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={openMusic}
-                className={
-                  musicPlaying
-                    ? "inline-flex h-9 items-center gap-1.5 rounded-lg border border-pink-400/75 bg-pink-500/22 px-3 text-xs font-semibold text-pink-100 shadow-[0_0_16px_rgba(236,72,153,0.35)] backdrop-blur-md hover:bg-pink-500/32 transition-colors whitespace-nowrap cursor-pointer"
-                    : "inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/18 bg-[#0b1020]/72 px-3 text-xs font-semibold text-[#e2e8f0] backdrop-blur-md hover:border-pink-400/65 hover:bg-[#1a1030]/85 transition-colors whitespace-nowrap cursor-pointer"
-                }
-              >
-                <Headphones className="h-3.5 w-3.5 text-cyan-300" />
-                <span>{musicPlaying ? "Playing" : "Music"}</span>
-              </button>
-
-              <Link
-                to="/documents"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/18 bg-[#0b1020]/72 px-3 text-xs font-semibold text-[#e2e8f0] backdrop-blur-md hover:border-[#818cf8]/65 hover:bg-[#111933]/85 transition-colors whitespace-nowrap"
-              >
-                <FolderArchive className="h-3.5 w-3.5 text-[#a5b4fc]" />
-                <span>Documents</span>
-              </Link>
-
-              <button
-                type="button"
-                onClick={enterVault}
-                className="i2-add-shelf-btn inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-extrabold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap"
-              >
-                <span>Enter Library</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <span className="font-mono text-[11px] text-white/85 tabular-nums shrink-0">
+              {subjectList.length}s · {all.length}b ·{" "}
+              <strong className="text-[#67e8f9]">{overall.percent}%</strong>
+            </span>
           </div>
         </section>
       </div>

@@ -36,6 +36,8 @@ import { getPublishedSubjectMeta, recordRecentAccess } from "@/lib/sharedLibrary
 
 import { toast } from "sonner";
 import { openAiAssistant } from "@/lib/aiAssistantEvents";
+import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import {
   MoreVertical,
   ExternalLink,
@@ -79,9 +81,13 @@ export function MaterialCard({
   const [expanded, setExpanded] = useState(false);
   const [notes, setNotes] = useState(material.notes ?? "");
   const [editingNotes, setEditingNotes] = useState(false);
+  const [confirmDiscardNotes, setConfirmDiscardNotes] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const update = useUpdateMaterial();
   const remove = useDeleteMaterial();
+
+  const isNotesDirty = editingNotes && notes !== (material.notes ?? "");
+  useUnsavedChangesWarning(isNotesDirty, "You have unsaved notes edits.");
 
   useEffect(() => {
     setNotes(material.notes ?? "");
@@ -188,12 +194,14 @@ export function MaterialCard({
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
         <div className="flex min-w-0 items-start gap-2 sm:gap-3 flex-1">
           {!readOnly && isDraggable && (
-            <div
-              className="mt-1 cursor-grab text-muted-foreground/50 hover:text-foreground active:cursor-grabbing shrink-0"
-              title="Drag to reorder"
-            >
-              <GripVertical className="h-4 w-4" />
-            </div>
+            <ActionTooltip label="Drag to reorder">
+              <div
+                className="mt-1 cursor-grab text-muted-foreground/70 hover:text-foreground active:cursor-grabbing shrink-0"
+                aria-label="Drag handle"
+              >
+                <GripVertical className="h-4 w-4" />
+              </div>
+            </ActionTooltip>
           )}
           <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary/80" aria-hidden />
           <div className="min-w-0 flex-1">
@@ -247,11 +255,13 @@ export function MaterialCard({
         </div>
 
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Material options">
-              <MoreVertical className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
+          <ActionTooltip label="Material options">
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Material options">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+          </ActionTooltip>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => void setWatched(!material.watched)}>
               {material.watched ? "Mark as unwatched" : "Mark as completed"}
@@ -485,18 +495,56 @@ export function MaterialCard({
           <div className="space-y-2 pt-1 border-t">
             <Textarea
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                if (confirmDiscardNotes) setConfirmDiscardNotes(false);
+              }}
               rows={3}
               placeholder="Personal notes, quotes, key reflections…"
               className="text-xs font-sans"
             />
+            {confirmDiscardNotes && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200"
+                role="alert"
+              >
+                <span>Discard unsaved note changes?</span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => setConfirmDiscardNotes(false)}
+                  >
+                    Keep editing
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => {
+                      setNotes(material.notes ?? "");
+                      setConfirmDiscardNotes(false);
+                      setEditingNotes(false);
+                    }}
+                  >
+                    Discard
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="flex gap-2">
               <Button
                 size="sm"
                 className="h-7 text-xs"
+                disabled={update.isPending}
+                title={update.isPending ? "Saving notes…" : undefined}
                 onClick={async () => {
                   try {
                     await update.mutateAsync({ id: material.id, notes });
+                    setConfirmDiscardNotes(false);
                     setEditingNotes(false);
                     toast.success("Notes saved");
                   } catch (err) {
@@ -511,6 +559,10 @@ export function MaterialCard({
                 variant="ghost"
                 className="h-7 text-xs"
                 onClick={() => {
+                  if (isNotesDirty) {
+                    setConfirmDiscardNotes(true);
+                    return;
+                  }
                   setNotes(material.notes ?? "");
                   setEditingNotes(false);
                 }}
@@ -535,9 +587,17 @@ export function MaterialCard({
             </div>
             {material.notes ? (
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => setEditingNotes(true)}
-                className="rounded p-1 transition-colors cursor-pointer group/note hover:bg-muted/50"
-                title="Click to edit private note"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setEditingNotes(true);
+                  }
+                }}
+                className="rounded p-1 transition-colors cursor-pointer group/note hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                title="Click or press Enter to edit private note"
               >
                 <p className="whitespace-pre-wrap text-xs text-muted-foreground line-clamp-3">
                   {material.notes}
@@ -546,7 +606,7 @@ export function MaterialCard({
             ) : (
               <button
                 type="button"
-                className="text-xs text-muted-foreground/80 underline-offset-4 hover:underline hover:text-foreground"
+                className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
                 onClick={() => setEditingNotes(true)}
               >
                 + Add a private note

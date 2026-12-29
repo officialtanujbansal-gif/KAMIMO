@@ -38,6 +38,21 @@ export const PLAYLIST_HOURLY_RATE_LIMIT = 30;
 /** Time-to-live for cached playlist payloads in hours */
 export const PLAYLIST_CACHE_TTL_HOURS = 6;
 
+const PLAYLIST_FETCH_TIMEOUT_MS = 12_000;
+
+async function fetchWithTimeout(
+  url: string,
+  timeoutMs = PLAYLIST_FETCH_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
 /**
  * Fetches full YouTube playlist metadata and video queue via the Express `/api/youtube/playlist` endpoint,
  * with a clean oEmbed metadata fallback if offline/blocked.
@@ -80,7 +95,7 @@ export async function getPlaylistItems(
   };
 
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `/api/youtube/playlist?list=${encodeURIComponent(cleanId)}&all=${fetchAll ? "1" : "0"}`,
     );
     if (res.ok) {
@@ -99,7 +114,7 @@ export async function getPlaylistItems(
 
   // Client-side oEmbed fallback (requires no secrets or API keys)
   try {
-    const oembedRes = await fetch(
+    const oembedRes = await fetchWithTimeout(
       `https://www.youtube.com/oembed?url=https://www.youtube.com/playlist?list=${encodeURIComponent(cleanId)}&format=json`,
     );
     if (oembedRes.ok) {
@@ -149,7 +164,7 @@ export async function getVideoDetails(
   if (!cleanId) return fallback;
 
   try {
-    const res = await fetch(`/api/youtube/video?v=${encodeURIComponent(cleanId)}`);
+    const res = await fetchWithTimeout(`/api/youtube/video?v=${encodeURIComponent(cleanId)}`);
     if (res.ok) {
       const data = (await res.json()) as VideoDetailsResponse;
       if (data && data.title !== undefined) {
@@ -161,7 +176,7 @@ export async function getVideoDetails(
   }
 
   try {
-    const oembedRes = await fetch(
+    const oembedRes = await fetchWithTimeout(
       `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${encodeURIComponent(cleanId)}&format=json`,
     );
     if (oembedRes.ok) {

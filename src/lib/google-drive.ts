@@ -1,10 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { getActiveUserId } from "./userPrivateState";
 import { saveLocalFile } from "./file-store";
+import { connectGoogleWorkspace, getWorkspaceAccessToken } from "./workspaceAuth";
 import firebaseConfig from "../../firebase-applet-config.json";
 
-export const GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+export const GOOGLE_DRIVE_SCOPE =
+  "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly";
 export const ATHENEUM_VAULT_FOLDER = "Atheneum";
+export const KAMIMO_VAULT_SNAPSHOT_NAME = "kamimo-user-vault.json";
 
 export interface GoogleDriveAccountInfo {
   displayName?: string;
@@ -111,6 +114,12 @@ export function getLocalActiveStorageProvider(userId?: string): "atheneum" | "go
     return "google_drive";
   }
   return "atheneum";
+}
+
+export function isGoogleDriveConnectedLocally(userId?: string): boolean {
+  const uid = userId || getActiveUserId();
+  const meta = readLocalDriveMeta(uid);
+  return Boolean(meta?.connected);
 }
 
 function computeDriveQuotaStatus(
@@ -359,6 +368,10 @@ export async function getActiveDriveToken(userId?: string): Promise<string | nul
   if (cached && cached.expiresAt > Date.now() + 30000) {
     return cached.token;
   }
+  const wsToken = getWorkspaceAccessToken();
+  if (wsToken) {
+    return wsToken;
+  }
   return null;
 }
 
@@ -379,6 +392,37 @@ export async function clearDriveToken(userId?: string): Promise<void> {
 
 export function resetAllDriveRuntimeState(): void {
   tokenCache.clear();
+}
+
+export function extractGoogleDriveFileId(input?: string | null): string | null {
+  const raw = (input || "").trim();
+  if (!raw) return null;
+  if (/^[A-Za-z0-9_-]{18,}$/.test(raw) && !raw.includes("/") && !raw.includes(".")) {
+    return raw;
+  }
+  const filePathMatch = raw.match(
+    /\/(?:file\/d|document\/d|spreadsheets\/d|presentation\/d)\/([A-Za-z0-9_-]+)/,
+  );
+  if (filePathMatch?.[1]) return filePathMatch[1];
+  try {
+    const u = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+    const idParam = u.searchParams.get("id");
+    if (idParam) return idParam;
+  } catch {
+    // ignore malformed URL
+  }
+  return null;
+}
+
+export interface DriveRemoteFileItem {
+  id: string;
+  name: string;
+  mimeType: string;
+  modifiedTime?: string;
+  size?: string;
+  webViewLink?: string;
+  parents?: string[];
+  appProperties?: Record<string, string>;
 }
 
 interface GsiTokenResponse {
@@ -424,9 +468,21 @@ export async function requestGoogleDriveToken(
     return active;
   }
 
+  const clientId = getGoogleClientId();
+  // Prefer Firebase Google Workspace sign-in when no standalone GIS client ID is configured
+  if (!clientId) {
+    const res = await connectGoogleWorkspace();
+    await setDriveToken(res.accessToken, 3000, uid);
+    const account = await fetchGoogleDriveAccountInfo(res.accessToken);
+    if (account && typeof window !== "undefined") {
+      const keys = getStorageKeys(uid);
+      localStorage.setItem(keys.accountKey, JSON.stringify(account));
+    }
+    return res.accessToken;
+  }
+
   await loadGoogleGsiScript();
 
-  const clientId = getGoogleClientId();
   const google = (
     window as unknown as {
       google: {
@@ -440,13 +496,15 @@ export async function requestGoogleDriveToken(
   ).google;
 
   if (!google?.accounts?.oauth2) {
-    throw new Error("Google Identity Services not initialized.");
+    const res = await connectGoogleWorkspace();
+    await setDriveToken(res.accessToken, 3000, uid);
+    return res.accessToken;
   }
 
   return new Promise((resolve, reject) => {
     try {
       const client = google.accounts.oauth2.initTokenClient({
-        client_id: clientId || "google-drive-client",
+        client_id: clientId,
         scope: GOOGLE_DRIVE_SCOPE,
         hint: userEmailHint,
         callback: async (response: GsiTokenResponse) => {
@@ -656,6 +714,158 @@ export async function uploadFileToGoogleDrive(
   void saveLocalFile(result.webViewLink, file, file.name);
   void saveLocalFile(result.id, file, file.name);
 
+  return result;
+}
+
+export async function verifySameGoogleUserDriveAccount(
+  token: string,
+  expectedUserEmail?: string | null,
+): Promise<GoogleDriveAccountInfo> {
+  const account = await fetchGoogleDriveAccountInfo(token);
+  if (!account) {
+    throw new Error(
+      "Unable to verify Google Drive account identity. Please reconnect Google Drive.",
+    );
+  }
+  const cleanExpected = expectedUserEmail?.trim().toLowerCase();
+  const cleanActual = account.emailAddress?.trim().toLowerCase();
+  if (cleanExpected && cleanActual && cleanExpected !== cleanActual) {
+    throw new Error(
+      `Google Drive is signed in as ${account.emailAddress}, which differs from your verified account (${expectedUserEmail}). Connect with ${expectedUserEmail} to access the same user's data.`,
+    );
+  }
+  return account;
+}
+
+export async function listDriveVaultSnapshots(token: string): Promise<DriveRemoteFileItem[]> {
+  const q = encodeURIComponent(
+    `trashed = false and (name = '${KAMIMO_VAULT_SNAPSHOT_NAME}' or name = 'atheneum-vault-backup.json' or name contains 'atheneum-pc-backup-' or appProperties has { key='kamimoVault' and value='true' })`,
+  );
+  const url = `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=25&fields=files(id,name,mimeType,modifiedTime,size,webViewLink,parents,appProperties)&spaces=drive`;
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(
+      `Could not list Drive backups (${res.status}): ${sanitizeDriveErrorMessage(errText)}`,
+    );
+  }
+  const data = (await res.json()) as { files?: DriveRemoteFileItem[] };
+  return data.files ?? [];
+}
+
+export async function listDriveFolderFiles(
+  token: string,
+  folderId: string,
+): Promise<DriveRemoteFileItem[]> {
+  const q = encodeURIComponent(
+    `'${folderId}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'`,
+  );
+  const url = `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=100&fields=files(id,name,mimeType,modifiedTime,size,webViewLink,parents,appProperties)&spaces=drive`;
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(
+      `Could not list Drive folder files (${res.status}): ${sanitizeDriveErrorMessage(errText)}`,
+    );
+  }
+  const data = (await res.json()) as { files?: DriveRemoteFileItem[] };
+  return data.files ?? [];
+}
+
+export async function downloadGoogleDriveFile(
+  fileId: string,
+  mimeType?: string,
+  tokenOverride?: string,
+): Promise<Blob> {
+  const uid = getActiveUserId();
+  const token =
+    tokenOverride || (await getActiveDriveToken(uid)) || (await requestGoogleDriveToken());
+
+  const isGoogleWorkspaceDoc = Boolean(mimeType?.startsWith("application/vnd.google-apps."));
+  const downloadUrl = isGoogleWorkspaceDoc
+    ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=application/pdf`
+    : `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`;
+
+  const res = await fetch(downloadUrl, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (res.status === 401 && !tokenOverride) {
+    await clearDriveToken(uid);
+    const freshToken = await requestGoogleDriveToken("select_account");
+    return downloadGoogleDriveFile(fileId, mimeType, freshToken);
+  }
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(
+      `Failed to download Drive file (${res.status}): ${sanitizeDriveErrorMessage(errText)}`,
+    );
+  }
+
+  return await res.blob();
+}
+
+export async function upsertJsonSnapshotFileInDrive(params: {
+  token: string;
+  folderId: string;
+  filename: string;
+  jsonContent: string;
+  existingFileId?: string;
+  appProperties?: Record<string, string>;
+}): Promise<GoogleDriveFileResult> {
+  const metadata: Record<string, unknown> = {
+    name: params.filename,
+    mimeType: "application/json",
+    description: `Kamimo scholar study vault snapshot updated ${new Date().toISOString()}`,
+    ...(params.appProperties ? { appProperties: params.appProperties } : {}),
+  };
+  if (!params.existingFileId) {
+    metadata["parents"] = [params.folderId];
+  }
+
+  const boundary = "-------kamimo_vault_json_" + Date.now();
+  const delimiter = `\r\n--${boundary}\r\n`;
+  const closeDelimiter = `\r\n--${boundary}--`;
+
+  const body = new Blob(
+    [
+      delimiter,
+      "Content-Type: application/json; charset=UTF-8\r\n\r\n",
+      JSON.stringify(metadata),
+      delimiter,
+      "Content-Type: application/json; charset=UTF-8\r\n\r\n",
+      params.jsonContent,
+      closeDelimiter,
+    ],
+    { type: `multipart/related; boundary=${boundary}` },
+  );
+
+  const endpoint = params.existingFileId
+    ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(params.existingFileId)}?uploadType=multipart&fields=id,name,webViewLink,size,mimeType`
+    : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink,size,mimeType";
+
+  const response = await fetch(endpoint, {
+    method: params.existingFileId ? "PATCH" : "POST",
+    headers: { Authorization: `Bearer ${params.token}` },
+    body,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Failed to save vault snapshot to Google Drive (${response.status}): ${sanitizeDriveErrorMessage(errorText)}`,
+    );
+  }
+
+  const result = (await response.json()) as GoogleDriveFileResult;
+  if (!result.webViewLink && result.id) {
+    result.webViewLink = `https://drive.google.com/file/d/${result.id}/view`;
+  }
   return result;
 }
 

@@ -30,6 +30,8 @@ import {
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useMaterials, useSubject } from "@/lib/atheneum";
 import {
+  buildSubjectShareUrl,
+  generateShareCode,
   publishSharedSubject,
   getPublishedSubjectMeta,
   getSubjectCollaborators,
@@ -41,7 +43,9 @@ import {
   type AccessRole,
   type SubjectCollaborator,
 } from "@/lib/sharedLibrary";
-import { useUpsertShare, useRevokeShare } from "@/lib/shares";
+import { getActiveBearerShare, useUpsertShare, useRevokeShare } from "@/lib/shares";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
+import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning";
 import {
   Share2,
   Copy,
@@ -59,8 +63,10 @@ import {
   Fingerprint,
   Search,
   Lock,
+  KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 interface SubjectShareDialogProps {
   open: boolean;
@@ -103,6 +109,11 @@ export function SubjectShareDialog({
   } | null>(null);
   const [isAddingMember, setIsAddingMember] = useState(false);
   const [searchMemberQuery, setSearchMemberQuery] = useState("");
+  const [formErrors, setFormErrors] = useState<{ userId?: string; email?: string }>({});
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const isDirty = Boolean(open && (targetUserId.trim() || customName.trim() || customEmail.trim()));
+  useUnsavedChangesWarning(isDirty && !isAddingMember);
 
   const isOwner = useMemo(() => {
     if (!userId) return false;
@@ -119,11 +130,30 @@ export function SubjectShareDialog({
     return shareRecord?.ownerName || (isOwner ? displayName || "You" : "Scholar Owner");
   }, [shareRecord?.ownerName, isOwner, displayName]);
 
+  const shareKeyCode = useMemo(
+    () => shareRecord?.shareCode || generateShareCode(subjectId),
+    [shareRecord?.shareCode, subjectId],
+  );
+
   useEffect(() => {
     if (open && subjectId) {
       const existing = getPublishedSubjectMeta(subjectId);
       setShareRecord(existing);
       setCollaborators(existing?.collaborators || getSubjectCollaborators(subjectId) || []);
+
+      const activeBearer = getActiveBearerShare("subject", subjectId);
+      if (activeBearer?.share_token) {
+        setMintedShareUrl(
+          buildSubjectShareUrl({
+            subjectId,
+            shareCode: existing?.shareCode || generateShareCode(subjectId),
+            token: activeBearer.share_token,
+            record: existing,
+          }),
+        );
+      } else {
+        setMintedShareUrl("");
+      }
     }
   }, [open, subjectId]);
 
@@ -136,36 +166,64 @@ export function SubjectShareDialog({
   const handleCopyLink = async () => {
     setIsMintingLink(true);
     try {
-      if (subjectQuery.data && isOwner) {
-        publishSharedSubject(
-          subjectQuery.data,
-          materialsQuery.data ?? [],
-          displayName || "Scholar",
-        );
-      }
       const res = await upsertShareMutation.mutateAsync({
         resourceType: "subject",
         resourceId: subjectId,
         role: "viewer",
         canView: true,
         mintLinkToken: true,
+        shareKey: shareKeyCode,
       });
       if (!res.shareToken) {
         throw new Error("Unable to mint a secure share link.");
       }
-      const fullUrl =
-        typeof window !== "undefined"
-          ? `${window.location.origin}/subjects/${encodeURIComponent(subjectId)}?token=${encodeURIComponent(res.shareToken)}`
-          : `/subjects/${encodeURIComponent(subjectId)}?token=${encodeURIComponent(res.shareToken)}`;
+
+      let published: SharedSubjectRecord | null = getPublishedSubjectMeta(subjectId);
+      if (subjectQuery.data && isOwner) {
+        published = publishSharedSubject(
+          subjectQuery.data,
+          materialsQuery.data ?? [],
+          displayName || "Scholar",
+          "viewer",
+          res.shareToken,
+        );
+        setShareRecord(published);
+      }
+
+      const fullUrl = buildSubjectShareUrl({
+        subjectId,
+        shareCode: published?.shareCode || shareKeyCode,
+        token: res.shareToken,
+        record: published,
+      });
       setMintedShareUrl(fullUrl);
       await navigator.clipboard.writeText(fullUrl);
       setCopiedLink(true);
-      toast.success("Cryptographic share link minted and copied!");
+      toast.success("Portable share link & key minted and copied!");
       setTimeout(() => setCopiedLink(false), 2000);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to mint share link");
     } finally {
       setIsMintingLink(false);
+    }
+  };
+
+  const handleCopyShareCode = async () => {
+    try {
+      if (subjectQuery.data && isOwner) {
+        const published = publishSharedSubject(
+          subjectQuery.data,
+          materialsQuery.data ?? [],
+          displayName || "Scholar",
+        );
+        setShareRecord(published);
+      }
+      await navigator.clipboard.writeText(shareKeyCode);
+      setCopiedCode(true);
+      toast.success(`Share Key ${shareKeyCode} copied!`);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      toast.error("Failed to copy share key");
     }
   };
 
@@ -209,9 +267,11 @@ export function SubjectShareDialog({
   const handleLookupTargetUser = async () => {
     const raw = targetUserId.trim();
     if (!raw) {
-      toast.error("Please enter a User ID to look up");
+      setFormErrors((p) => ({ ...p, userId: "Please enter a User ID to look up." }));
+      document.getElementById("subject-share-userid")?.focus();
       return;
     }
+    setFormErrors((p) => ({ ...p, userId: undefined }));
     setIsLookingUpUser(true);
     try {
       const res = await lookupUserProfileById(raw);
@@ -275,10 +335,22 @@ export function SubjectShareDialog({
       return;
     }
     const cleanId = targetUserId.trim();
+    const cleanEmail = customEmail.trim();
+    const nextErrors: { userId?: string; email?: string } = {};
     if (!cleanId) {
-      toast.error("Please enter the user's User ID");
+      nextErrors.userId = "Please enter the collaborator's User ID.";
+    }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      nextErrors.email = "Please enter a valid optional email address.";
+    }
+    if (nextErrors.userId || nextErrors.email) {
+      setFormErrors(nextErrors);
+      document
+        .getElementById(nextErrors.userId ? "subject-share-userid" : "subject-share-email")
+        ?.focus();
       return;
     }
+    setFormErrors({});
 
     setIsAddingMember(true);
     try {
@@ -287,7 +359,7 @@ export function SubjectShareDialog({
         {
           userId: cleanId,
           userName: customName.trim() || resolvedProfile?.displayName || undefined,
-          userEmail: customEmail.trim() || undefined,
+          userEmail: cleanEmail || undefined,
           role: inviteRole,
         },
         userId,
@@ -299,6 +371,7 @@ export function SubjectShareDialog({
       setCustomEmail("");
       setResolvedProfile(null);
       setInviteRole("viewer");
+      setConfirmDiscard(false);
       toast.success(`Granted ${formatRoleName(inviteRole)} to User ID: ${cleanId.slice(0, 8)}…`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to add user");
@@ -344,10 +417,22 @@ export function SubjectShareDialog({
       .toUpperCase();
   }
 
+  const handleOpenChange = (next: boolean) => {
+    if (!next && isDirty && !isAddingMember) {
+      setConfirmDiscard(true);
+      return;
+    }
+    if (!next) {
+      setFormErrors({});
+      setConfirmDiscard(false);
+    }
+    onOpenChange(next);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg border-border/80 bg-card shadow-xl overflow-hidden p-0">
-        <DialogHeader className="px-6 pt-6 pb-2">
+        <DialogHeader className="px-4 sm:px-6 pt-5 sm:pt-6 pb-2 pr-10">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20">
@@ -445,7 +530,7 @@ export function SubjectShareDialog({
                   value={
                     mintedShareUrl
                       ? shareUrl
-                      : "Click Mint & Copy Link to generate a secure token URL"
+                      : "Click Mint & Copy Link to generate a secure share URL"
                   }
                   className="font-mono text-xs h-9 bg-card border-border/80 select-all"
                   onClick={(e) => (e.target as HTMLInputElement).select()}
@@ -455,7 +540,14 @@ export function SubjectShareDialog({
                   size="sm"
                   onClick={handleCopyLink}
                   disabled={isMintingLink || !isOwner}
-                  className="shrink-0 h-9 px-3 gap-1.5 shadow-scholar"
+                  title={
+                    isMintingLink
+                      ? "Minting secure link…"
+                      : !isOwner
+                        ? "Only the subject owner can mint new share links"
+                        : undefined
+                  }
+                  className="shrink-0 h-9 px-3 gap-1.5 shadow-scholar disabled:cursor-not-allowed"
                 >
                   {copiedLink ? (
                     <>
@@ -470,10 +562,39 @@ export function SubjectShareDialog({
                   )}
                 </Button>
               </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/50">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <span className="text-[11px] text-muted-foreground">Share Key:</span>
+                  <code className="font-mono text-xs font-bold text-foreground bg-muted px-2 py-0.5 rounded select-all">
+                    {shareKeyCode}
+                  </code>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleCopyShareCode}
+                  className="h-7 px-2 text-xs gap-1 shrink-0"
+                >
+                  {copiedCode ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-500" />
+                      <span>Key Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      <span>Copy Key</span>
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
 
             {/* Immediate Link Revocation Card */}
-            <div className="flex items-center justify-between rounded-xl border border-border/80 bg-card p-3 shadow-2xs">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-card p-3 shadow-2xs">
               <div>
                 <span className="text-[11px] text-muted-foreground block">
                   Immediate Link Control
@@ -488,7 +609,8 @@ export function SubjectShareDialog({
                 size="sm"
                 onClick={handleRevokeBearerLinks}
                 disabled={!isOwner}
-                className="h-8 text-xs gap-1.5 text-destructive hover:text-destructive"
+                title={!isOwner ? "Only the subject owner can revoke share links" : undefined}
+                className="h-8 text-xs gap-1.5 text-destructive hover:text-destructive shrink-0 disabled:cursor-not-allowed"
               >
                 <Trash2 className="h-3 w-3" />
                 <span>Revoke Links</span>
@@ -542,9 +664,46 @@ export function SubjectShareDialog({
               </div>
             )}
 
+            {confirmDiscard && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground"
+              >
+                <span className="font-medium">Discard your unsaved collaborator entry?</span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirmDiscard(false)}
+                    className="h-7 px-2 text-xs"
+                  >
+                    Keep editing
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      setTargetUserId("");
+                      setCustomName("");
+                      setCustomEmail("");
+                      setFormErrors({});
+                      setConfirmDiscard(false);
+                      onOpenChange(false);
+                    }}
+                    className="h-7 px-2.5 text-xs"
+                  >
+                    Discard
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {/* Add User by User ID Form (Owner only) */}
             {isOwner && (
               <form
+                noValidate
                 onSubmit={handleAddCollaborator}
                 className="rounded-xl border border-border/80 bg-background/70 p-3 shadow-2xs space-y-2.5"
               >
@@ -562,40 +721,71 @@ export function SubjectShareDialog({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <Input
-                        placeholder="User ID (e.g. 550e8400-e29b-41d4-a716-446655440000)"
-                        value={targetUserId}
-                        onChange={(e) => {
-                          setTargetUserId(e.target.value);
-                          setResolvedProfile(null);
-                        }}
-                        className="h-8 text-xs font-mono bg-card pr-8"
-                        required
-                      />
-                      {targetUserId.trim().length >= 8 && (
-                        <button
-                          type="button"
-                          onClick={handleLookupTargetUser}
-                          disabled={isLookingUpUser}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
-                          title="Verify User ID"
-                        >
-                          <Search className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                  <div className="space-y-1">
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Input
+                          id="subject-share-userid"
+                          placeholder="User ID (e.g. 550e8400-e29b-41d4-a716-446655440000)"
+                          value={targetUserId}
+                          onChange={(e) => {
+                            setTargetUserId(e.target.value);
+                            setResolvedProfile(null);
+                            if (formErrors.userId)
+                              setFormErrors((p) => ({ ...p, userId: undefined }));
+                            if (confirmDiscard) setConfirmDiscard(false);
+                          }}
+                          aria-invalid={Boolean(formErrors.userId)}
+                          aria-describedby={
+                            formErrors.userId ? "subject-share-userid-error" : undefined
+                          }
+                          className={cn(
+                            "h-8 text-xs font-mono bg-card pr-8",
+                            formErrors.userId &&
+                              "border-destructive focus-visible:ring-destructive",
+                          )}
+                        />
+                        {targetUserId.trim().length >= 8 && (
+                          <ActionTooltip label="Verify User ID">
+                            <button
+                              type="button"
+                              onClick={handleLookupTargetUser}
+                              disabled={isLookingUpUser}
+                              aria-label="Verify User ID"
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary cursor-pointer"
+                            >
+                              <Search className="h-3.5 w-3.5" />
+                            </button>
+                          </ActionTooltip>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleLookupTargetUser}
+                        disabled={isLookingUpUser || !targetUserId.trim()}
+                        title={
+                          isLookingUpUser
+                            ? "Checking User ID…"
+                            : !targetUserId.trim()
+                              ? "Enter a User ID first to look it up"
+                              : undefined
+                        }
+                        className="h-8 text-xs px-2.5 shrink-0 disabled:cursor-not-allowed"
+                      >
+                        {isLookingUpUser ? "Checking…" : "Lookup"}
+                      </Button>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleLookupTargetUser}
-                      disabled={isLookingUpUser || !targetUserId.trim()}
-                      className="h-8 text-xs px-2.5 shrink-0"
-                    >
-                      {isLookingUpUser ? "Checking…" : "Lookup"}
-                    </Button>
+                    {formErrors.userId && (
+                      <p
+                        id="subject-share-userid-error"
+                        role="alert"
+                        className="text-xs font-medium text-destructive"
+                      >
+                        {formErrors.userId}
+                      </p>
+                    )}
                   </div>
 
                   {resolvedProfile && (
@@ -621,17 +811,39 @@ export function SubjectShareDialog({
                         placeholder="Display Name (optional)"
                         value={customName}
                         onChange={(e) => setCustomName(e.target.value)}
+                        aria-label="Optional collaborator display name"
                         className="h-8 text-xs bg-card"
                       />
                     </div>
-                    <div className="sm:col-span-4">
+                    <div className="sm:col-span-4 space-y-1">
                       <Input
+                        id="subject-share-email"
                         placeholder="Email (optional)"
                         type="email"
                         value={customEmail}
-                        onChange={(e) => setCustomEmail(e.target.value)}
-                        className="h-8 text-xs bg-card"
+                        onChange={(e) => {
+                          setCustomEmail(e.target.value);
+                          if (formErrors.email) setFormErrors((p) => ({ ...p, email: undefined }));
+                        }}
+                        aria-label="Optional collaborator email"
+                        aria-invalid={Boolean(formErrors.email)}
+                        aria-describedby={
+                          formErrors.email ? "subject-share-email-error" : undefined
+                        }
+                        className={cn(
+                          "h-8 text-xs bg-card",
+                          formErrors.email && "border-destructive focus-visible:ring-destructive",
+                        )}
                       />
+                      {formErrors.email && (
+                        <p
+                          id="subject-share-email-error"
+                          role="alert"
+                          className="text-[11px] font-medium text-destructive"
+                        >
+                          {formErrors.email}
+                        </p>
+                      )}
                     </div>
                     <div className="sm:col-span-4 flex gap-1.5">
                       <Select
@@ -657,7 +869,14 @@ export function SubjectShareDialog({
                         type="submit"
                         size="sm"
                         disabled={isAddingMember || !targetUserId.trim()}
-                        className="h-8 px-2.5 text-xs shadow-scholar"
+                        title={
+                          isAddingMember
+                            ? "Adding collaborator…"
+                            : !targetUserId.trim()
+                              ? "Enter a collaborator User ID first"
+                              : undefined
+                        }
+                        className="h-8 px-2.5 text-xs shadow-scholar disabled:cursor-not-allowed"
                       >
                         Grant
                       </Button>
@@ -723,7 +942,7 @@ export function SubjectShareDialog({
 
                   return (
                     <div
-                      key={collab.userId || collab.userEmail || collab.userName + index}
+                      key={collab.userId || collab.userEmail || `${collab.userName}-${index}`}
                       className={`flex items-center justify-between rounded-xl border p-2.5 transition-colors ${
                         isRevoked
                           ? "border-red-500/20 bg-red-500/5 opacity-60"
@@ -751,18 +970,20 @@ export function SubjectShareDialog({
                           <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                             <span className="font-mono truncate max-w-[140px]">ID: {collabId}</span>
                             {collab.userId && (
-                              <button
-                                type="button"
-                                onClick={() => handleCopyCollabId(collab.userId!)}
-                                className="text-muted-foreground hover:text-primary shrink-0"
-                                title="Copy User ID"
-                              >
-                                {copiedCollabId === collab.userId ? (
-                                  <Check className="h-2.5 w-2.5 text-emerald-500" />
-                                ) : (
-                                  <Copy className="h-2.5 w-2.5" />
-                                )}
-                              </button>
+                              <ActionTooltip label="Copy collaborator User ID">
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyCollabId(collab.userId!)}
+                                  aria-label={`Copy User ID for ${collab.userName}`}
+                                  className="text-muted-foreground hover:text-primary shrink-0 cursor-pointer"
+                                >
+                                  {copiedCollabId === collab.userId ? (
+                                    <Check className="h-2.5 w-2.5 text-emerald-500" />
+                                  ) : (
+                                    <Copy className="h-2.5 w-2.5" />
+                                  )}
+                                </button>
+                              </ActionTooltip>
                             )}
                           </div>
                         </div>
@@ -776,7 +997,14 @@ export function SubjectShareDialog({
                             disabled={isRevoked}
                             onValueChange={(val) => handleRoleChange(collab, val as AccessRole)}
                           >
-                            <SelectTrigger className="h-7 text-[11px] w-[110px] bg-background">
+                            <SelectTrigger
+                              className="h-7 text-[11px] w-[100px] sm:w-[110px] bg-background"
+                              title={
+                                isRevoked
+                                  ? "Reactivate user before changing access role"
+                                  : undefined
+                              }
+                            >
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -800,15 +1028,18 @@ export function SubjectShareDialog({
                         {/* User Options Dropdown (Owner Only) */}
                         {isOwner && (
                           <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                              >
-                                <MoreVertical className="h-3.5 w-3.5" />
-                              </Button>
-                            </DropdownMenuTrigger>
+                            <ActionTooltip label={`Manage access for ${collab.userName}`}>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Manage access for ${collab.userName}`}
+                                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                >
+                                  <MoreVertical className="h-3.5 w-3.5" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                            </ActionTooltip>
                             <DropdownMenuContent align="end" className="w-48 text-xs">
                               {isRevoked ? (
                                 <DropdownMenuItem
@@ -859,7 +1090,7 @@ export function SubjectShareDialog({
           </TabsContent>
         </Tabs>
 
-        <DialogFooter className="flex-row items-center justify-between sm:justify-between px-6 py-3 border-t border-border/60 bg-muted/20">
+        <DialogFooter className="flex-row items-center justify-between sm:justify-between px-4 sm:px-6 py-3 border-t border-border/60 bg-muted/20">
           <span className="text-[10px] text-muted-foreground font-mono">
             Subject ID: {subjectId.slice(0, 8)}…
           </span>
@@ -867,7 +1098,7 @@ export function SubjectShareDialog({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
             className="h-8 px-4 text-xs lossless-press"
           >
             Done

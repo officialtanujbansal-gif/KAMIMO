@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NotebookPen, Send, Sparkles, Square, Trash2 } from "lucide-react";
+import { NotebookPen, RotateCcw, Send, Sparkles, Square, Trash2 } from "lucide-react";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
 import type { GeminiChatMessage, PdfSectionItem } from "../types";
 
 interface AskGeminiPanelProps {
@@ -90,10 +91,14 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
   onSendToNotepad,
 }) => {
   const [messages, setMessages] = useState<GeminiChatMessage[]>([]);
+  const [failedQuestions, setFailedQuestions] = useState<
+    Record<string, { question: string; sectionTitle?: string }>
+  >({});
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [activeModel, setActiveModel] = useState<string>("");
   const abortRef = useRef<AbortController | null>(null);
+  const stopReasonRef = useRef<"user" | "timeout" | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const lastHandledSeqRef = useRef<number>(0);
 
@@ -120,6 +125,7 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
   }, []);
 
   const stopStreaming = useCallback(() => {
+    stopReasonRef.current = "user";
     abortRef.current?.abort();
     abortRef.current = null;
     setIsStreaming(false);
@@ -158,6 +164,11 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
 
       const controller = new AbortController();
       abortRef.current = controller;
+      stopReasonRef.current = null;
+      const timeoutId = window.setTimeout(() => {
+        stopReasonRef.current = "timeout";
+        controller.abort();
+      }, 35_000);
 
       let accumulated = "";
       let sawError = false;
@@ -276,10 +287,24 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
             text: "No answer text was returned for this page. Try asking a more specific question or open a page with selectable text.",
             isError: false,
           });
+        } else if (sawError) {
+          setFailedQuestions((prev) => ({
+            ...prev,
+            [assistantId]: { question, sectionTitle: sectionTitleOverride },
+          }));
         }
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") {
-          if (!accumulated.trim()) {
+          if (stopReasonRef.current === "timeout") {
+            updateAssistant({
+              text: "Request timed out after 35 seconds. Please retry.",
+              isError: true,
+            });
+            setFailedQuestions((prev) => ({
+              ...prev,
+              [assistantId]: { question, sectionTitle: sectionTitleOverride },
+            }));
+          } else if (!accumulated.trim()) {
             updateAssistant({ text: "Stopped before an answer finished.", isError: false });
           }
         } else {
@@ -287,8 +312,14 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
             text: err instanceof Error ? err.message : "Failed to connect to Ask Gemini.",
             isError: true,
           });
+          setFailedQuestions((prev) => ({
+            ...prev,
+            [assistantId]: { question, sectionTitle: sectionTitleOverride },
+          }));
         }
       } finally {
+        window.clearTimeout(timeoutId);
+        stopReasonRef.current = null;
         if (abortRef.current === controller) {
           abortRef.current = null;
         }
@@ -327,14 +358,19 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
           </p>
         </div>
         {messages.length > 0 && !isStreaming && (
-          <button
-            type="button"
-            onClick={() => setMessages([])}
-            title="Clear conversation"
-            className="sketch-btn-sm btn-paper p-1 text-[var(--ink-muted)] hover:text-[var(--primary-red)]"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          <ActionTooltip label="Clear conversation">
+            <button
+              type="button"
+              onClick={() => {
+                setMessages([]);
+                setFailedQuestions({});
+              }}
+              aria-label="Clear conversation"
+              className="sketch-btn-sm btn-paper p-1 text-[var(--ink-muted)] hover:text-[var(--primary-red)]"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </ActionTooltip>
         )}
       </div>
 
@@ -345,6 +381,7 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
             key={qp.id}
             type="button"
             disabled={isStreaming}
+            title={isStreaming ? "Wait for the current response to finish" : qp.prompt}
             onClick={() => void sendQuestion(qp.prompt)}
             className="sketch-btn-sm btn-yellow px-2 py-1 text-[10px] font-semibold disabled:opacity-45"
           >
@@ -389,6 +426,26 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
                       : ""
                   : msg.text}
               </div>
+              {msg.isError && failedQuestions[msg.id] && (
+                <div className="mt-2 flex items-center justify-end">
+                  <button
+                    type="button"
+                    disabled={isStreaming}
+                    onClick={() => {
+                      const retryPayload = failedQuestions[msg.id];
+                      if (!retryPayload) return;
+                      void sendQuestion(retryPayload.question, retryPayload.sectionTitle);
+                    }}
+                    title={
+                      isStreaming ? "Wait for the current answer to finish" : "Retry this question"
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--primary-red)] bg-[var(--bg-surface)] px-2 py-1 text-[10.5px] font-semibold text-[var(--primary-red)] hover:bg-[var(--primary-red)] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Retry</span>
+                  </button>
+                </div>
+              )}
               {msg.role === "assistant" && !msg.isError && msg.text.trim() && (
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--border-ink)] pt-1.5">
                   <span className="font-mono text-[10px] text-[var(--ink-muted)]">
@@ -439,24 +496,28 @@ export const AskGeminiPanel: React.FC<AskGeminiPanelProps> = ({
           className="sketch-input flex-1 resize-none px-2.5 py-2 text-xs outline-none"
         />
         {isStreaming ? (
-          <button
-            type="button"
-            onClick={stopStreaming}
-            title="Stop streaming"
-            className="sketch-btn btn-red inline-flex h-9 shrink-0 items-center gap-1 px-2.5 text-xs font-semibold"
-          >
-            <Square className="h-3.5 w-3.5 fill-current" />
-            Stop
-          </button>
+          <ActionTooltip label="Stop streaming">
+            <button
+              type="button"
+              onClick={stopStreaming}
+              className="sketch-btn btn-red inline-flex h-9 shrink-0 items-center gap-1 px-2.5 text-xs font-semibold"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+              Stop
+            </button>
+          </ActionTooltip>
         ) : (
-          <button
-            type="submit"
-            disabled={!input.trim()}
-            title="Send question"
-            className="sketch-btn btn-blue inline-flex h-9 w-9 shrink-0 items-center justify-center disabled:opacity-40"
-          >
-            <Send className="h-3.5 w-3.5" />
-          </button>
+          <ActionTooltip label={!input.trim() ? "Type a question first" : "Send question (Enter)"}>
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              aria-label="Send question"
+              title={!input.trim() ? "Type a question first" : "Send question"}
+              className="sketch-btn btn-blue inline-flex h-9 w-9 shrink-0 items-center justify-center disabled:opacity-40"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </button>
+          </ActionTooltip>
         )}
       </form>
     </div>

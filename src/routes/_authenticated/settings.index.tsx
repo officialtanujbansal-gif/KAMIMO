@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { UnsavedNavigationDialog } from "@/components/UnsavedNavigationDialog";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,13 @@ import { useUserProfile, userProfileKey } from "@/hooks/useUserProfile";
 import { useSubjects, useAllMaterials } from "@/lib/atheneum";
 import { useDocuments, formatBytes } from "@/lib/documents";
 import { useGoogleDrive, resetAllDriveRuntimeState } from "@/lib/google-drive";
+import {
+  getDriveVaultLastSyncAt,
+  retrieveUserDataFromGoogleDrive,
+  scanSameUserDriveVault,
+  syncUserVaultToGoogleDrive,
+  type DriveVaultScanResult,
+} from "@/lib/driveSync";
 import { auth, updatePassword } from "@/lib/firebase";
 import {
   getConnectedPcFolderInfo,
@@ -141,11 +149,17 @@ function AccountSettingsPage() {
   const [nameInput, setNameInput] = useState(displayName);
   const [selectedAvatar, setSelectedAvatar] = useState("🦉");
   const [bioInput, setBioInput] = useState("");
+  const [savedAvatar, setSavedAvatar] = useState("🦉");
+  const [savedBio, setSavedBio] = useState("");
+  const [profileNameError, setProfileNameError] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Security Form state
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [newPasswordError, setNewPasswordError] = useState<string | null>(null);
+  const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
+  const [passwordFormError, setPasswordFormError] = useState<string | null>(null);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [isSendingResetEmail, setIsSendingResetEmail] = useState(false);
   const [isSigningOutAll, setIsSigningOutAll] = useState(false);
@@ -162,68 +176,118 @@ function AccountSettingsPage() {
   const [pcFolder, setPcFolder] = useState<PcFolderInfo | null>(null);
   const [isPcFolderBusy, setIsPcFolderBusy] = useState(false);
 
+  // Same-user Google Drive Vault Sync & Retrieval State
+  const [driveScanResult, setDriveScanResult] = useState<DriveVaultScanResult | null>(null);
+  const [selectedDriveSnapshotId, setSelectedDriveSnapshotId] = useState<string>("");
+  const [isScanningDrive, setIsScanningDrive] = useState(false);
+  const [isSyncingDrive, setIsSyncingDrive] = useState(false);
+  const [isRetrievingDrive, setIsRetrievingDrive] = useState(false);
+  const [confirmDriveSaveOpen, setConfirmDriveSaveOpen] = useState(false);
+  const [confirmDriveRetrieveOpen, setConfirmDriveRetrieveOpen] = useState(false);
+  const [lastDriveSyncAt, setLastDriveSyncAt] = useState<string | null>(null);
+
   // Sharing Preferences State
+  const [savedDefaultShareRole, setSavedDefaultShareRole] = useState<
+    "viewer" | "contributor" | "editor"
+  >(() => {
+    const stored = localStorage.getItem("atheneum_default_share_role");
+    if (stored === "viewer" || stored === "contributor" || stored === "editor") {
+      return stored;
+    }
+    return "viewer";
+  });
   const [defaultShareRole, setDefaultShareRole] = useState<"viewer" | "contributor" | "editor">(
-    () => {
-      const stored = localStorage.getItem("atheneum_default_share_role");
-      if (stored === "viewer" || stored === "contributor" || stored === "editor") {
-        return stored;
-      }
-      return "viewer";
-    },
+    savedDefaultShareRole,
   );
-  const [publicDiscovery, setPublicDiscovery] = useState<boolean>(() => {
+  const [savedPublicDiscovery, setSavedPublicDiscovery] = useState<boolean>(() => {
     return localStorage.getItem("atheneum_public_discovery") !== "false";
   });
+  const [publicDiscovery, setPublicDiscovery] = useState<boolean>(savedPublicDiscovery);
 
   // Load existing local profile attributes
   useEffect(() => {
     setNameInput(displayName);
+    setProfileNameError(null);
     if (!userId) return;
     try {
       const raw = localStorage.getItem(`atheneum_profile_${userId}`);
       if (raw) {
         const parsed = JSON.parse(raw) as { avatar?: string; bio?: string };
-        if (parsed.avatar) setSelectedAvatar(parsed.avatar);
-        if (typeof parsed.bio === "string") setBioInput(parsed.bio);
+        if (parsed.avatar) {
+          setSelectedAvatar(parsed.avatar);
+          setSavedAvatar(parsed.avatar);
+        }
+        if (typeof parsed.bio === "string") {
+          setBioInput(parsed.bio);
+          setSavedBio(parsed.bio);
+        }
       }
     } catch {
       // ignore local profile read errors
     }
   }, [userId, displayName]);
 
-  // Load connected PC folder metadata
+  // Track unsaved edits across Settings tabs
+  const isProfileDirty =
+    nameInput !== displayName || selectedAvatar !== savedAvatar || bioInput !== savedBio;
+  const isPasswordDirty = newPassword.length > 0 || confirmPassword.length > 0;
+  const isSharingDirty =
+    defaultShareRole !== savedDefaultShareRole || publicDiscovery !== savedPublicDiscovery;
+  const hasUnsavedChanges =
+    !isSigningOutAll && !isWipingData && (isProfileDirty || isPasswordDirty || isSharingDirty);
+
+  const blocker = useBlocker({
+    shouldBlockFn: () => hasUnsavedChanges,
+    enableBeforeUnload: hasUnsavedChanges,
+    withResolver: true,
+  });
+
+  // Load connected PC folder metadata & Drive sync timestamp
   useEffect(() => {
     void getConnectedPcFolderInfo()
       .then(setPcFolder)
       .catch(() => undefined);
-  }, []);
+    if (userId) {
+      setLastDriveSyncAt(getDriveVaultLastSyncAt(userId));
+    }
+  }, [userId]);
 
   // Handle Profile Save
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    setProfileNameError(null);
     if (!nameInput.trim()) {
-      toast.error("Please enter a display name");
+      setProfileNameError("Display name is required.");
+      return;
+    }
+    if (nameInput.trim().length < 2) {
+      setProfileNameError("Display name must be at least 2 characters.");
       return;
     }
     setIsSavingProfile(true);
     try {
-      await updateUsername(nameInput.trim());
+      const trimmedName = nameInput.trim();
+      const trimmedBio = bioInput.trim();
+      await updateUsername(trimmedName);
       if (userId) {
         localStorage.setItem(
           `atheneum_profile_${userId}`,
           JSON.stringify({
             avatar: selectedAvatar,
-            bio: bioInput.trim(),
+            bio: trimmedBio,
             updatedAt: new Date().toISOString(),
           }),
         );
       }
+      setNameInput(trimmedName);
+      setBioInput(trimmedBio);
+      setSavedAvatar(selectedAvatar);
+      setSavedBio(trimmedBio);
       await queryClient.invalidateQueries({ queryKey: userProfileKey(userId) });
       toast.success("Scholar profile saved to your PC vault.");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";
-      toast.error(`Failed to update profile: ${message}`);
+      setProfileNameError(`Failed to update profile: ${message}`);
     } finally {
       setIsSavingProfile(false);
     }
@@ -232,21 +296,27 @@ function AccountSettingsPage() {
   // Handle Password Change
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 8) {
-      toast.error("Password must be at least 8 characters long.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error("Passwords do not match.");
-      return;
-    }
+    setNewPasswordError(null);
+    setConfirmPasswordError(null);
+    setPasswordFormError(null);
 
     if (!auth.currentUser || auth.currentUser.isAnonymous) {
-      toast.error(
+      setPasswordFormError(
         "Password changes apply to verified email/password accounts. Local PC Vault profiles do not require a password.",
       );
       return;
     }
+
+    let invalid = false;
+    if (newPassword.length < 8) {
+      setNewPasswordError("Password must be at least 8 characters long.");
+      invalid = true;
+    }
+    if (confirmPassword !== newPassword) {
+      setConfirmPasswordError("Passwords do not match.");
+      invalid = true;
+    }
+    if (invalid) return;
 
     setIsUpdatingPassword(true);
     try {
@@ -257,10 +327,12 @@ function AccountSettingsPage() {
     } catch (err: unknown) {
       const code = String((err as { code?: string })?.code || "");
       if (code === "auth/requires-recent-login") {
-        toast.error("Please sign out and sign back in recently before updating your password.");
+        setPasswordFormError(
+          "Please sign out and sign back in recently before updating your password.",
+        );
       } else {
         const message = err instanceof Error ? err.message : "Unknown error";
-        toast.error(`Password update failed: ${message}`);
+        setPasswordFormError(`Password update failed: ${message}`);
       }
     } finally {
       setIsUpdatingPassword(false);
@@ -353,6 +425,8 @@ function AccountSettingsPage() {
   const handleSaveSharing = () => {
     localStorage.setItem("atheneum_default_share_role", defaultShareRole);
     localStorage.setItem("atheneum_public_discovery", String(publicDiscovery));
+    setSavedDefaultShareRole(defaultShareRole);
+    setSavedPublicDiscovery(publicDiscovery);
     toast.success("Sharing preferences saved on your PC.");
   };
 
@@ -394,6 +468,114 @@ function AccountSettingsPage() {
       toast.error(err instanceof Error ? err.message : "Could not import backup file.");
     } finally {
       setIsImportingData(false);
+    }
+  };
+
+  // Same-user Google Drive Scan, Save, and Retrieve handlers
+  const handleScanSameUserDrive = async (promptAccountSelect = false) => {
+    setIsScanningDrive(true);
+    try {
+      const scan = await scanSameUserDriveVault({
+        expectedUserEmail: user?.email || null,
+        promptAccountSelect,
+      });
+      setDriveScanResult(scan);
+      setSelectedDriveSnapshotId(scan.snapshots[0]?.id || "");
+      await drive.refresh();
+      toast.success(
+        `Verified ${scan.account.emailAddress || "your Google Drive"}: found ${scan.snapshots.length} backup(s) and ${scan.studyFiles.length} study file(s).`,
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Could not scan your Google Drive files.");
+    } finally {
+      setIsScanningDrive(false);
+    }
+  };
+
+  const handleRequestSaveToDrive = async () => {
+    if (!userId) {
+      toast.error("Sign in first to back up your vault to Google Drive.");
+      return;
+    }
+    if (!driveScanResult) {
+      setIsScanningDrive(true);
+      try {
+        const scan = await scanSameUserDriveVault({
+          expectedUserEmail: user?.email || null,
+        });
+        setDriveScanResult(scan);
+        setSelectedDriveSnapshotId(scan.snapshots[0]?.id || "");
+        await drive.refresh();
+      } catch (err: unknown) {
+        toast.error(
+          err instanceof Error ? err.message : "Could not verify your Google Drive account.",
+        );
+        return;
+      } finally {
+        setIsScanningDrive(false);
+      }
+    }
+    setConfirmDriveSaveOpen(true);
+  };
+
+  const handleConfirmSaveToDrive = async () => {
+    if (!userId) return;
+    setConfirmDriveSaveOpen(false);
+    setIsSyncingDrive(true);
+    try {
+      const existingCanonical = driveScanResult?.snapshots.find(
+        (s) => s.name === "kamimo-user-vault.json",
+      );
+      const res = await syncUserVaultToGoogleDrive({
+        userId,
+        email: user?.email || null,
+        displayName,
+        existingSnapshotId: existingCanonical?.id || null,
+      });
+      setLastDriveSyncAt(getDriveVaultLastSyncAt(userId));
+      await drive.refresh();
+      const refreshedScan = await scanSameUserDriveVault({
+        expectedUserEmail: user?.email || null,
+      });
+      setDriveScanResult(refreshedScan);
+      setSelectedDriveSnapshotId(refreshedScan.snapshots[0]?.id || res.file.id);
+      toast.success(
+        res.updated
+          ? `Updated ${res.file.name} in ${res.account.emailAddress || "your Google Drive"}.`
+          : `Saved ${res.file.name} to ${res.account.emailAddress || "your Google Drive"}.`,
+      );
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to save vault snapshot to Google Drive.",
+      );
+    } finally {
+      setIsSyncingDrive(false);
+    }
+  };
+
+  const handleConfirmRetrieveFromDrive = async () => {
+    if (!userId) return;
+    setConfirmDriveRetrieveOpen(false);
+    setIsRetrievingDrive(true);
+    try {
+      const res = await retrieveUserDataFromGoogleDrive({
+        userId,
+        expectedUserEmail: user?.email || null,
+        snapshotFileId: selectedDriveSnapshotId || null,
+        importFolderFiles: true,
+      });
+      setLastDriveSyncAt(getDriveVaultLastSyncAt(userId));
+      await queryClient.invalidateQueries();
+      void syncVaultSnapshotToPcFolder(userId);
+      toast.success(
+        `Retrieved from ${res.account.emailAddress || "Google Drive"}: ${res.subjectsCount} subjects, ${res.materialsCount} materials, ${res.driveFilesImported} new Drive files.`,
+      );
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to retrieve data from Google Drive.",
+      );
+    } finally {
+      setIsRetrievingDrive(false);
     }
   };
 
@@ -510,7 +692,7 @@ function AccountSettingsPage() {
                   Your scholar name, academic insignia, and study focus saved locally on this PC.
                 </CardDescription>
               </CardHeader>
-              <form onSubmit={handleSaveProfile}>
+              <form onSubmit={handleSaveProfile} noValidate>
                 <CardContent className="space-y-6">
                   {/* Avatar Picker */}
                   <div className="space-y-2.5">
@@ -547,11 +729,25 @@ function AccountSettingsPage() {
                       <Input
                         id="display-name"
                         value={nameInput}
-                        onChange={(e) => setNameInput(e.target.value)}
+                        onChange={(e) => {
+                          setNameInput(e.target.value);
+                          if (profileNameError) setProfileNameError(null);
+                        }}
                         placeholder="e.g. Hypatia of Alexandria"
                         required
+                        aria-invalid={Boolean(profileNameError)}
+                        aria-describedby={profileNameError ? "display-name-error" : undefined}
                         className="bg-background"
                       />
+                      {profileNameError && (
+                        <p
+                          id="display-name-error"
+                          className="text-xs font-medium text-destructive"
+                          role="alert"
+                        >
+                          {profileNameError}
+                        </p>
+                      )}
                       <p className="text-[11px] text-muted-foreground">
                         Shown across your reading room, lecture outlines, and notes.
                       </p>
@@ -564,6 +760,7 @@ function AccountSettingsPage() {
                           id="email-addr"
                           value={user?.email || "Local PC Vault Profile"}
                           disabled
+                          title="Account mode cannot be changed inline; manage sign-in from Account Security below."
                           className="bg-muted/40 cursor-not-allowed font-mono text-xs"
                         />
                         <Badge
@@ -598,14 +795,24 @@ function AccountSettingsPage() {
                   </div>
                 </CardContent>
 
-                <CardFooter className="flex items-center justify-between border-t border-border/60 bg-muted/20 px-6 py-4">
+                <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-muted/20 px-4 sm:px-6 py-4">
                   <div className="text-xs text-muted-foreground">
                     Vault ID:{" "}
                     <code className="font-mono text-[11px] text-foreground bg-muted px-1.5 py-0.5 rounded">
                       {userId ? `${userId.slice(0, 12)}…` : "Active"}
                     </code>
+                    {isProfileDirty && (
+                      <span className="ml-2 text-amber-700 dark:text-amber-300 font-medium">
+                        · Unsaved changes
+                      </span>
+                    )}
                   </div>
-                  <Button type="submit" disabled={isSavingProfile} className="gap-2">
+                  <Button
+                    type="submit"
+                    disabled={isSavingProfile}
+                    title={isSavingProfile ? "Saving profile…" : undefined}
+                    className="gap-2"
+                  >
                     {isSavingProfile ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
@@ -627,8 +834,14 @@ function AccountSettingsPage() {
                   Manage email/password credentials or sign out of this browser session.
                 </CardDescription>
               </CardHeader>
-              <form onSubmit={handleChangePassword}>
+              <form onSubmit={handleChangePassword} noValidate>
                 <CardContent className="space-y-4">
+                  {(!auth.currentUser || auth.currentUser.isAnonymous) && (
+                    <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                      Password options are disabled because you are using a Local PC Vault profile
+                      without an email password.
+                    </p>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <Label htmlFor="new-password">New Password</Label>
@@ -636,11 +849,26 @@ function AccountSettingsPage() {
                         id="new-password"
                         type="password"
                         value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
+                        onChange={(e) => {
+                          setNewPassword(e.target.value);
+                          if (newPasswordError) setNewPasswordError(null);
+                          if (passwordFormError) setPasswordFormError(null);
+                        }}
                         placeholder="At least 8 characters"
                         className="bg-background"
                         disabled={!auth.currentUser || auth.currentUser.isAnonymous}
+                        aria-invalid={Boolean(newPasswordError)}
+                        aria-describedby={newPasswordError ? "new-password-error" : undefined}
                       />
+                      {newPasswordError && (
+                        <p
+                          id="new-password-error"
+                          className="text-xs font-medium text-destructive"
+                          role="alert"
+                        >
+                          {newPasswordError}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="confirm-password">Confirm New Password</Label>
@@ -648,13 +876,35 @@ function AccountSettingsPage() {
                         id="confirm-password"
                         type="password"
                         value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value);
+                          if (confirmPasswordError) setConfirmPasswordError(null);
+                          if (passwordFormError) setPasswordFormError(null);
+                        }}
                         placeholder="Re-enter password"
                         className="bg-background"
                         disabled={!auth.currentUser || auth.currentUser.isAnonymous}
+                        aria-invalid={Boolean(confirmPasswordError)}
+                        aria-describedby={
+                          confirmPasswordError ? "confirm-password-error" : undefined
+                        }
                       />
+                      {confirmPasswordError && (
+                        <p
+                          id="confirm-password-error"
+                          className="text-xs font-medium text-destructive"
+                          role="alert"
+                        >
+                          {confirmPasswordError}
+                        </p>
+                      )}
                     </div>
                   </div>
+                  {passwordFormError && (
+                    <p className="text-xs font-medium text-destructive" role="alert">
+                      {passwordFormError}
+                    </p>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                     <Button
@@ -663,6 +913,13 @@ function AccountSettingsPage() {
                       size="sm"
                       onClick={() => void handleSendPasswordReset()}
                       disabled={isSendingResetEmail || !user?.email}
+                      title={
+                        !user?.email
+                          ? "Local PC Vault profiles do not have an account email"
+                          : isSendingResetEmail
+                            ? "Sending reset link…"
+                            : undefined
+                      }
                       className="text-xs gap-1.5"
                     >
                       {isSendingResetEmail ? (
@@ -680,6 +937,15 @@ function AccountSettingsPage() {
                         !newPassword ||
                         !auth.currentUser ||
                         auth.currentUser.isAnonymous
+                      }
+                      title={
+                        !auth.currentUser || auth.currentUser.isAnonymous
+                          ? "Requires a verified email/password account"
+                          : !newPassword
+                            ? "Enter a new password first"
+                            : isUpdatingPassword
+                              ? "Updating password…"
+                              : undefined
                       }
                       className="text-xs gap-1.5"
                     >
@@ -882,6 +1148,13 @@ function AccountSettingsPage() {
                           variant="outline"
                           onClick={() => void handleConnectPcFolder()}
                           disabled={isPcFolderBusy || !pcFolder?.supported}
+                          title={
+                            !pcFolder?.supported
+                              ? "Your browser does not support folder linking (requires Chrome, Edge, or Brave)"
+                              : isPcFolderBusy
+                                ? "Linking folder…"
+                                : undefined
+                          }
                           className="text-xs h-8 gap-1.5"
                         >
                           {isPcFolderBusy ? (
@@ -1281,8 +1554,8 @@ function AccountSettingsPage() {
               <CardContent className="space-y-4">
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Everything you create belongs on your computer. Exporting compiles all subjects,
-                  playlists, quizzes, flashcards, notes, reading positions, and your stored files into a
-                  portable ZIP file.
+                  playlists, quizzes, flashcards, notes, reading positions, and your stored files
+                  into a portable ZIP file.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -1325,6 +1598,189 @@ function AccountSettingsPage() {
               </CardContent>
             </Card>
 
+            {/* Same-User Google Drive Sync & Retrieval Card */}
+            <Card className="border-border/80">
+              <CardHeader>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="font-serif text-xl flex items-center gap-2">
+                      <Cloud className="h-5 w-5 text-primary" /> Same-User Google Drive Retrieval
+                    </CardTitle>
+                    <CardDescription>
+                      Save an encrypted-to-you snapshot (<code>kamimo-user-vault.json</code>) in
+                      your own Google Drive and retrieve your subjects, notes, playlists, and
+                      documents on any device using the same verified Google account.
+                    </CardDescription>
+                  </div>
+                  {user?.email && (
+                    <Badge variant="outline" className="font-mono text-[10px] self-start">
+                      Verified: {user.email}
+                    </Badge>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {driveScanResult && (
+                  <div className="rounded-lg border border-border/80 bg-muted/30 p-3.5 text-xs space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-foreground">
+                        Drive Account:{" "}
+                        <span className="font-mono text-primary">
+                          {driveScanResult.account.emailAddress || "Verified"}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {driveScanResult.snapshots.length} backup(s) ·{" "}
+                        {driveScanResult.studyFiles.length} study file(s)
+                      </span>
+                    </div>
+
+                    {driveScanResult.snapshots.length > 0 && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="drive-snapshot-select" className="text-[11px]">
+                          Select Drive Backup Snapshot to Retrieve
+                        </Label>
+                        <Select
+                          value={selectedDriveSnapshotId}
+                          onValueChange={setSelectedDriveSnapshotId}
+                        >
+                          <SelectTrigger id="drive-snapshot-select" className="h-8 text-xs bg-card">
+                            <SelectValue placeholder="Choose a vault snapshot" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {driveScanResult.snapshots.map((snap) => (
+                              <SelectItem key={snap.id} value={snap.id}>
+                                {snap.name}
+                                {snap.modifiedTime
+                                  ? ` · ${new Date(snap.modifiedTime).toLocaleString()}`
+                                  : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {lastDriveSyncAt && (
+                  <p className="text-[11px] font-mono text-muted-foreground">
+                    Last Drive sync / retrieval: {new Date(lastDriveSyncAt).toLocaleString()}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleScanSameUserDrive(false)}
+                    disabled={isScanningDrive || isSyncingDrive || isRetrievingDrive}
+                    className="gap-2 text-xs"
+                  >
+                    {isScanningDrive ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
+                    <span>Scan My Google Drive</span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    onClick={() => void handleRequestSaveToDrive()}
+                    disabled={isScanningDrive || isSyncingDrive || isRetrievingDrive}
+                    className="gap-2 text-xs"
+                  >
+                    {isSyncingDrive ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                    <span>Save Vault Backup to Drive</span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={
+                      isScanningDrive ||
+                      isSyncingDrive ||
+                      isRetrievingDrive ||
+                      !driveScanResult ||
+                      (driveScanResult.snapshots.length === 0 &&
+                        driveScanResult.studyFiles.length === 0)
+                    }
+                    title={
+                      isScanningDrive || isSyncingDrive || isRetrievingDrive
+                        ? "Wait for the active Google Drive operation to finish"
+                        : !driveScanResult
+                          ? "Click Scan My Google Drive first to check available backups"
+                          : driveScanResult.snapshots.length === 0 &&
+                              driveScanResult.studyFiles.length === 0
+                            ? "No Kamimo backups or study files found in your Google Drive"
+                            : undefined
+                    }
+                    onClick={() => setConfirmDriveRetrieveOpen(true)}
+                    className="gap-2 text-xs"
+                  >
+                    {isRetrievingDrive ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                    <span>Retrieve Data from Drive</span>
+                  </Button>
+                </div>
+
+                {/* Explicit confirmation before writing/overwriting Drive snapshot */}
+                <AlertDialog open={confirmDriveSaveOpen} onOpenChange={setConfirmDriveSaveOpen}>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Save vault snapshot to your Google Drive?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {driveScanResult?.snapshots.some((s) => s.name === "kamimo-user-vault.json")
+                          ? `This will overwrite your existing kamimo-user-vault.json backup in ${driveScanResult?.account.emailAddress || "your Google Drive"} with your current local subjects, notes, quizzes, flashcards, playlists, and documents list.`
+                          : `This will create kamimo-user-vault.json inside the Atheneum folder of ${driveScanResult?.account.emailAddress || "your Google Drive"}.`}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => void handleConfirmSaveToDrive()}>
+                        Confirm &amp; Save to Drive
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
+                {/* Explicit confirmation before restoring Drive data into local device vault */}
+                <AlertDialog
+                  open={confirmDriveRetrieveOpen}
+                  onOpenChange={setConfirmDriveRetrieveOpen}
+                >
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Retrieve user data from Google Drive?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Kamimo will verify the backup belongs to{" "}
+                        {driveScanResult?.account.emailAddress || user?.email || "your account"},
+                        restore subjects, study materials, notes, and playlists onto this device
+                        {driveScanResult?.studyFiles.length
+                          ? `, and link ${driveScanResult.studyFiles.length} Drive study file(s)`
+                          : ""}
+                        .
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => void handleConfirmRetrieveFromDrive()}>
+                        Retrieve to This Device
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </CardContent>
+            </Card>
+
             {/* Permanent Local Vault Reset Card */}
             <Card className="border-destructive/30 bg-destructive/5">
               <CardHeader>
@@ -1343,8 +1799,8 @@ function AccountSettingsPage() {
                     <span>Irreversible Local Wipe</span>
                   </div>
                   <p className="text-muted-foreground">
-                    Export a backup above first if you wish to keep a copy. Files saved outside
-                    the browser in a linked PC folder or personal Google Drive remain untouched.
+                    Export a backup above first if you wish to keep a copy. Files saved outside the
+                    browser in a linked PC folder or personal Google Drive remain untouched.
                   </p>
                 </div>
 
@@ -1366,6 +1822,13 @@ function AccountSettingsPage() {
                     <Button
                       variant="destructive"
                       disabled={deleteConfirmationInput.trim() !== "DELETE" || isWipingData}
+                      title={
+                        deleteConfirmationInput.trim() !== "DELETE"
+                          ? "Type DELETE in the confirmation box above to enable clearing"
+                          : isWipingData
+                            ? "Clearing local vault…"
+                            : undefined
+                      }
                       className="gap-2 text-xs"
                     >
                       {isWipingData ? (
@@ -1401,6 +1864,16 @@ function AccountSettingsPage() {
             </Card>
           </div>
         )}
+
+        <UnsavedNavigationDialog
+          open={blocker.status === "blocked"}
+          title="Discard unsaved settings?"
+          description="You have unsaved changes in Settings. Leaving or switching tabs now will lose those edits."
+          stayLabel="Keep editing"
+          leaveLabel="Discard & continue"
+          onStay={() => blocker.reset?.()}
+          onLeave={() => blocker.proceed?.()}
+        />
       </div>
     </AppShell>
   );

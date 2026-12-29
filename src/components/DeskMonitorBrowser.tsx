@@ -21,6 +21,8 @@ import { MonitorSearchTab } from "@/components/monitor/MonitorSearchTab";
 import { MonitorDriveTab } from "@/components/monitor/MonitorDriveTab";
 import { MonitorCalendarTab } from "@/components/monitor/MonitorCalendarTab";
 import { MonitorGmailTab } from "@/components/monitor/MonitorGmailTab";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
+import { useDialogFocusTrap } from "@/hooks/useUnsavedChangesWarning";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -111,6 +113,7 @@ export function DeskMonitorBrowser({
   const [isConnecting, setIsConnecting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const dialogContainerRef = useRef<HTMLDivElement | null>(null);
   const isDesktop = useIsDesktopMonitor();
   const useFramedDesk = open && isDesktop && !isFullView;
   const coverRect = useMonitorCoverRect(stageRef, useFramedDesk);
@@ -128,14 +131,7 @@ export function DeskMonitorBrowser({
     });
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  useDialogFocusTrap(open, dialogContainerRef, { onEscape: onClose });
 
   const handleConnect = async () => {
     setIsConnecting(true);
@@ -186,28 +182,32 @@ export function DeskMonitorBrowser({
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
           <div className="flex items-center gap-1 mr-0.5">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close monitor"
-              className={cn(
-                "rounded-full bg-[#ff5f56] hover:brightness-110 cursor-pointer",
-                compact ? "h-2.5 w-2.5" : "h-3 w-3",
-              )}
-            />
+            <ActionTooltip label="Close monitor (Esc)">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close monitor"
+                className={cn(
+                  "rounded-full bg-[#ff5f56] hover:brightness-110 cursor-pointer",
+                  compact ? "h-2.5 w-2.5" : "h-3 w-3",
+                )}
+              />
+            </ActionTooltip>
             <span
               className={cn("rounded-full bg-[#ffbd2e]", compact ? "h-2.5 w-2.5" : "h-3 w-3")}
               aria-hidden="true"
             />
-            <button
-              type="button"
-              onClick={() => setIsFullView((v) => !v)}
-              aria-label="Toggle full view"
-              className={cn(
-                "rounded-full bg-[#27c93f] hover:brightness-110 cursor-pointer",
-                compact ? "h-2.5 w-2.5" : "h-3 w-3",
-              )}
-            />
+            <ActionTooltip label={isFullView ? "Exit full view" : "Toggle full view"}>
+              <button
+                type="button"
+                onClick={() => setIsFullView((v) => !v)}
+                aria-label="Toggle full view"
+                className={cn(
+                  "rounded-full bg-[#27c93f] hover:brightness-110 cursor-pointer",
+                  compact ? "h-2.5 w-2.5" : "h-3 w-3",
+                )}
+              />
+            </ActionTooltip>
           </div>
 
           {/* Embedded App Tabs */}
@@ -225,7 +225,7 @@ export function DeskMonitorBrowser({
                     compact ? "h-6 px-1.5 text-[10px]" : "h-8 px-2.5 text-xs",
                     active
                       ? "border-white/30 bg-white/14 text-white shadow-xs"
-                      : "border-transparent bg-transparent text-slate-400 hover:bg-white/6 hover:text-white",
+                      : "border-transparent bg-transparent text-slate-300 hover:bg-white/6 hover:text-white",
                   )}
                 >
                   <Icon
@@ -264,20 +264,22 @@ export function DeskMonitorBrowser({
                   <span className="truncate text-[10.5px] font-bold text-white">
                     {profile.displayName}
                   </span>
-                  <span className="truncate text-[9px] text-slate-400">{profile.email}</span>
+                  <span className="truncate text-[9px] text-slate-300">{profile.email}</span>
                 </div>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  clearWorkspaceAccessToken();
-                  toast.info("Disconnected Google Workspace session");
-                }}
-                title="Disconnect Google Workspace access"
-                className="text-slate-400 hover:text-rose-300 cursor-pointer p-0.5"
-              >
-                <LogOut className="h-3 w-3" />
-              </button>
+              <ActionTooltip label="Disconnect Google Workspace access">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearWorkspaceAccessToken();
+                    toast.info("Disconnected Google Workspace session");
+                  }}
+                  aria-label="Disconnect Google Workspace access"
+                  className="text-slate-300 hover:text-rose-300 cursor-pointer p-0.5"
+                >
+                  <LogOut className="h-3 w-3" />
+                </button>
+              </ActionTooltip>
             </div>
           ) : (
             <GoogleSignInButton
@@ -288,33 +290,37 @@ export function DeskMonitorBrowser({
             />
           )}
 
-          <button
-            type="button"
-            onClick={() => setIsFullView((v) => !v)}
-            title={isFullView ? "Exit full view" : "Full view monitor"}
-            className={cn(
-              "inline-flex items-center justify-center rounded-md border border-white/15 bg-white/6 text-white hover:bg-white/16 cursor-pointer",
-              compact ? "h-6 w-6" : "h-8 w-8",
-            )}
-          >
-            {isFullView ? (
-              <Minimize2 className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
-            ) : (
-              <Maximize2 className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
-            )}
-          </button>
+          <ActionTooltip label={isFullView ? "Exit full view" : "Full view monitor"}>
+            <button
+              type="button"
+              onClick={() => setIsFullView((v) => !v)}
+              aria-label={isFullView ? "Exit full view" : "Full view monitor"}
+              className={cn(
+                "inline-flex items-center justify-center rounded-md border border-white/15 bg-white/6 text-white hover:bg-white/16 cursor-pointer",
+                compact ? "h-6 w-6" : "h-8 w-8",
+              )}
+            >
+              {isFullView ? (
+                <Minimize2 className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
+              ) : (
+                <Maximize2 className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
+              )}
+            </button>
+          </ActionTooltip>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close monitor browser"
-            className={cn(
-              "inline-flex items-center justify-center rounded-md border border-white/15 bg-white/6 text-white hover:bg-rose-500/70 cursor-pointer",
-              compact ? "h-6 w-6" : "h-8 w-8",
-            )}
-          >
-            <X className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
-          </button>
+          <ActionTooltip label="Close monitor browser (Esc)">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close monitor browser"
+              className={cn(
+                "inline-flex items-center justify-center rounded-md border border-white/15 bg-white/6 text-white hover:bg-rose-500/70 cursor-pointer",
+                compact ? "h-6 w-6" : "h-8 w-8",
+              )}
+            >
+              <X className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+            </button>
+          </ActionTooltip>
         </div>
       </div>
 
@@ -353,7 +359,10 @@ export function DeskMonitorBrowser({
   if (useFramedDesk) {
     return (
       <div
-        ref={stageRef}
+        ref={(el) => {
+          stageRef.current = el;
+          dialogContainerRef.current = el;
+        }}
         role="dialog"
         aria-modal="true"
         aria-label="Kamimo Embedded Desk Monitor"
@@ -465,6 +474,7 @@ export function DeskMonitorBrowser({
   // Full View / Mobile Modal
   return (
     <div
+      ref={dialogContainerRef}
       role="dialog"
       aria-modal="true"
       aria-label="Kamimo Embedded Desk Monitor"

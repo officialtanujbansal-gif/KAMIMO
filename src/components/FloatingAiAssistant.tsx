@@ -1,5 +1,7 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { ActionTooltip } from "@/components/ui/icon-tooltip";
+import { useDialogFocusTrap } from "@/hooks/useUnsavedChangesWarning";
 import { cn } from "@/lib/utils";
 import { AI_APPS, STARTER_PROMPTS, type ExternalAiApp } from "@/lib/aiApps";
 import {
@@ -12,7 +14,11 @@ import { toast } from "sonner";
 
 export type { AiContextPayload };
 
-export function FloatingAiAssistant() {
+export function FloatingAiAssistant({
+  showFloatingButton = true,
+}: {
+  showFloatingButton?: boolean;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeContext, setActiveContext] = useState<AiContextPayload | null>(null);
   const [currentScreenData, setCurrentScreenData] = useState<{
@@ -22,6 +28,21 @@ export function FloatingAiAssistant() {
     hasSelection: boolean;
   }>({ title: "", source: "", text: "", hasSelection: false });
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+
+  useDialogFocusTrap(isOpen, drawerRef, {
+    onEscape: () => setIsOpen(false),
+  });
+
+  useEffect(() => {
+    const el = drawerRef.current;
+    if (!el) return;
+    if (isOpen) {
+      el.removeAttribute("inert");
+    } else {
+      el.setAttribute("inert", "");
+    }
+  }, [isOpen]);
 
   const refreshScreenContext = useCallback(() => {
     setCurrentScreenData(extractOnScreenContext());
@@ -51,13 +72,10 @@ export function FloatingAiAssistant() {
           return next;
         });
       }
-      if (e.key === "Escape" && isOpen) {
-        setIsOpen(false);
-      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, refreshScreenContext]);
+  }, [refreshScreenContext]);
 
   const contextTopic =
     activeContext?.documentName || activeContext?.subject || currentScreenData.title || "";
@@ -80,7 +98,7 @@ export function FloatingAiAssistant() {
 
   return (
     <>
-      {!isOpen && (
+      {showFloatingButton && !isOpen && (
         <div className="fixed bottom-6 right-6 z-40 animate-lossless-reveal">
           <Button
             type="button"
@@ -109,6 +127,10 @@ export function FloatingAiAssistant() {
 
       {/* Sliding AI Apps Hub Drawer */}
       <aside
+        ref={drawerRef}
+        role={isOpen ? "dialog" : undefined}
+        aria-modal={isOpen ? "true" : undefined}
+        aria-hidden={!isOpen}
         aria-label="AI Apps Launcher"
         className={cn(
           "fixed top-0 right-0 bottom-0 z-50 flex flex-col bg-background/95 backdrop-blur-xl border-l border-border shadow-2xl transition-all duration-300 ease-in-out w-full sm:w-[440px]",
@@ -131,16 +153,18 @@ export function FloatingAiAssistant() {
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => setIsOpen(false)}
-            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
-            aria-label="Close AI Apps drawer"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <ActionTooltip label="Close AI Apps drawer (Esc)">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsOpen(false)}
+              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+              aria-label="Close AI Apps drawer"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </ActionTooltip>
         </div>
 
         {/* Scrollable Content */}
