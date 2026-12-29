@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import DOMPurify from "dompurify";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1052,8 +1053,10 @@ export function DocxViewer({
 
         const result = await convertFn({ arrayBuffer });
         if (!cancelled) {
+          // Word files are untrusted input: strip scripts, handlers and script links.
           const generatedHtml =
-            result.value || "<p class='text-muted-foreground italic'>Empty document</p>";
+            DOMPurify.sanitize(result.value) ||
+            "<p class='text-muted-foreground italic'>Empty document</p>";
           setHtml(generatedHtml);
 
           // Extract plain text for word count and search

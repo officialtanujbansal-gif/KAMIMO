@@ -92,13 +92,13 @@ function HowToUsePage() {
     {
       step: "05",
       title: "100% Data Sovereignty & PC Storage",
-      desc: "All your subject configurations, PDF reading progress, and marginalia live on your PC and can mirror to a chosen local PC folder or optional Google Drive folder. Export or restore a JSON backup anytime.",
+      desc: "All your subject configurations, PDF reading progress, and marginalia live on your PC and can mirror to a chosen local PC folder or optional Google Drive folder. Export or restore a backup anytime.",
       badge: "Step 05 · PC Storage",
       icon: <HardDrive className="h-5 w-5 text-primary" />,
       onClick: () => openVaultStash(),
       actionText: "Manage PC Vault",
       proTips: [
-        "Export a complete JSON vault backup or import one on another PC.",
+        "Export a complete vault backup or import one on another PC.",
         "Connect a folder on your PC in Settings > Storage for automatic local mirroring.",
       ],
     },

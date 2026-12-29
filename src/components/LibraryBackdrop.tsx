@@ -1,4 +1,4 @@
-const LIBRARY_BG_SRC = "/assets/aistudio/Gemini_Generated_Image__1__c564757e.png";
+const LIBRARY_BG_SRC = "/assets/aistudio/Gemini_Generated_Image__1__c564757e.webp";
 
 const WINDOW_RAIN = [
   { x: 1712, len: 52, dur: 1.7, delay: -0.2, sw: 2.2, op: 0.62 },

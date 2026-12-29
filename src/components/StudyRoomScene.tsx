@@ -10,7 +10,7 @@ interface StudyRoomSceneProps {
   ctaLabel?: string;
 }
 
-const ROOM_IMAGE_SRC = "/assets/aistudio/Gemini_Generated_Image__6__e929b9e1.png";
+const ROOM_IMAGE_SRC = "/assets/aistudio/Gemini_Generated_Image__6__e929b9e1.webp";
 
 const LEFT_RAIN = [
   { x: 676, len: 46, dur: 1.72, delay: -0.2, sw: 2.2, op: 0.72 },

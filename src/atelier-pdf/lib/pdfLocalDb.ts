@@ -23,7 +23,7 @@ interface StoredBookmarkRow extends PageBookmark {
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
-function openVaultDb(): Promise<IDBDatabase> {
+export function openVaultDb(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") {
     return Promise.reject(new Error("IndexedDB is unavailable in this browser environment."));
   }

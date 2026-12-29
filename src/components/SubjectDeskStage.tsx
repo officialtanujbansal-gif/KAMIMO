@@ -52,7 +52,7 @@ import { parseYouTubeUrl } from "@/lib/youtube";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-const DESK_IMAGE_SRC = "/assets/aistudio/Gemini_Generated_Image__9__787574bf.png";
+const DESK_IMAGE_SRC = "/assets/aistudio/Gemini_Generated_Image__9__787574bf.webp";
 const ARTWORK_W = 2688;
 const ARTWORK_H = 1512;
 const ARTWORK_RATIO = ARTWORK_W / ARTWORK_H; // exact 16:9

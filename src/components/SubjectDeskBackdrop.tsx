@@ -1,4 +1,4 @@
-const DESK_BG_SRC = "/assets/aistudio/Gemini_Generated_Image__9__787574bf.png";
+const DESK_BG_SRC = "/assets/aistudio/Gemini_Generated_Image__9__787574bf.webp";
 
 export function SubjectDeskBackdrop({ intensity = "shelf" }: { intensity?: "shelf" | "reader" }) {
   return (

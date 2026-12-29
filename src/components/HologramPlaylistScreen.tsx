@@ -32,7 +32,7 @@ import { parseYouTubeUrl } from "@/lib/youtube";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-const MONITOR_DESK_SRC = "/assets/aistudio/Gemini_Generated_Image__7__82e623e5.png";
+const MONITOR_DESK_SRC = "/assets/aistudio/Gemini_Generated_Image__7__82e623e5.webp";
 const ARTWORK_W = 2688;
 const ARTWORK_H = 1512;
 const ARTWORK_RATIO = ARTWORK_W / ARTWORK_H;

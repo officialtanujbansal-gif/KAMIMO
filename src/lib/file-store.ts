@@ -23,7 +23,7 @@ function normalizeStoreKey(raw: string): string {
     .replace(/^\/+/, "");
 }
 
-function openDB(): Promise<IDBDatabase> {
+export function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof window === "undefined" || !window.indexedDB) {
       reject(new Error("IndexedDB is not available in this environment."));

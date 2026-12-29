@@ -150,7 +150,7 @@ export function GlobalCommandPalette() {
               <div className="flex flex-col">
                 <span className="font-medium text-sm">PC Vault &amp; Data Backup</span>
                 <span className="text-[10px] text-muted-foreground">
-                  Export JSON vault backup or manage local PC storage
+                  Export vault backup or manage local PC storage
                 </span>
               </div>
             </CommandItem>

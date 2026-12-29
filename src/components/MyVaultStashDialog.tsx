@@ -29,6 +29,7 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { exportUserData, importUserVaultBackup } from "@/lib/userDataExport";
 
 interface MyVaultStashDialogProps {
   open?: boolean;
@@ -98,49 +99,14 @@ export function MyVaultStashDialog({
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
   };
 
-  // 1. Export Vault Stash (JSON Backup)
-  const handleExportBackup = () => {
+  // 1. Export Vault Stash (full backup)
+  const handleExportBackup = async () => {
+    if (!userId) return;
     setIsExporting(true);
     try {
-      const stashPayload = {
-        meta: {
-          app: "Kamimo Vault",
-          version: "0.8-genz",
-          exportedAt: new Date().toISOString(),
-          vibe: "Locked In & Cooked to Perfection 🔥",
-          user: {
-            id: userId,
-            email,
-            displayName,
-          },
-        },
-        stats: {
-          totalSubjects,
-          totalMaterials,
-          totalDocuments,
-        },
-        subjects: subjectsQuery.data || [],
-        materials: materialsQuery.data || [],
-        scratchpadNote: localStorage.getItem("atheneum_scratchpad_content") || "",
-        preferences: {
-          deviceTheme: localStorage.getItem("atheneum_device_theme") || "auto",
-        },
-      };
-
-      const jsonStr = JSON.stringify(stashPayload, null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      const safeDate = new Date().toISOString().slice(0, 10);
-      link.href = url;
-      link.download = `atheneum-vault-stash-${displayName.toLowerCase().replace(/\s+/g, "-")}-${safeDate}.json`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
+      await exportUserData(userId);
       toast.success("Vault Stash Exported! 💾", {
-        description: "Your full study lore, curricula & notes are saved to your device. No cap.",
+        description: "Your study data and files are saved to your device.",
       });
     } catch (err) {
       toast.error("Export failed", {
@@ -218,40 +184,21 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
     }
   };
 
-  // 4. Restore Stash from JSON file
-  const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+  // 4. Restore Stash from a backup file
+  const handleFileImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const text = e.target?.result as string;
-        const parsed = JSON.parse(text);
-
-        if (!parsed.meta || !parsed.subjects) {
-          throw new Error("Invalid Kamimo stash format. Missing subjects array.");
-        }
-
-        if (parsed.scratchpadNote) {
-          localStorage.setItem("atheneum_scratchpad_content", parsed.scratchpadNote);
-        }
-        if (parsed.preferences?.deviceTheme) {
-          localStorage.setItem("atheneum_device_theme", parsed.preferences.deviceTheme);
-        }
-
-        toast.success("Stash Restored! 🚀", {
-          description: `Loaded ${parsed.subjects?.length || 0} subjects and ${parsed.materials?.length || 0} materials into your session.`,
-        });
-      } catch (err) {
-        toast.error("Stash restore failed", {
-          description: err instanceof Error ? err.message : "Invalid JSON file structure",
-        });
-      }
-    };
-    reader.readAsText(file);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+    event.target.value = "";
+    if (!file || !userId) return;
+    try {
+      const res = await importUserVaultBackup(userId, file);
+      toast.success("Stash Restored! 🚀", {
+        description: `Restored ${res.subjectsCount} subjects, ${res.materialsCount} materials, and ${res.filesCount} files. Reloading…`,
+      });
+      window.setTimeout(() => window.location.reload(), 1500);
+    } catch (err) {
+      toast.error("Stash restore failed", {
+        description: err instanceof Error ? err.message : "Invalid backup file",
+      });
     }
   };
 
@@ -436,7 +383,7 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".json"
+                accept=".zip,.json"
                 onChange={handleFileImport}
                 className="hidden"
                 id="vault-restore-file-input"
@@ -453,7 +400,7 @@ GPA TRAJECTORY:         4.0 MC ENERGY 💅
                 <div className="flex flex-col min-w-0">
                   <span className="text-xs font-bold text-foreground">Import Stash Backup</span>
                   <span className="text-[10px] text-muted-foreground leading-tight">
-                    Restore previously saved JSON file
+                    Restore a saved backup file
                   </span>
                 </div>
               </Button>

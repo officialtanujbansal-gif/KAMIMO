@@ -50,8 +50,8 @@ import {
   type PcFolderInfo,
 } from "@/lib/pcStorage";
 import {
-  exportUserDataAsJson,
-  importUserVaultBackupJson,
+  exportUserData,
+  importUserVaultBackup,
   deleteUserAccountAndData,
 } from "@/lib/userDataExport";
 import { openVaultStash } from "@/lib/vaultStashEvents";
@@ -364,7 +364,7 @@ function AccountSettingsPage() {
     }
     setIsExportingData(true);
     try {
-      const res = await exportUserDataAsJson(userId, user?.email || undefined, displayName);
+      const res = await exportUserData(userId);
       toast.success(`Exported ${res.filename} (${formatBytes(res.size)}) to your PC.`);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";
@@ -384,12 +384,11 @@ function AccountSettingsPage() {
 
     setIsImportingData(true);
     try {
-      const text = await file.text();
-      const res = await importUserVaultBackupJson(userId, text);
+      const res = await importUserVaultBackup(userId, file);
       await queryClient.invalidateQueries();
       void syncVaultSnapshotToPcFolder(userId);
       toast.success(
-        `Restored ${res.subjectsCount} subjects, ${res.materialsCount} materials, and ${res.docsCount} document records.`,
+        `Restored ${res.subjectsCount} subjects, ${res.materialsCount} materials, ${res.docsCount} document records, and ${res.filesCount} files.`,
       );
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Could not import backup file.");
@@ -1282,8 +1281,8 @@ function AccountSettingsPage() {
               <CardContent className="space-y-4">
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Everything you create belongs on your computer. Exporting compiles all subjects,
-                  playlists, document catalog records, PDF marginalia, and reading positions into a
-                  portable JSON file.
+                  playlists, quizzes, flashcards, notes, reading positions, and your stored files into a
+                  portable ZIP file.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -1297,7 +1296,7 @@ function AccountSettingsPage() {
                     ) : (
                       <Download className="h-4 w-4" />
                     )}
-                    <span>Export PC Vault Backup (JSON)</span>
+                    <span>Export PC Vault Backup (ZIP)</span>
                   </Button>
 
                   <Button
@@ -1318,7 +1317,7 @@ function AccountSettingsPage() {
                   <input
                     ref={importInputRef}
                     type="file"
-                    accept=".json,application/json"
+                    accept=".zip,.json,application/zip,application/json"
                     className="hidden"
                     onChange={(e) => void handleImportJsonFile(e)}
                   />
@@ -1344,7 +1343,7 @@ function AccountSettingsPage() {
                     <span>Irreversible Local Wipe</span>
                   </div>
                   <p className="text-muted-foreground">
-                    Export a JSON backup above first if you wish to keep a copy. Files saved outside
+                    Export a backup above first if you wish to keep a copy. Files saved outside
                     the browser in a linked PC folder or personal Google Drive remain untouched.
                   </p>
                 </div>
