@@ -10,6 +10,8 @@
  *   4. Native Open / Save-As / Export Bundle helpers
  */
 
+import { isNativeApp, saveWithShareSheet } from "@/lib/nativeDownload";
+
 const HANDLE_DB_NAME = "atheneum_pc_handles_db";
 const HANDLE_STORE_NAME = "directory_handles";
 const FOLDER_KEY = "primary_vault_folder";
@@ -375,6 +377,11 @@ export function collectMarginaliaNotes(): Record<string, unknown> {
 
 export async function saveBlobDirectlyToPc(blob: Blob, filename: string): Promise<void> {
   const safeName = sanitizePcFileName(filename || "document.pdf");
+
+  if (isNativeApp()) {
+    await saveWithShareSheet(blob, safeName);
+    return;
+  }
 
   const showSaveFilePicker = (
     window as unknown as {
