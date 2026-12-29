@@ -17,6 +17,8 @@
 
 ### Publishing a new version
 
+Installed apps check the latest release when they open and offer the download.
+
 Run the **Release apps** workflow from the Actions tab (or push a `v*` tag). To let Android updates install over an existing copy, first add the repository secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` (key alias `kamimo`):
 
 ```sh

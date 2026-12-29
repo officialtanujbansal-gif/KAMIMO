@@ -20,6 +20,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run build
+        env:
+          VITE_APP_VERSION: 1.0.${{ github.run_number }}
       - run: npm ci
         working-directory: desktop
       - run: npm run dist
@@ -41,6 +43,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run build
+        env:
+          VITE_APP_VERSION: 1.0.${{ github.run_number }}
       - name: Generate Android project
         working-directory: mobile
         run: |

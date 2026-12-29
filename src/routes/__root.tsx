@@ -13,6 +13,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import { applyDeviceThemeToDOM, type DeviceThemeId } from "@/lib/deviceTheme";
 import { CookieConsentBanner } from "@/components/CookieConsentBanner";
+import { AppUpdateBanner } from "@/components/AppUpdateBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { MaintenanceBanner } from "@/components/MaintenanceBanner";
 import { AtheneumLogo } from "@/components/AtheneumLogo";
@@ -226,6 +227,7 @@ function RootComponent() {
         <GlobalMusicProvider>
           <OfflineBanner />
           <MaintenanceBanner />
+          <AppUpdateBanner />
           <PageTransitionLoader />
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
