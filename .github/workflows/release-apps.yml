@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-    branches: [main]
+    branches: [main, "check/**"] # check/** builds the apps without releasing
     paths: ["desktop/**", "mobile/**", ".github/workflows/release-apps.yml"]
 
 permissions:
@@ -78,6 +78,7 @@ jobs:
 
   release:
     needs: [windows, android]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
